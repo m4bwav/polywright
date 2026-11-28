@@ -33,6 +33,7 @@ commands that need it say so in the JSON when Blender is missing instead of cras
 Environment: POLYWRIGHT_BLENDER (path to blender), POLYWRIGHT_BPY_PYTHON (a Python with the bpy module),
 POLYWRIGHT_COMFYUI (comma-separated ComfyUI URLs, default http://127.0.0.1:8188).
 """
+# harvestwright: ts-mesh-export https://github.com/threestudio-project/threestudio/blob/main/threestudio/models/exporters/mesh_exporter.py tier - 2026-11-28 (uvpad)
 import argparse
 import glob
 import hashlib
