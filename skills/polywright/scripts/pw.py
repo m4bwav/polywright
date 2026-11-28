@@ -27,6 +27,7 @@ commands that need it say so in the JSON when Blender is missing instead of cras
   python pw.py gen --image IMG.png --workflow trellis2.api.json --out model.glb [--set NODE.input=VALUE]
   python pw.py place --bbox S,W,N,E --out DIR [--dem auto|usgs|terrarium|flat] [--res M] [--print-mm 200]
   python pw.py duel DUEL.json [--out DIR] [--preview] [--check]   two fighters' clay, Canny, depth and pose controls
+  python pw.py uvpad MODEL [--px 8] [--out padded.glb]   UV gutter check and dilation fill
   python pw.py texture IMG --out DIR [--seamless] [--strength 2]   quick normal/height/roughness maps
   python pw.py framecam PROBLEM.json [--out cameras.json] [--top 3]  grid-search perspective cameras for screen rules
   python pw.py camplan SHOT.json --check | --out DIR [--blend [ROOM.blend]]   timed, overlapping camera moves + framing check
@@ -35,6 +36,7 @@ commands that need it say so in the JSON when Blender is missing instead of cras
 Environment: POLYWRIGHT_BLENDER (path to blender), POLYWRIGHT_BPY_PYTHON (a Python with the bpy module),
 POLYWRIGHT_COMFYUI (comma-separated ComfyUI URLs, default http://127.0.0.1:8188).
 """
+# harvestwright: ts-mesh-export https://github.com/threestudio-project/threestudio/blob/main/threestudio/models/exporters/mesh_exporter.py tier - 2026-11-28 (uvpad)
 import argparse
 import glob
 import hashlib
@@ -56,7 +58,7 @@ import urllib.request
 import uuid
 import zlib
 
-VERSION = "0.6.22"
+VERSION = "0.6.23"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BPY_SCRIPT = os.path.join(HERE, "pw_bpy.py")
 SCENE_SCRIPT = os.path.join(HERE, "pw_scene.py")
@@ -3693,6 +3695,86 @@ def cmd_critique(a):
 
 # ------------------------------------------------------------------------------------------ main
 
+
+
+def _uv_coverage(uv, faces, w, h):  # texels inside any UV triangle; glTF v runs up
+    from PIL import Image, ImageDraw
+    m = Image.new("1", (w, h), 0)
+    d = ImageDraw.Draw(m)
+    px = uv * (w, -h) + (-0.5, h - 0.5)
+    for t in px[faces]:
+        d.polygon([tuple(q) for q in t], fill=1, outline=1)
+    import numpy as np
+    return np.asarray(m, dtype=bool)
+
+
+def _uv_dilate(img, cov, passes):  # each pass: empty texels take the mean of covered 8-neighbours
+    import numpy as np
+    img, cov, (h, w) = img.astype(np.float32).copy(), cov.copy(), cov.shape
+    for _ in range(passes):
+        P, C = np.pad(img, ((1, 1), (1, 1), (0, 0))), np.pad(cov, 1)
+        acc, cnt = np.zeros_like(img), np.zeros((h, w), np.float32)
+        for dy, dx in [(y, x) for y in (0, 1, 2) for x in (0, 1, 2) if (y, x) != (1, 1)]:
+            c = C[dy:dy + h, dx:dx + w]
+            acc += P[dy:dy + h, dx:dx + w] * c[..., None]
+            cnt += c
+        grow = ~cov & (cnt > 0)
+        if not grow.any():
+            break
+        img[grow] = acc[grow] / cnt[grow][:, None]
+        cov |= grow
+    return img, cov
+
+
+def _mip_bleed(img, cov, level=3):  # mean 0-255 error on island-border texels read at a box-filtered mip
+    import numpy as np
+    f = 2 ** level
+    H, W = cov.shape[0] // f * f, cov.shape[1] // f * f
+    a, cov = img[:H, :W].astype(np.float32), cov[:H, :W]
+    up = np.repeat(np.repeat(a.reshape(H // f, f, W // f, f, -1).mean(axis=(1, 3)), f, 0), f, 1)
+    C = np.pad(cov, 1)
+    border = cov & ~(C[:-2, 1:-1] & C[2:, 1:-1] & C[1:-1, :-2] & C[1:-1, 2:])
+    return float(np.abs(up - a)[border].mean()) if border.any() else 0.0
+
+
+def cmd_uvpad(a):
+    """Gutter check around UV islands; --out dilates island colours --px texels out (threestudio exporter's UV padding)."""
+    try:
+        import numpy as np
+        import trimesh
+        from PIL import Image
+    except ImportError:
+        return emit({"ok": False, "error": "uvpad needs numpy, Pillow and trimesh"}, 1)
+    mesh = trimesh.load(a.model, force="mesh")
+    uv, mat = getattr(mesh.visual, "uv", None), getattr(mesh.visual, "material", None)
+    tex = getattr(mat, "baseColorTexture", None) or getattr(mat, "image", None)
+    if uv is None or tex is None:
+        return emit({"ok": False, "error": "no UVs or base-colour texture in " + a.model}, 1)
+    rgba = np.asarray(tex.convert("RGBA"))
+    h, w = rgba.shape[:2]
+    rgb = rgba[..., :3].astype(np.float32)
+    cov = _uv_coverage(np.asarray(uv, np.float64) % 1.0, np.asarray(mesh.faces), w, h)
+    near, reach = _uv_dilate(np.where(cov[..., None], rgb, 0), cov, a.px)
+    ring = reach & ~cov
+    filled = float((np.abs(near - rgb).mean(axis=2)[ring] < 24).mean()) if ring.any() else 1.0
+    mean = rgb[cov].mean(axis=0)
+    res = {"ok": True, "model": a.model, "texture": [w, h], "coverage": round(float(cov.mean()), 4),
+           "gutter_filled": round(filled, 3), "mip_bleed": round(_mip_bleed(rgb, cov, a.level), 2)}
+    if filled < 0.9:
+        res["warning"] = "gutters mostly unfilled: seams show at a distance; run uvpad --out"
+    if a.out:
+        near[~reach] = mean  # far texels: island mean keeps deep mips near the right colour
+        res["mip_bleed_after"] = round(_mip_bleed(near, cov, a.level), 2)
+        img = Image.fromarray(np.concatenate([near.round().clip(0, 255).astype(np.uint8), rgba[..., 3:]], 2), "RGBA")
+        if a.out.lower().endswith((".png", ".jpg", ".jpeg")):
+            img.convert("RGB" if a.out.lower().endswith("g") and not a.out.lower().endswith(".png") else "RGBA").save(a.out)
+        else:
+            setattr(mat, "baseColorTexture" if hasattr(mat, "baseColorTexture") else "image", img)
+            mesh.export(a.out)
+        res["out"] = a.out
+    return emit(res)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="pw.py", description="polywright: 3D model work for AI agents (one JSON object per command)")
     ap.add_argument("--version", action="version", version=VERSION)
@@ -4128,6 +4210,12 @@ def main(argv=None):
     p.add_argument("--strength", type=float, default=2.0)
     p.add_argument("--convention", choices=["opengl", "directx"], default="opengl")
     p.set_defaults(fn=cmd_texture)
+    p = sub.add_parser("uvpad", help="check, and with --out fill, the gutter around UV islands so seams do not bleed at lower mips")
+    p.add_argument("model")
+    p.add_argument("--px", type=int, default=8, help="gutter width in texels")
+    p.add_argument("--level", type=int, default=3, help="mip level for the bleed measure")
+    p.add_argument("--out", help="padded .glb/.obj, or just the texture as .png/.jpg")
+    p.set_defaults(fn=cmd_uvpad)
 
     a = ap.parse_args(argv)
     if not getattr(a, "fn", None):
