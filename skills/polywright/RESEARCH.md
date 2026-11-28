@@ -46,8 +46,7 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 ## Findings log
 
 ### R-20261128-1 · 2026-11-28 · Subject: random camera sampling for multi-view (threestudio)
-- threestudio's training data loader (https://github.com/threestudio-project/threestudio, Apache-2.0) samples cameras per batch: elevation -10..90 deg, half the time uniform in angle and half area-uniform on the sphere (asin of a uniform sine), azimuth stratified so a batch of N covers N equal slices, distance 1..1.5, fov 40..70, light near the camera direction; ranges can widen from the eval view over the first steps. All of it serves random views for score distillation training.
-- pw.py render, figures and the turnaround shots use fixed named views, which already cover the turn evenly and repeat exactly between takes, so a reviewer compares like with like. Random or stratified views would make review renders less comparable, not better. Worth reusing only if polywright ever renders many random views (a dataset or a multi-view consistency score): then stratify azimuth and sample elevation area-uniform. harvestwright: ts-camera-sampling. m 0.1. applied: none (note).
+- Fixed named views stay the review default (comparable takes). If polywright ever renders random-view datasets: stratify azimuth per batch, sample elevation area-uniform. Notes: technique-harvest ts-camera-sampling. magnitude 0.
 
 ### R-20261121-1 · 2026-11-21 · Sources: vinish.dev free 3D models and the big free libraries
 - vinish.dev/free-3d-models (fetched 2026-11-21): 469 models, 42 categories, GLB/glTF/OBJ/STL, no login, "Every model is original, made by vinish.dev, and free for personal and commercial projects under CC BY 4.0". No AI disclosure either way. Verdict: usable with credit; small solo site, so record author and URL in the manifest.
