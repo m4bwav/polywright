@@ -2,6 +2,13 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.6.22 · 2026-11-28
+
+- Hub: `pw.py inspect FILE.glb --skin [--max-influences 4]` checks an auto-rig's weights with no Blender: verts over the bone-influence limit, unweighted verts, weight sums off 1, root offset; exit 1 on any fault. Three tests on built GLBs. Held-out on three.js example rigs: Xbot clean, Soldier 11 verts off by up to 0.02, RobotExpressive 734 of 1108 verts with float weights summing as low as 0.25 (the glTF spec requires 1; three.js renormalizes silently, other engines may not).
+- polywright-finish Step 5: SkinTokens (MIT, 14 GB, GLB in, rigged GLB out) as the local auto-rig, UniRig as its predecessor, and `inspect --skin` after every auto-rig.
+- polywright-generate generators.md: rows for TripoSplat (official ComfyUI template), SkinTokens, UniRig, DetailGen3D, HoloPart + GeoSAM2 and AniGen (18 GB, non-commercial CUBVH); MIDI-3D whole-scene note; SeqTex to the avoid list. All marked untested on this machine where they are.
+- Harvest of the VAST-AI-Research organisation (https://github.com/VAST-AI-Research, MIT and Apache repos), written fresh from notes.
+
 ## 0.6.21 · 2026-11-28
 
 - Hub: `pw.py critique --align world --m-per-px M --axis-col C --ground-row R [--stage blockout|forms]` renders through an orthographic camera pinned to the reference's world window and adds IoU, reference-only and model-only area, 10 band width differences and a world diff image per view; the gate passes at IoU 0.85 (forms 0.90). On a 0.4 x 1.8 m box reference, bbox alignment scored a 10% short box 0.0013 (better than the exact one, 0.0022) and could not see a 2 cm offset; world IoU 1.000, 0.972 (2.8% short), 0.882 (2 cm off), 0.900 (10% short).

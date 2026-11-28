@@ -1654,5 +1654,63 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_camplan import CamplanCli, CamplanMaths, CamplanWithBlender  # noqa: E402,F401  camplan tests run here too (CI runs this file)
 
 
+
+def _skin_glb(path, w0, w1=None):
+    """A tiny skinned GLB: len(w0) verts, float WEIGHTS_0 (and WEIGHTS_1), one two-joint skin."""
+    n = len(w0)
+    blobs = [b"".join(struct.pack("<3f", i, 0, 0) for i in range(n))]
+    accs = [{"bufferView": 0, "componentType": 5126, "count": n, "type": "VEC3", "min": [0, 0, 0], "max": [n - 1, 0, 0]}]
+    attrs = {"POSITION": 0}
+    for k, ws in enumerate([w0] + ([w1] if w1 else [])):
+        blobs.append(b"".join(struct.pack("<4f", *r) for r in ws))
+        accs.append({"bufferView": len(blobs) - 1, "componentType": 5126, "count": n, "type": "VEC4"})
+        attrs["WEIGHTS_%d" % k] = len(accs) - 1
+    views, off = [], 0
+    for b in blobs:
+        views.append({"buffer": 0, "byteOffset": off, "byteLength": len(b)})
+        off += len(b)
+    binc = b"".join(blobs)
+    js = {"asset": {"version": "2.0"}, "buffers": [{"byteLength": len(binc)}], "bufferViews": views, "accessors": accs,
+          "meshes": [{"primitives": [{"attributes": attrs}]}],
+          "nodes": [{"mesh": 0, "skin": 0}, {"name": "root", "translation": [0, 0, 0], "children": [2]}, {"name": "b1"}],
+          "skins": [{"joints": [1, 2], "skeleton": 1}], "scenes": [{"nodes": [0, 1]}]}
+    jb = json.dumps(js).encode()
+    jb += b" " * (-len(jb) % 4)
+    binc += bytes(-len(binc) % 4)
+    data = struct.pack("<II", len(jb), 0x4E4F534A) + jb + struct.pack("<II", len(binc), 0x004E4942) + binc
+    with open(path, "wb") as fh:
+        fh.write(struct.pack("<4sII", b"glTF", 2, 12 + len(data)) + data)
+
+
+class SkinTest(unittest.TestCase):
+    """inspect --skin (harvest vast-skintokens): faults an auto-rig leaves in its weights."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def test_faults_found(self):
+        f = os.path.join(self.d, "bad.glb")
+        _skin_glb(f, [(1, 0, 0, 0), (0, 0, 0, 0), (.2, .2, .2, .2), (.5, 0, 0, 0)],
+                  [(0, 0, 0, 0), (0, 0, 0, 0), (.2, 0, 0, 0), (0, 0, 0, 0)])
+        r = pw.skin_report(f)
+        self.assertFalse(r["ok"])
+        self.assertEqual((r["verts"], r["over_limit"], r["unweighted"], r["bad_sum"], r["max_influences_seen"]),
+                         (4, 1, 1, 1, 5))
+
+    def test_clean_rig_passes(self):
+        f = os.path.join(self.d, "ok.glb")
+        _skin_glb(f, [(1, 0, 0, 0), (.5, .5, 0, 0), (.25, .25, .25, .25)])
+        r = pw.skin_report(f)
+        self.assertTrue(r["ok"], r["problems"])
+        self.assertEqual(r["joints"], 2)
+
+    def test_limit_flag(self):
+        f = os.path.join(self.d, "four.glb")
+        _skin_glb(f, [(.25, .25, .25, .25)])
+        self.assertFalse(pw.skin_report(f, max_influences=2)["ok"])
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
