@@ -87,3 +87,140 @@ Findings moved out of the installed RESEARCH.md files on 2026-11-20 to keep the 
 - sources: [2026-10-11-craft-and-academics.md](../../ai-docs/research/2026-10-11-craft-and-academics.md)
 - magnitude: n/a (initial)
 - applied: C-20261011-1
+
+## From skills\polywright-blender\RESEARCH.md (archived 2026-11-28)
+
+### R-20261011-2 · 2026-10-11 · Tooling: MCP bridges and per-OS tools
+- summary: Official and community MCP compared; per-OS table of 30 tools with versions.
+- track: tooling
+- sources: [2026-10-11-blender-and-tooling.md](../../ai-docs/research/2026-10-11-blender-and-tooling.md)
+- magnitude: n/a (initial)
+- applied: C-20261011-1
+
+### R-20261011-1 · 2026-10-11 · Subject: Blender 5.2 API facts probed locally
+- summary: Operator presence, enums, Principled sockets, Geometry Nodes inputs, headless render times.
+- track: subject
+- sources: [2026-10-11-blender-and-tooling.md](../../ai-docs/research/2026-10-11-blender-and-tooling.md)
+- magnitude: n/a (initial)
+- applied: C-20261011-1
+
+## From skills\polywright-capture\RESEARCH.md (archived 2026-11-28)
+
+### R-20261017-1 · 2026-10-17 · Subject: OSM Simple 3D Buildings (heights, parts, roofs)
+- summary: `height` runs from the lowest ground point to the roof top and includes the roof; `min_height` is the clearance under a part and `building:min_level` its levels form; facade height is height minus `roof:height`; `roof:levels` are not counted in `building:levels`; when a building has `building:part` areas its outline is not used for 3D; ridges run along the longest side unless `roof:orientation` says otherwise; `roof:direction` is where the roof's front faces. The page gives no default storey height or roof height (polywright uses 3.2 m and a 30 degree pitch, labelled as its own).
+- track: subject
+- sources: https://wiki.openstreetmap.org/wiki/Simple_3D_Buildings (last edited 2026-10-15), read 2026-10-17
+- magnitude: minor (new feature)
+- applied: C-20261017-1
+
+### R-20261011-3 · 2026-10-11 · Testing: pw.py place on a real park
+- summary: 249 buildings, 203 with OSM heights, 1 m lidar, 6 s; print tile unioned watertight after two fixes (clipping, block winding).
+- track: testing
+- sources: local run 2026-10-11
+- magnitude: n/a (initial)
+- applied: C-20261011-1
+
+### R-20261011-2 · 2026-10-11 · Tooling: Capture engines October 2026
+- summary: RealityScan 2.2, COLMAP 4.2 with built-in global mapper, OpenMVS 2.4, Postshot, Brush, splat-transform 3.10.
+- track: tooling
+- sources: [2026-10-11-reality-capture.md](../../ai-docs/research/2026-10-11-reality-capture.md)
+- magnitude: n/a (initial)
+- applied: C-20261011-1
+
+### R-20261011-1 · 2026-10-11 · Subject: Places from open data and the Google tiles ban
+- summary: DEM plus OSM is the scalable, licensed route; Google tiles are view-only.
+- track: subject
+- sources: [2026-10-11-reality-capture.md](../../ai-docs/research/2026-10-11-reality-capture.md)
+- magnitude: n/a (initial)
+- applied: C-20261011-1
+
+## From skills\polywright-generate\RESEARCH.md (archived 2026-11-28)
+
+### R-20261030-1 · 2026-10-30 · Quiet check (refresh since 2026-10-11)
+- Subject: no new open-weights image-to-3D release since StableGen 0.4.0 (R-20261029-1); TRELLIS.2 (MIT) and Pixal3D stay the open picks, Hunyuan3D 3.x hosted-only (open weights stop at 2.1). Testing: 3DCodeBench (Blender 5.0 procedural code, Uni3D scores) noted. Tooling and practice: nothing new.
+- sources: https://microsoft.github.io/TRELLIS.2, https://app.cinevva.com/guides/ai-3d-model-generation-timeline-2026 (third party)
+- magnitude: 0.1 · applied: note only
+
+### R-20261029-1 · 2026-10-29 · Subject: StableGen 0.4.0
+- StableGen 0.4.0 (Blender add-on, ComfyUI backend): prompt to preview gallery to TRELLIS.2 mesh; texturing by projecting Qwen Image 2.1 from 10 cameras (RTX 4080 16 GB in the maker's video) with Marigold V2 PBR maps; new masked edit (regenerate a painted region through the cameras that see it) and SkinTokens auto-rigging with FBX/BVH retargeting; experimental MOSS Image and FIBO 2.0 Edit. Licences per the maker: Qwen Image 2.1 and FIBO 2.0 Edit non-commercial, MOSS Image Apache-2.0. Found in the everscout indie-ai-games scan; not run here.
+- Sources: https://www.reddit.com/r/StableDiffusion/comments/1xiolct/qwen_image_21_trellis2_in_blender_from_a_prompt/, https://github.com/sakalond/StableGen
+- Applied: SKILL.md Step 4 (StableGen line)
+
+### R-20261011-3 · 2026-10-11 · Testing: Pixal3D through ComfyUI's template on a 16 GB card
+- summary: The seven template files (14.5 GB) downloaded from Comfy-Org on Hugging Face; the template ran unmodified through pw.py gen's converter in 331 s on an RTX 5060 Ti 16 GB (ComfyUI 0.38.2), giving a 700k-triangle textured GLB (4096 px PBR, 55 MB, 515 non-manifold edges) that leans by the camera's elevation. The TRELLIS.2 branch (`--set 316.value=true`) ran in 377 s of GPU time: upright, one part, 699k triangles, 4096 px PBR, the best detail of the three models tried; Hunyuan3D-2 took 99 s for shape only.
+- track: testing
+- sources: local run 2026-10-11; ComfyUI template 3d_pixal3d_trellis2_image_to_model.json
+- magnitude: 0.3 ("likely fits 16 GB" is now measured for both; TRELLIS.2 becomes the default local textured route)
+- applied: C-20261011-3
+
+### R-20261011-2 · 2026-10-11 · Testing: Hunyuan3D-2 through pw.py gen
+- summary: Fountain reference to mesh in 100 s; then a 15k-triangle Roblox GLB and an 80 mm watertight print from it.
+- track: testing
+- sources: local run 2026-10-11
+- magnitude: n/a (initial)
+- applied: C-20261011-1
+
+### R-20261011-1 · 2026-10-11 · Subject: Generator landscape October 2026
+- summary: TRELLIS.2 and Pixal3D native in ComfyUI; Hunyuan 2.x open with a region-limited licence; hosted Meshy, Tripo, Rodin, Hunyuan 3.x.
+- track: subject
+- sources: [2026-10-11-generative-3d.md](../../ai-docs/research/2026-10-11-generative-3d.md)
+- magnitude: n/a (initial)
+- applied: C-20261011-1
+
+## From skills\polywright-print\RESEARCH.md (archived 2026-11-28)
+
+### R-20261017-2 · 2026-10-17 · Subject: supports and slicing from the modeller's side
+- summary: Bambu Studio support defaults, support painting, Cut tool, variable layers and purge; PrusaSlicer organic supports; resin drain holes, hollow walls and tilt; miniature nozzle and layer sizes; what pre-supported means. Details and figures live in the reference written from it (C-20261017-3). Condensed 2026-11-28 for the size budget; full entry in git history before that date.
+- track: subject
+- sources: wiki.bambulab.com (support-painting, cut-tool, adaptive-layer-height, reduce-wasting-during-filament-change), bambuhub.net, help.prusa3d.com, formlabs.com, wiki.elegoo.com, lychee.co changelog
+- magnitude: minor (new reference)
+- applied: C-20261017-3
+
+### R-20261017-1 · 2026-10-17 · Tooling: how Blender's 3D-Print Toolbox measures wall thickness
+- summary: the Print3D Toolbox extension (1.4.1, GPL-3.0-or-later) checks thickness by casting a ray from six random points on every face backwards along the face normal, up to the minimum thickness, and marks the face (and the face hit) as thin. polywright's check uses the same idea, written fresh for the MIT licence: area-weighted surface points, a BVH tree over all objects, the first exit-facing hit as the local thickness, faces pointing back at the ray stepped over.
+- track: tooling
+- sources: https://projects.blender.org/extensions/print3d_toolbox (source/lib.py `bmesh_check_thick_object`, source/blender_manifest.toml), read 2026-10-17
+- magnitude: minor (new measurement, method of an established tool)
+- applied: C-20261017-1
+
+### R-20261011-2 · 2026-10-11 · Testing: Printable fountain and 3MF into Bambu Studio
+- summary: printable gave a watertight single part; 3mf passed testzip; Bambu Studio CLI export returned Success.
+- track: testing
+- sources: local run 2026-10-11
+- magnitude: n/a (initial)
+- applied: C-20261011-1
+
+### R-20261011-1 · 2026-10-11 · Subject: DfAM checklist
+- summary: Walls, overhangs, bridges, clearances, holes, text, orientation, splitting, multi-colour, scale models.
+- track: subject
+- sources: [2026-10-11-craft-and-academics.md](../../ai-docs/research/2026-10-11-craft-and-academics.md)
+- magnitude: n/a (initial)
+- applied: C-20261011-1
+
+## From skills\polywright-references\RESEARCH.md (archived 2026-11-28)
+
+### R-20261030-1 · 2026-10-30 · Quiet check (refresh since 2026-10-11)
+- Subject: CharacterSheet TripleView/QuadView LoRAs for FLUX.2 Klein 9B and Krea 2 (comfyui-wiki 2026-07-31, workflow JSON, no custom nodes; licence follows the Civitai listing) are an option for front/side/back sheets; known weak on asymmetric designs and accessories. Nothing newer found for October. Tooling, practice, testing: nothing new.
+- sources: https://comfyui-wiki.com/en/news/2026-07-31-charactersheet-multiview-loras, https://huggingface.co/Alissonerdx/CharacterSheet
+- magnitude: 0.2 · applied: note only
+
+### R-20261017-1 · 2026-10-17 · Subject: what image-to-3D generators need from a picture
+- summary: Input rules gathered for the mesh side. ComfyUI's Pixal3D tutorial: BiRefNet removes the background and the workflow crops the subject to a centred canvas; MoGe estimates depth and field of view for pixel-aligned back-projection (front matches the input 1:1); a separate multi-view model (`pixal3d_multiview_int8_convrot`) takes a front/side/back turnaround on one image, which settles generators.md's "multi-view reported 2026-09" (updated there). Hunyuan3D-2mv: front, left, back, right as separate images, front alone allowed, background pre-removed. Meshy docs: at least 512x512, evenly lit (shadows give black patches), near-orthographic or telephoto, front/side/back/3-4 under one light, clutter merges into one mesh; A-pose and T-pose are output options for humanoids. TRELLIS.2 and Hunyuan3D-2 READMEs give no input rules. Thin, transparent and reflective parts remain failure cases (sub-voxel parts smoothed by sparse voxels and the Hunyuan ShapeVAE; flat-colour illustrations come out paper-thin). Tripo's blog favours a three-quarter view (vendor content).
+- track: subject
+- sources: https://docs.comfy.org/tutorials/3d/pixal3d ; https://docs.comfy.org/tutorials/3d/hunyuan3D-2 ; https://docs.meshy.ai/en/webapp/image-to-3d ; https://github.com/microsoft/TRELLIS.2 ; https://github.com/Tencent-Hunyuan/Hunyuan3D-2 ; https://www.tripo3d.ai/blog/how-to-turn-an-image-into-a-3d-model-with-ai ; https://arxiv.org/pdf/2504.10466 ; https://arxiv.org/pdf/2609.15639 (all read 2026-10-17)
+- magnitude: minor (new reference)
+- applied: C-20261017-2; ../polywright-generate C-20261017-3
+
+### R-20261011-2 · 2026-10-11 · Practice: Expert reference practice
+- summary: Orthographic views on one ground line with a height bar, PureRef boards, reference empties scaled to a known dimension.
+- track: practice
+- sources: [2026-10-11-craft-and-academics.md](../../ai-docs/research/2026-10-11-craft-and-academics.md)
+- magnitude: n/a (initial)
+- applied: C-20261011-1
+
+### R-20261011-1 · 2026-10-11 · Subject: Reference rules that decide generator quality
+- summary: Plain background, flat light, little perspective, 1024 px, A-pose; check every view against the front.
+- track: subject
+- sources: [2026-10-11-generative-3d.md](../../ai-docs/research/2026-10-11-generative-3d.md)
+- magnitude: n/a (initial)
+- applied: C-20261011-1

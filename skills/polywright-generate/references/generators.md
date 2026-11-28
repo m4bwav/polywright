@@ -20,12 +20,21 @@ where it says tested). Re-check versions and licences at each refresh: this tabl
 | SF3D / SPAR3D (Stability) | 1 image | UV-unwrapped textured mesh in about a second | Stability community (free under USD 1M) | 6 to 7 GB | community | quick drafts |
 | SAM 3D Objects (Meta) | photo plus mask | splat PLY | SAM licence | not stated | not checked | objects in cluttered real photos |
 | Idol (speridlabs) | 1 image | splat PLY + camera | Apache-2.0; gated DINOv3 (Meta), FLUX.2-dev VAE (non-commercial) | 7.2 GB | no node | untested |
+| TripoSplat (VAST, 2026) | 1 image | splat PLY, up to 262k Gaussians (the quality knob) | MIT code and weights | not stated | official template `3d_triposplat_image_to_gaussian_splat` | fully open image-to-splat; try before Idol; untested here |
+| SkinTokens / TokenRig (VAST, 2026) | GLB mesh | rigged GLB (skeleton plus skin) in one step; `--use_skeleton` skins your own skeleton | MIT | 14 GB, flash-attn, torch cu128 | no node | local auto-rig on 16 GB (close ComfyUI first); successor to UniRig |
+| UniRig (VAST, SIGGRAPH 2025) | OBJ/FBX/GLB/VRM | skeleton, then skin, merged to GLB; `--seed` rerolls the skeleton | MIT | not stated | 0-star wrapper only | older route; flash-attn install often fails on Windows |
+| DetailGen3D (VAST) | coarse mesh plus its image | same shape, sharper geometric detail | MIT | not stated (TripoSG-class) | community node, unaudited | refine step before remesh; untested here |
+| HoloPart + GeoSAM2 (VAST) | mesh plus a per-face part mask (GeoSAM2: one click on a render makes the mask) | each part as a closed solid, hidden faces filled | MIT / Apache 2.0 | not stated | no node | split a generated mesh into printable or moving parts; Linux, untested here |
+| AniGen (VAST, SIGGRAPH 2026) | 1 image | rigged GLB plus skeleton | code MIT, bundled CUBVH non-commercial | 18 GB+ | no node | out of reach on 16 GB; not for games that may be sold |
 
 Orbit-video splat (r/StableDiffusion 1wothsh): image as first and last frame of MiniMax H3 with an orbit LoRA
 (r/StableDiffusion 1wuzyq0), frames to COLMAP and Brush. Pseudo-views, not geometrically consistent: a person
 holds, props morph (tested 2026-11-10). Compare with a direct image-to-splat model before relying on it.
 
-Avoid in shipped work: PartPacker (NVIDIA non-commercial), CraftsMan3D (AGPL), Roblox Cube 3D weights (research
+Whole scene from one image: MIDI-3D (VAST, Apache 2.0) needs about 30 GB and Mira-Scene's weights carry their own
+terms; on 16 GB segment with SAM, run TRELLIS.2 per crop and compose with `pw.py scene` (harvest 2026-11-28).
+
+Avoid in shipped work: SeqTex (no licence, 80 GB), PartPacker (NVIDIA non-commercial), CraftsMan3D (AGPL), Roblox Cube 3D weights (research
 RAIL), anything research-only.
 
 ## Superseded and research-only routes
@@ -50,7 +59,7 @@ is text-to-image then image-to-3D; animation is rigging a static mesh (polywrigh
 | Job | First | Then |
 |---|---|---|
 | Hard-surface prop | code; TRELLIS.2 then remesh for detailed ones | Rodin or Tripo quad output |
-| Stylised character | reference sheet, Hunyuan3D-2mv shape, texture, rig (UniRig, Tripo, AccuRIG) | Tripo or Meshy end to end |
+| Stylised character | reference sheet, Hunyuan3D-2mv shape, texture, rig (SkinTokens local, Tripo, AccuRIG), then `pw.py inspect --skin` | Tripo or Meshy end to end |
 | Organic creature or statue | TRELLIS.2 or Pixal3D | Hunyuan 3.1 hosted |
 | Building or modular kit | code | Hunyuan3D-Omni with a box or blockout |
 | Printable figurine | TRELLIS.2 or Hunyuan, then `pw.py printable` | a print site's built-in generator |
