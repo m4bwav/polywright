@@ -1651,6 +1651,10 @@ class Critique(unittest.TestCase):
 
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import importlib.util as _ilu  # noqa: E402
+
+
+@unittest.skipUnless(_ilu.find_spec("numpy") and _ilu.find_spec("PIL"), "uvpad needs numpy and Pillow")
 class UvPad(unittest.TestCase):
     """uvpad: gutter check and dilation (harvest ts-mesh-export)."""
 
