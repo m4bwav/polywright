@@ -1,4 +1,6 @@
 """pw_bpy.py - the Blender side of polywright. Run by pw.py, not by hand:
+harvestwright: mm-world-registered-silhouette-gate https://github.com/majidmanzarpour tier - 2026-11-28
+harvestwright: mm-export-roundtrip-verify https://github.com/majidmanzarpour tier - 2026-11-28
 
     blender --background --factory-startup --python-exit-code 3 --python pw_bpy.py -- <action> <params.json> <result.json>
 
