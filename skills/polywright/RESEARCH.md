@@ -45,6 +45,8 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 ## Findings log
 
+Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-research.md).
+
 ### R-20261128-1 · 2026-11-28 · Subject: random camera sampling for multi-view (threestudio)
 - Fixed named views stay the review default (comparable takes). If polywright ever renders random-view datasets: stratify azimuth per batch, sample elevation area-uniform. Notes: technique-harvest ts-camera-sampling. magnitude 0.
 
@@ -61,17 +63,4 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 ### R-20261115-1 · 2026-11-15 · Blender 5.3 and point releases
 - Blender 5.3 released 2026-11-10 (not LTS; Vulkan default on Windows). pw.py verified on 5.2.1 only; re-run Blender tests on 5.3 before claiming it. Track: subject. Sources: https://developer.blender.org/docs/release_notes/5.3/core/ . m 0.3. applied: none (5.2 LTS stays the pinned default; 5.3 test run owed).
-
-### R-20261109-1 · 2026-11-09 · Tooling: Review renders on the game ground (open question)
-- sources: [2026-11-09-technique-harvest.md](../../ai-docs/research/2026-11-09-technique-harvest.md)
-- magnitude: minor
-
-Archived 2026-11-20 to save install size (full text in the repo at ai-docs/archive/research-findings-2026-10.md, not installed):
-- R-20261030-1 · 2026-10-30 · Quiet check (refresh since 2026-10-11)
-- R-20261025-1 · 2026-10-25 · Subject: rendering principles for blockout passes and photo textures (round 2 books track)
-- R-20261017-1 · 2026-10-17 · Subject: building models and blockouts for film and AI video
-- R-20261013-1 · 2026-10-13 · Subject: Crowds and battles: Blender blockout drives the video model
-- R-20261011-3 · 2026-10-11 · Testing: pw.py proven end to end
-- R-20261011-2 · 2026-10-11 · Tooling: Existing agent 3D tools
-- R-20261011-1 · 2026-10-11 · Subject: Route split and the agent loop
 

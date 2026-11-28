@@ -38,8 +38,7 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 ## Findings log
 
-Entries before 2026-11-01: [archive](../../ai-docs/research/archive-polywright-print-research.md).
-
 ### R-20261115-1 · 2026-11-15 · Blender 5.3 and point releases
 - OrcaSlicer 2.5.0 then 2.5.1 (2026-11-14): plug-ins, parametric CAD, texture mapping, Bambu H2C/A2L; 2.5.1 slicing fixes. CLI/3MF changes unverified. Bambu Studio: nothing past 2.8.4 beta. Track: tooling. Source: https://github.com/OrcaSlicer/OrcaSlicer/releases . m 0.3. applied: none (note).
 
+Older findings (2026-10): [ai-docs/archive/research-findings-2026-10.md](../../ai-docs/archive/research-findings-2026-10.md).

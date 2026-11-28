@@ -59,10 +59,12 @@ Hardpoints (mounts, sockets) read off a render: `pw.py snap FILE --points pts.js
 
 ## Step 5: rig (when it moves)
 
-A-pose input, clean manifold mesh. UniRig (MIT, local, 8 GB) or hosted Tripo, Meshy, AccuRIG (cleanest
+A-pose input, clean manifold mesh. Local: SkinTokens (MIT, GLB in, rigged GLB out, 14 GB; `--use_skeleton`
+skins your own skeleton), successor to UniRig (MIT, VRAM not stated, fragile flash-attn install). Hosted: Tripo, Meshy, AccuRIG (cleanest
 humanoid weights), Mixamo (humanoid, best retarget docs). A 2026 comparison found Meshy's hip pivot 5 to 15 cm
 off (feet slide) and AccuRIG importing once at 0.01 scale: check scale and pivot after rigging. Roblox: at most
-4 bone influences per vertex, root at the origin. A Rigify rig exports far more bones than its deform set (278 of
+4 bone influences per vertex, root at the origin. Run `pw.py inspect FILE.glb --skin` on every auto-rig
+output: it counts verts over the influence limit, unweighted verts and weight sums off 1 (no Blender). A Rigify rig exports far more bones than its deform set (278 of
 706 with deform-only on): for games build a deform-only skeleton or use the routes above.
 
 Animation clips: start and end each clip on one of a few shared core poses so clips chain without a blend; a loop's

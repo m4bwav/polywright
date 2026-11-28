@@ -2,9 +2,16 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
-## 0.6.22 · 2026-11-28
+## 0.6.23 · 2026-11-28
 
 - Hub: `pw.py uvpad MODEL [--px 8] [--out FILE]` checks the gutter around UV islands in the base-colour texture and dilates island colours into it, the UV-padding step of threestudio's mesh exporter (Apache-2.0), written fresh with plain neighbour dilation. `pw.py light` atlas: gutter 77% filled, mip-3 border bleed 3.10 to 2.18; held-out product-viewer palette atlas 130 to 60; TRELLIS.2 GLB already padded (10.26 to 10.22).
+
+## 0.6.22 · 2026-11-28
+
+- Hub: `pw.py inspect FILE.glb --skin [--max-influences 4]` checks an auto-rig's weights with no Blender: verts over the bone-influence limit, unweighted verts, weight sums off 1, root offset; exit 1 on any fault. Three tests on built GLBs. Held-out on three.js example rigs: Xbot clean, Soldier 11 verts off by up to 0.02, RobotExpressive 734 of 1108 verts with float weights summing as low as 0.25 (the glTF spec requires 1; three.js renormalizes silently, other engines may not).
+- polywright-finish Step 5: SkinTokens (MIT, 14 GB, GLB in, rigged GLB out) as the local auto-rig, UniRig as its predecessor, and `inspect --skin` after every auto-rig.
+- polywright-generate generators.md: rows for TripoSplat (official ComfyUI template), SkinTokens, UniRig, DetailGen3D, HoloPart + GeoSAM2 and AniGen (18 GB, non-commercial CUBVH); MIDI-3D whole-scene note; SeqTex to the avoid list. All marked untested on this machine where they are.
+- Harvest of the VAST-AI-Research organisation (https://github.com/VAST-AI-Research, MIT and Apache repos), written fresh from notes.
 
 ## 0.6.21 · 2026-11-28
 

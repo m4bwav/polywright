@@ -2,6 +2,8 @@
 """polywright CLI: 3D model work for AI agents, one JSON object per command.
 harvestwright: mm-world-registered-silhouette-gate https://github.com/majidmanzarpour tier - 2026-11-28
 harvestwright: mm-export-roundtrip-verify https://github.com/majidmanzarpour tier - 2026-11-28
+harvestwright: vast-skintokens https://github.com/VAST-AI-Research/SkinTokens tier - 2026-11-28 (inspect --skin, written fresh)
+harvestwright: vast-unirig https://github.com/VAST-AI-Research/UniRig tier - 2026-11-28
 
 Standard library only (Python 3.9+), Windows, macOS and Linux. Blender does the heavy work through pw_bpy.py;
 commands that need it say so in the JSON when Blender is missing instead of crashing.
@@ -9,6 +11,7 @@ commands that need it say so in the JSON when Blender is missing instead of cras
   python pw.py doctor                                  what is installed: Blender, Python libs, CLIs, ComfyUI hosts
   python pw.py inspect FILE [--fast] [--topology]      tris, objects, size, materials, images, UVs, watertight, parts
                                                        (--topology: quads, poles, flipped faces, stacked faces, UV spread)
+  python pw.py inspect FILE.glb --skin                 auto-rig check: influences per vertex, unweighted verts, weight sums
   python pw.py render FILE --out DIR [--views ..] [--color clay|material|texture] [--size 640]
                                                        orthographic views + contact sheet for a vision model to judge
   python pw.py convert IN OUT [--size-m X] [--scale F] [--ground] [--center] [--level | --tilt-deg D] [--join] [--max-tris N] [--fix-winding] [--drop-interior] [--clean-first] [--verify] [--draco]
@@ -55,7 +58,7 @@ import urllib.request
 import uuid
 import zlib
 
-VERSION = "0.6.22"
+VERSION = "0.6.23"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BPY_SCRIPT = os.path.join(HERE, "pw_bpy.py")
 SCENE_SCRIPT = os.path.join(HERE, "pw_scene.py")
@@ -789,7 +792,108 @@ def inspect_file(path, fast=False, thickness_min=None, thickness_samples=20000, 
     return res
 
 
+SKIN_COMP = {5120: ("b", 1), 5121: ("B", 1), 5122: ("h", 2), 5123: ("H", 2), 5125: ("I", 4), 5126: ("f", 4)}
+SKIN_NCOMP = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
+
+
+def _glb_read(path):
+    """Return (gltf json, binary chunk) of a .glb, or of a .gltf with an external or data-URI buffer 0."""
+    import base64
+    raw = open(path, "rb").read()
+    if raw[:4] == b"glTF":
+        off, js, bin_ = 12, None, b""
+        while off + 8 <= len(raw):
+            ln, kind = struct.unpack_from("<II", raw, off)
+            chunk = raw[off + 8:off + 8 + ln]
+            if kind == 0x4E4F534A:
+                js = json.loads(chunk.decode("utf-8"))
+            elif kind == 0x004E4942:
+                bin_ = chunk
+            off += 8 + ln
+        return js, bin_
+    js = json.loads(raw.decode("utf-8"))
+    uri = (js.get("buffers") or [{}])[0].get("uri", "")
+    if uri.startswith("data:"):
+        return js, base64.b64decode(uri.split(",", 1)[1])
+    return js, open(os.path.join(os.path.dirname(path), uri), "rb").read() if uri else b""
+
+
+def _glb_accessor(js, bin_, idx):
+    acc = js["accessors"][idx]
+    if "bufferView" not in acc:
+        return []
+    bv = js["bufferViews"][acc["bufferView"]]
+    fmt, size = SKIN_COMP[acc["componentType"]]
+    n = SKIN_NCOMP[acc["type"]]
+    stride = bv.get("byteStride") or size * n
+    base = bv.get("byteOffset", 0) + acc.get("byteOffset", 0)
+    norm = acc.get("normalized") and fmt != "f"
+    scale = {"B": 255.0, "H": 65535.0, "b": 127.0, "h": 32767.0}.get(fmt, 1.0)
+    out = []
+    for i in range(acc["count"]):
+        v = struct.unpack_from("<%d%s" % (n, fmt), bin_, base + i * stride)
+        out.append(tuple(x / scale for x in v) if norm else v)
+    return out
+
+
+def skin_report(path, max_influences=4, tol=0.01):
+    """Check auto-rig output (UniRig, SkinTokens, Mixamo, AccuRIG) in a glTF: per-vertex influences above
+    max_influences, vertices with no weight, weight sums off 1 by more than tol, root bone offset."""
+    try:
+        js, bin_ = _glb_read(path)
+    except (OSError, ValueError, KeyError) as e:
+        return {"ok": False, "error": "cannot read glTF: %s" % e}
+    skins = js.get("skins") or []
+    res = {"ok": True, "file": path, "skins": len(skins), "joints": sum(len(s.get("joints", [])) for s in skins),
+           "skinned_prims": 0, "verts": 0, "max_influences_seen": 0, "over_limit": 0, "unweighted": 0,
+           "bad_sum": 0, "limit": max_influences, "problems": []}
+    if not skins:
+        res["ok"] = False
+        res["problems"].append("no skin: the file carries no armature weights")
+        return res
+    for mesh in js.get("meshes", []):
+        for prim in mesh.get("primitives", []):
+            at = prim.get("attributes", {})
+            sets = sorted(k for k in at if k.startswith("WEIGHTS_"))
+            if not sets:
+                continue
+            res["skinned_prims"] += 1
+            cols = [_glb_accessor(js, bin_, at[k]) for k in sets]
+            for row in zip(*cols):
+                w = [x for part in row for x in part]
+                res["verts"] += 1
+                used = sum(1 for x in w if x > 1e-4)
+                total = sum(w)
+                res["max_influences_seen"] = max(res["max_influences_seen"], used)
+                if used > max_influences:
+                    res["over_limit"] += 1
+                if total <= 1e-6:
+                    res["unweighted"] += 1
+                elif abs(total - 1.0) > tol:
+                    res["bad_sum"] += 1
+    nodes = js.get("nodes", [])
+    root = skins[0].get("skeleton", (skins[0].get("joints") or [None])[0])
+    if root is not None and root < len(nodes):
+        t = nodes[root].get("translation", [0, 0, 0])
+        res["root_offset"] = round(math.sqrt(sum(c * c for c in t)), 4)
+    if res["over_limit"]:
+        res["problems"].append("%d verts use more than %d bones (Roblox and most mobile targets drop the extra)"
+                               % (res["over_limit"], max_influences))
+    if res["unweighted"]:
+        res["problems"].append("%d verts have no weight: they stay behind when the rig moves" % res["unweighted"])
+    if res["bad_sum"]:
+        res["problems"].append("%d verts have weights not summing to 1: normalize in Blender" % res["bad_sum"])
+    if res["problems"]:
+        res["ok"] = False
+    res["next"] = ("pw.py render posed views, or load in the engine and play a walk cycle; reroll the rigger "
+                   "(--seed) or weight-paint the listed faults")
+    return res
+
+
 def cmd_inspect(a):
+    if getattr(a, "skin", False):
+        res = skin_report(a.file, a.max_influences)
+        return emit(res, 0 if res.get("ok") else 1)
     res = inspect_file(a.file, a.fast, topology=a.topology, interior=a.interior, interior_grid=a.interior_grid)
     return emit(res, 0 if res.get("ok") else 1)
 
@@ -3686,6 +3790,8 @@ def main(argv=None):
     p.add_argument("--topology", action="store_true", help="also report quads, poles, flipped and stacked faces, loose parts, UV texel spread (Blender)")
     p.add_argument("--interior", action="store_true", help="count faces no path from outside reaches: hidden shells image-to-3D meshes carry (Blender)")
     p.add_argument("--interior-grid", type=int, default=256, help="voxels along the longest side for --interior")
+    p.add_argument("--skin", action="store_true", help="check an auto-rig's skin weights in a .glb/.gltf (no Blender)")
+    p.add_argument("--max-influences", type=int, default=4, help="bones allowed per vertex for --skin (Roblox, Unity mobile: 4)")
     p.set_defaults(fn=cmd_inspect)
 
     p = sub.add_parser("render", help="orthographic views and a contact sheet")

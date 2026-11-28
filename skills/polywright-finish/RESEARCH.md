@@ -40,21 +40,12 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 ## Findings log
 
+Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-finish-research.md).
+
 ### R-20261128-1 · 2026-11-28 · Tooling: bake lessons from blender-game-skills (MIT, majidmanzarpour)
 - Bake HIGH to LOW per part matched by name prefix, so rays do not land on neighbours (teeth, garments); keep transparent shells (corneas, visors, glass) out of the bake, they catch rays; Cycles has no metallic bake type: route metallic through an emission shader and bake emit.
 - magnitude: minor
 
 ### R-20261115-1 · 2026-11-15 · Quiet check
 - Quiet (thin pass); glTF, meshopt, KTX2, Roblox, Unity import: nothing new found; tooling: nothing new; testing: nothing new. m 0.
-
-### R-20261109-1 · 2026-11-09 · Tooling: Effigy de-light (no gain on TRELLIS.2, 2026-11-10)
-- sources: [2026-11-09-technique-harvest.md](../../ai-docs/research/2026-11-09-technique-harvest.md)
-- magnitude: minor
-
-Archived 2026-11-20 to save install size (full text in the repo at ai-docs/archive/research-findings-2026-10.md, not installed):
-- R-20261017-3 · 2026-10-17 · Subject: making and finishing models for Unity 6.6 (formats, FBX axes, LODs, lightmap UVs, collision, texture sets, Humanoid)
-- R-20261017-2 · 2026-10-17 · Subject: Roblox model making and finishing (limits, PBR, scale, rigs, cages)
-- R-20261017-1 · 2026-10-17 · Subject: making and finishing models for three.js and the web
-- R-20261011-2 · 2026-10-11 · Tooling: Retopology, UV and rigging tools for generated meshes
-- R-20261011-1 · 2026-10-11 · Subject: Engine conventions and budgets
 

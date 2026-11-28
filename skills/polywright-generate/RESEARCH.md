@@ -41,8 +41,6 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 ## Findings log
 
-Entries before 2026-11-01: [archive](../../ai-docs/research/archive-polywright-generate-research.md).
-
 ### R-20261128-1 · 2026-11-28 · Practice: paid request recovery (blender-game-skills, MIT, majidmanzarpour)
 - After a timeout or unclear submit to a paid generator, find the earlier task id and poll it before paying for a new request; retry transient errors with bounded backoff, and only the failed stage.
 - magnitude: minor
@@ -50,3 +48,4 @@ Entries before 2026-11-01: [archive](../../ai-docs/research/archive-polywright-g
 ### R-20261115-1 · 2026-11-15 · Quiet check
 - Quiet; hosted Meshy 7.1 and Tripo H3.1 seen only on aggregators (unconfirmed); no new open-weights model past TRELLIS.2 / Hunyuan3D 2.1. tooling: nothing new; testing: nothing new. m 0.1.
 
+Older findings (2026-10): [ai-docs/archive/research-findings-2026-10.md](../../ai-docs/archive/research-findings-2026-10.md).

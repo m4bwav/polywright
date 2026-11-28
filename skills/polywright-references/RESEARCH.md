@@ -40,8 +40,6 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 ## Findings log
 
-Entries before 2026-11-01: [archive](../../ai-docs/research/archive-polywright-references-research.md).
-
 ### R-20261128-1 · 2026-11-28 · Subject: view-dependent prompting and Perp-Neg (threestudio)
 - summary: view words and Perp-Neg need CFG>1 and embedding access; our CFG-1 stills models and image-to-3D gain nothing. Revisit if a CFG>1 base model becomes the route. Notes: technique-harvest ts-view-prompt.
 - magnitude: 0 · applied: note only
@@ -49,3 +47,4 @@ Entries before 2026-11-01: [archive](../../ai-docs/research/archive-polywright-r
 ### R-20261115-1 · 2026-11-15 · Quiet check
 - Quiet; tooling: nothing new; testing: nothing new (Blender 5.3 version bump only). m 0.
 
+Older findings (2026-10): [ai-docs/archive/research-findings-2026-10.md](../../ai-docs/archive/research-findings-2026-10.md).
