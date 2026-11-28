@@ -28,6 +28,18 @@ holds, props morph (tested 2026-11-10). Compare with a direct image-to-splat mod
 Avoid in shipped work: PartPacker (NVIDIA non-commercial), CraftsMan3D (AGPL), Roblox Cube 3D weights (research
 RAIL), anything research-only.
 
+## Superseded and research-only routes
+
+Seen 2026-11-28 (threestudio README and its extensions catalog, Apache-2.0; the org has been dormant since
+2024-12). Score-distillation text-to-3D (DreamFusion, Magic3D, ProlificDreamer, Fantasia3D, MVDream,
+DreamCraft3D, GaussianDreamer, Zero-1-to-3 and Magic123 under SDS) optimises one object for 30 minutes to hours per
+prompt, with over-saturated colour and multi-face errors. The feed-forward models above do the same job in
+minutes, so do not route to threestudio. Text to 3D here means a text-to-image reference (polywright-references)
+and then image-to-3D. The catalog's 4D entries (4D-fy, Animate-124, DreamWaltz) are the same SDS method in
+motion. For an animated mesh, rig a static generation (polywright-finish). Video-to-4D research (V2M4, ActionMesh,
+Mesh4D, ShapeGen4D, 2025-26) still needs its code and licence checked before any use. Text-to-texture: use the
+texture routes in SKILL.md Step 4 instead of TEXTure or Paint-it.
+
 ## Hosted
 
 | Service | Notes (2026-10) |
