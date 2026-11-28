@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """polywright CLI: 3D model work for AI agents, one JSON object per command.
+harvestwright: mm-world-registered-silhouette-gate https://github.com/majidmanzarpour tier - 2026-11-28
+harvestwright: mm-export-roundtrip-verify https://github.com/majidmanzarpour tier - 2026-11-28
 
 Standard library only (Python 3.9+), Windows, macOS and Linux. Blender does the heavy work through pw_bpy.py;
 commands that need it say so in the JSON when Blender is missing instead of crashing.
@@ -51,7 +53,7 @@ import urllib.request
 import uuid
 import zlib
 
-VERSION = "0.6.20"
+VERSION = "0.6.21"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BPY_SCRIPT = os.path.join(HERE, "pw_bpy.py")
 SCENE_SCRIPT = os.path.join(HERE, "pw_scene.py")
@@ -1206,9 +1208,11 @@ def cmd_manifest(a):
         info = inspect_file(p, fast=False) if a.inspect else {}
         entry = {"path": os.path.relpath(p, d).replace(os.sep, "/"), "target": a.target or "", "sha256": sha256(p),
                  "bytes": os.path.getsize(p), "added": time.strftime("%Y-%m-%d")}
-        for k in ("tris", "dims", "watertight", "parts", "materials"):
+        for k in ("tris", "dims", "watertight", "parts", "materials", "bones", "clips", "fps"):
             if k in info:
                 entry[k] = info[k]
+        if "images" in info:
+            entry["images"] = sorted(i["name"] for i in info["images"])
         man["outputs"] = [o for o in man["outputs"] if o["path"] != entry["path"]] + [entry]
         changed = True
     if a.add_tool:
@@ -1244,8 +1248,58 @@ def cmd_manifest(a):
             problems.append("output missing on disk: %s" % o["path"])
         elif a.validate and sha256(fp) != o.get("sha256"):
             problems.append("output changed since it was recorded: %s" % o["path"])
-    return emit({"ok": not problems, "manifest": mp, "status": man.get("status"), "outputs": len(man.get("outputs", [])),
-                 "sources": len(man.get("sources", [])), "problems": problems}, 0 if not problems else 1)
+    res = {"ok": not problems, "manifest": mp, "status": man.get("status"), "outputs": len(man.get("outputs", [])),
+           "sources": len(man.get("sources", [])), "problems": problems}
+    if a.verify:
+        height = a.height if a.height is not None else man.get("real_size_m")
+        rows = verify_outputs(d, man.get("outputs", []), height, a.height_tol)
+        res["verify"] = rows
+        res["height_expected_m"] = height
+        fails = [r for r in rows if r["status"] == "fail"]
+        problems.extend("%s: %s %s" % (r["path"], r["rule"], r["detail"]) for r in fails)
+        res["ok"] = not problems
+    return emit(res, 0 if not problems else 1)
+
+
+def verify_outputs(d, outputs, height=None, height_tol=0.01):
+    """Re-import every recorded output in a blank Blender and diff it against what the manifest recorded:
+    tris, bone names, clip lengths (one frame of slack), images that failed to load, and the height against an
+    expected one. Trust the exported file, not the scene it came from. One row per output and rule."""
+    rows = []
+    for o in outputs:
+        fp = os.path.join(d, o["path"])
+        row = lambda rule, ok, detail, info=False: rows.append(
+            {"path": o["path"], "rule": rule, "status": "info" if info else ("pass" if ok else "fail"), "detail": detail})
+        if not os.path.isfile(fp):
+            row("exists", False, "missing on disk")
+            continue
+        if o.get("sha256") and sha256(fp) != o["sha256"]:
+            row("sha256", True, "changed since it was recorded", info=True)
+        info = inspect_file(fp, fast=True)
+        if not info.get("ok"):
+            row("import", False, info.get("error", "could not import"))
+            continue
+        if "tris" in o:
+            row("tris", info.get("tris") == o["tris"], "%s now, %s recorded" % (info.get("tris"), o["tris"]))
+        if "bones" in o and "bones" in info:
+            gone, new = sorted(set(o["bones"]) - set(info["bones"])), sorted(set(info["bones"]) - set(o["bones"]))
+            row("bones", not gone and not new, "missing %s, extra %s" % (gone, new) if gone or new else "%d match" % len(o["bones"]))
+        if "clips" in o and "clips" in info:
+            slack = 1.0 / (info.get("fps") or o.get("fps") or 24)
+            bad = {k: [v, info["clips"].get(k)] for k, v in o["clips"].items()
+                   if info["clips"].get(k) is None or abs(info["clips"][k] - v) > slack + 1e-6}
+            row("clips", not bad, "seconds [recorded, now]: %s" % bad if bad else "%d match" % len(o["clips"]))
+        unloaded = [i["name"] for i in info.get("images", []) if i.get("loaded") is False]
+        if info.get("images") is not None:
+            row("images", not unloaded, "failed to load: %s" % unloaded if unloaded else "%d loaded" % len(info["images"]))
+        dims = info.get("dims")
+        if height and dims:
+            yup = info.get("backend") != "blender" and fp.lower().endswith((".glb", ".gltf"))
+            h = dims[1] if yup else dims[2]  # Blender is Z-up; trimesh and stdlib read glTF as Y-up
+            off = h / height - 1
+            row("height", abs(off) <= height_tol, "%.4g m vs %.4g m expected (%+.1f%%, tolerance %.1f%%)"
+                % (h, height, off * 100, height_tol * 100))
+    return rows
 
 
 # ------------------------------------------------------------------------------------------ run a bpy script
@@ -3322,6 +3376,76 @@ def pixel_box(sil, align, grid, r, c):
     return [max(int(x0), 0), max(int(y0), 0), min(int(x0 + sx / grid), sil.w), min(int(y0 + sy / grid), sil.h)]
 
 
+WORLD_STAGES = {"blockout": (0.85, 0.05), "forms": (0.90, 0.03)}  # IoU floor, largest band width difference
+
+
+def world_compare(ref, mod, bands=10):
+    """Pixel-for-pixel comparison of two world-registered silhouettes of the same size: IoU, reference-only and
+    model-only area (percent of the reference area), and the width difference in `bands` horizontal bands over the
+    reference subject's height, as a fraction of that height (band 0 at the top). Returns (stats, diff_rgb)."""
+    if (ref.w, ref.h) != (mod.w, mod.h):
+        raise ValueError("world mode needs the render at the reference's size: %dx%d vs %dx%d" % (mod.w, mod.h, ref.w, ref.h))
+    w, h = ref.w, ref.h
+    both = ronly = monly = 0
+    rw, mw = [0] * h, [0] * h
+    diff = bytearray(w * h * 3)
+    for y in range(h):
+        for x in range(w):
+            a, b = ref.fg(x, y), mod.fg(x, y)
+            if a:
+                rw[y] += 1
+            if b:
+                mw[y] += 1
+            if a and b:
+                both += 1
+                rgb = (205, 205, 205)
+            elif a:
+                ronly += 1
+                rgb = (220, 40, 40)
+            elif b:
+                monly += 1
+                rgb = (40, 90, 220)
+            else:
+                rgb = (255, 255, 255)
+            k = (y * w + x) * 3
+            diff[k:k + 3] = bytes(rgb)
+    area = both + ronly
+    rows = [y for y in range(h) if rw[y]]
+    out = {"iou": round(both / max(both + ronly + monly, 1), 4), "ref_only_pct": round(100.0 * ronly / max(area, 1), 2),
+           "model_only_pct": round(100.0 * monly / max(area, 1), 2), "bands": []}
+    if rows:
+        y0, y1 = rows[0], rows[-1] + 1
+        sh = y1 - y0
+        for i in range(bands):
+            a0 = y0 + i * sh // bands
+            a1 = max(y0 + (i + 1) * sh // bands, a0 + 1)
+            out["bands"].append(round((sum(mw[a0:a1]) - sum(rw[a0:a1])) / (a1 - a0) / sh, 4))
+    return out, diff
+
+
+def world_views(a, views):
+    """{view: (m_per_px, axis_col, ground_row)} from --m-per-px/--axis-col/--ground-row and --world-view VIEW=M,C,R."""
+    per = {}
+    for item in a.world_view or []:
+        v, _, nums = item.partition("=")
+        try:
+            m, c, r = (float(x) for x in nums.split(","))
+        except ValueError:
+            raise ValueError("--world-view takes VIEW=M,C,R, got %r" % item)
+        per[v] = (m, c, r)
+    out = {}
+    for v in views:
+        if v in per:
+            out[v] = per[v]
+        elif None not in (a.m_per_px, a.axis_col, a.ground_row):
+            out[v] = (a.m_per_px, a.axis_col, a.ground_row)
+        else:
+            raise ValueError("--align world needs --m-per-px, --axis-col and --ground-row (or --world-view %s=M,C,R)" % v)
+        if out[v][0] <= 0:
+            raise ValueError("metres per pixel must be positive")
+    return out
+
+
 def cmd_critique(a):
     refs = {}
     for item in a.ref:
@@ -3353,6 +3477,12 @@ def cmd_critique(a):
                      "remaining": best.get("remaining", []) if best else [],
                      "next": "Deliver the best round's model and list the remaining regions as known defects; do not start another round"})
     n_round = len(rounds) + 1
+    world = a.align == "world"
+    if world:
+        try:
+            wv = world_views(a, refs)
+        except ValueError as e:
+            return emit({"ok": False, "error": str(e)}, 1)
     if a.renders:
         renders = {v: os.path.join(os.path.abspath(a.renders), "view_%s.png" % v) for v in refs}
         missing = [p for p in renders.values() if not os.path.isfile(p)]
@@ -3362,16 +3492,43 @@ def cmd_critique(a):
         if not a.model or not os.path.isfile(a.model):
             return emit({"ok": False, "error": "model not found: %s (or pass --renders DIR with view_<view>.png files)" % a.model}, 1)
         rdir = os.path.join(out, "round_%d" % n_round)
-        res = bpy_action("render", {"file": os.path.abspath(a.model), "out": rdir, "size": a.size, "color": a.color,
-                                    "engine": a.engine, "views": list(refs), "sheet": False, "cols": 3})
-        if not res.get("ok"):
-            return emit(res, 1)
-        renders = {s["view"]: s["path"] for s in res["shots"]}
+        if world:
+            vs = []
+            for v, rp in refs.items():
+                w, h = load_rgba(rp)[:2]
+                vs.append({"view": v, "w": w, "h": h, "m_per_px": wv[v][0], "axis_col": wv[v][1], "ground_row": wv[v][2]})
+            res = bpy_action("worldmask", {"file": os.path.abspath(a.model), "out": rdir, "views": vs, "ss": a.supersample})
+            if not res.get("ok"):
+                return emit(res, 1)
+            renders = {m["view"]: m["path"] for m in res["masks"]}
+        else:
+            res = bpy_action("render", {"file": os.path.abspath(a.model), "out": rdir, "size": a.size, "color": a.color,
+                                        "engine": a.engine, "views": list(refs), "sheet": False, "cols": 3})
+            if not res.get("ok"):
+                return emit(res, 1)
+            renders = {s["view"]: s["path"] for s in res["shots"]}
+    iou_floor, band_tol = WORLD_STAGES[a.stage]
+    al = "frame" if world else a.align
     cw = a.color_weight if a.color_weight is not None else (0.0 if a.color == "clay" and not a.renders else 0.5)
     views, every = {}, []
     for v, rp in refs.items():
-        ref, mod = Silhouette(rp, a.threshold), Silhouette(renders[v], a.threshold)
-        cells, diff, n = region_diff(ref, mod, a.align, a.grid, 12, cw)
+        ref = Silhouette(rp, a.threshold)
+        try:
+            mod = Silhouette(renders[v], a.threshold)
+        except ValueError as e:
+            return emit({"ok": False, "error": str(e) + (" (is the model inside the reference's world window?)" if world else "")}, 1)
+        wstats = None
+        if world:
+            try:
+                wstats, wdiff = world_compare(ref, mod)
+            except ValueError as e:
+                return emit({"ok": False, "error": str(e)}, 1)
+            wpath = os.path.join(out, "round_%d_world_%s.png" % (n_round, v))
+            with open(wpath, "wb") as fh:
+                fh.write(png_encode(ref.w, ref.h, wdiff))
+            wstats["diff"] = wpath
+            wstats["pass"] = wstats["iou"] >= iou_floor and all(abs(b) <= band_tol for b in wstats["bands"])
+        cells, diff, n = region_diff(ref, mod, al, a.grid, 12, cw)
         dpath = os.path.join(out, "round_%d_diff_%s.png" % (n_round, v))
         with open(dpath, "wb") as fh:
             fh.write(png_encode(n, n, diff))
@@ -3379,10 +3536,12 @@ def cmd_critique(a):
         info = {"reference": rp, "render": renders[v], "diff": dpath,
                 "score": round(sum(c["score"] for c in cells) / len(cells), 4), "aspect_ref": asp(ref), "aspect_model": asp(mod)}
         info["proportion_off"] = abs(info["aspect_model"] / info["aspect_ref"] - 1) > 0.1
+        if wstats:
+            info["world"] = wstats
         views[v] = info
         for c in cells:
-            c.update(view=v, ref_box=pixel_box(ref, a.align, a.grid, c["row"], c["col"]),
-                     model_box=pixel_box(mod, a.align, a.grid, c["row"], c["col"]), hint=cell_hint(c, a.pass_at))
+            c.update(view=v, ref_box=pixel_box(ref, al, a.grid, c["row"], c["col"]),
+                     model_box=pixel_box(mod, al, a.grid, c["row"], c["col"]), hint=cell_hint(c, a.pass_at))
             del c["row"], c["col"]
             every.append(c)
     every.sort(key=lambda c: -c["score"])
@@ -3392,6 +3551,9 @@ def cmd_critique(a):
     entry = {"round": n_round, "model": os.path.abspath(a.model) if a.model else None, "renders": renders, "total": total,
              "align": a.align, "grid": a.grid, "time": time.strftime("%Y-%m-%dT%H:%M:%S"),
              "remaining": [{k: c[k] for k in ("view", "region", "where", "score", "hint")} for c in over[:a.top]]}
+    world_fail = [v for v, i in views.items() if not i["world"]["pass"]] if world else []
+    if world:
+        entry["world_iou"] = {v: i["world"]["iou"] for v, i in views.items()}
     rounds.append(entry)
     best = min(rounds, key=lambda r: r["total"])
     with open(ledger_path, "w", encoding="utf-8") as fh:
@@ -3401,7 +3563,14 @@ def cmd_critique(a):
            "total": total, "previous_total": prev, "improved": None if prev is None else total < prev,
            "best_round": best["round"], "best_model": best["model"], "align": a.align, "grid": a.grid,
            "colour_weight": cw, "views": views, "worst": worst, "regions_over_pass": len(over), "ledger": ledger_path}
-    if not over:
+    if world:
+        res["world_gate"] = {"stage": a.stage, "iou_floor": iou_floor, "band_tolerance": band_tol,
+                             "pass": not world_fail, "failing_views": world_fail}
+    if world_fail and n_round < max_rounds:
+        res.update(stop=False, next="World gate failed in %s: read round_%d_world_<view>.png (red = only in the reference, "
+                   "blue = only in the model) and the bands (negative = model too narrow there, band 0 at the top); fix "
+                   "scale, axis or ground contact first, then shape" % (", ".join(world_fail), n_round))
+    elif not over and not world_fail:
         res.update(stop=True, stop_reason="every region under --pass %.2f" % a.pass_at,
                    next="Shape agrees with the references. Still read the renders against them: a low diff measures the "
                         "silhouette, it never accepts the look (materials, detail, style)")
@@ -3639,6 +3808,9 @@ def main(argv=None):
     p.add_argument("--tool-version")
     p.add_argument("--status", choices=["brief", "references", "blockout", "model", "review", "delivered"])
     p.add_argument("--validate", action="store_true", help="also compare output hashes")
+    p.add_argument("--verify", action="store_true", help="re-import every output and diff tris, bone names, clip lengths, unloaded images and height against the record")
+    p.add_argument("--height", type=float, help="verify: expected height in metres (default the manifest's real_size_m)")
+    p.add_argument("--height-tol", type=float, default=0.01, help="verify: allowed height error as a fraction (default 0.01)")
     p.add_argument("--review", help="a review render (renders/<step>/sheet.png) to record with --verdict")
     p.add_argument("--verdict", help="what the review found")
     p.add_argument("--by", help="agent or user (default agent)")
@@ -3822,8 +3994,15 @@ def main(argv=None):
     p.add_argument("--out", required=True, help="folder for renders, diff images and the ledger")
     p.add_argument("--renders", help="use view_<view>.png files from this folder instead of rendering")
     p.add_argument("--grid", type=int, default=4, help="regions per side of each view (default 4, so 16 regions)")
-    p.add_argument("--align", choices=["bbox", "width", "height", "frame"], default="bbox",
-                   help="bbox stretches each subject to the grid; width or height keep one scale, bottom aligned, so a missing part shows; frame compares whole images")
+    p.add_argument("--align", choices=["bbox", "width", "height", "frame", "world"], default="bbox",
+                   help="bbox stretches each subject to the grid; width or height keep one scale, bottom aligned, so a missing part shows; frame compares whole images; world renders through an ortho camera pinned to the reference's world window and adds IoU and band widths")
+    p.add_argument("--m-per-px", type=float, help="world: metres per reference pixel")
+    p.add_argument("--axis-col", type=float, help="world: image column of the vertical axis (world x=0 in front views, y=0 in side views)")
+    p.add_argument("--ground-row", type=float, help="world: image row of the ground (world z=0)")
+    p.add_argument("--world-view", action="append", help="world: VIEW=M,C,R for one view, overriding the three above")
+    p.add_argument("--stage", choices=sorted(WORLD_STAGES), default="blockout",
+                   help="world: IoU floor and band tolerance (blockout 0.85 and 0.05, forms 0.90 and 0.03)")
+    p.add_argument("--supersample", type=int, default=4, help="world: render this many times larger, box-averaged to the reference size")
     p.add_argument("--top", type=int, default=6, help="how many worst regions to list")
     p.add_argument("--pass", dest="pass_at", type=float, default=0.1, help="a region scoring at or above this still needs work")
     p.add_argument("--color-weight", type=float, help="weight of the mean-colour difference (default 0 for clay renders, 0.5 otherwise)")

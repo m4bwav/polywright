@@ -40,6 +40,10 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 ## Findings log
 
+### R-20261128-1 · 2026-11-28 · Tooling: bake lessons from blender-game-skills (MIT, majidmanzarpour)
+- Bake HIGH to LOW per part matched by name prefix, so rays do not land on neighbours (teeth, garments); keep transparent shells (corneas, visors, glass) out of the bake, they catch rays; Cycles has no metallic bake type: route metallic through an emission shader and bake emit.
+- magnitude: minor
+
 ### R-20261115-1 · 2026-11-15 · Quiet check
 - Quiet (thin pass); glTF, meshopt, KTX2, Roblox, Unity import: nothing new found; tooling: nothing new; testing: nothing new. m 0.
 

@@ -1,4 +1,6 @@
 """pw_bpy.py - the Blender side of polywright. Run by pw.py, not by hand:
+harvestwright: mm-world-registered-silhouette-gate https://github.com/majidmanzarpour tier - 2026-11-28
+harvestwright: mm-export-roundtrip-verify https://github.com/majidmanzarpour tier - 2026-11-28
 
     blender --background --factory-startup --python-exit-code 3 --python pw_bpy.py -- <action> <params.json> <result.json>
 
@@ -655,7 +657,8 @@ def act_inspect(p):
     images = []
     for img in bpy.data.images:
         if img.type == "IMAGE":
-            images.append({"name": img.name, "size": list(img.size), "colorspace": img.colorspace_settings.name})
+            images.append({"name": img.name, "size": list(img.size), "colorspace": img.colorspace_settings.name,
+                           "loaded": bool(img.size[0] and img.size[1])})
     rows.sort(key=lambda r: -r["tris"])
     tot = lambda k: sum(r.get(k, 0) for r in rows)
     res = {
@@ -668,6 +671,10 @@ def act_inspect(p):
         "uv_missing": [r["name"] for r in rows if not r["uv_layers"]][:20],
         "armatures": len([o for o in bpy.data.objects if o.type == "ARMATURE"]),
         "actions": len(bpy.data.actions),
+        "bones": sorted(b.name for o in bpy.data.objects if o.type == "ARMATURE" for b in o.data.bones),
+        "fps": round(bpy.context.scene.render.fps / bpy.context.scene.render.fps_base, 4),
+        "clips": {act.name: round((act.frame_range[1] - act.frame_range[0]) * bpy.context.scene.render.fps_base
+                                  / bpy.context.scene.render.fps, 4) for act in bpy.data.actions},
         "cameras": len([o for o in bpy.data.objects if o.type == "CAMERA"]),
         "lights": len([o for o in bpy.data.objects if o.type == "LIGHT"]),
         "unapplied_scale": [r["name"] for r in rows if any(abs(s - 1) > 1e-4 for s in r["scale"])][:20],
@@ -888,6 +895,77 @@ def act_render(p):
     if p.get("sheet", True) and len(shots) > 1 and np is not None:
         res["sheet"] = stitch([s["path"] for s in shots], os.path.join(out, "sheet.png"), min(int(p.get("cols", 3)), len(shots)))
     return res
+
+
+def act_worldmask(p):
+    """Silhouette masks through orthographic cameras pinned to each reference's world window: ortho scale is the
+    picture's width in metres, the axis column and ground row fix where world x=0 and z=0 fall. Nothing is
+    recentred or rescaled, so a model too short or off axis shows as missing area. Flat black on transparent film,
+    rendered `ss` times larger, box-averaged and thresholded at 0.5 back to the reference size."""
+    objs = load(p["file"])
+    if not objs:
+        raise ValueError("no mesh objects to render")
+    if np is None:
+        raise ValueError("worldmask needs numpy in Blender's Python")
+    out = p["out"]
+    os.makedirs(out, exist_ok=True)
+    sc = bpy.context.scene
+    engines = [e.identifier for e in sc.render.bl_rna.properties["engine"].enum_items]
+    sc.render.engine = "BLENDER_WORKBENCH" if "BLENDER_WORKBENCH" in engines else engines[0]
+    sc.render.film_transparent = True
+    sc.render.resolution_percentage = 100
+    sc.render.image_settings.file_format = "PNG"
+    sc.render.image_settings.color_mode = "RGBA"
+    sh = sc.display.shading
+    sh.light = "FLAT"
+    sh.color_type = "SINGLE"
+    sh.single_color = (0, 0, 0)
+    sh.show_cavity = sh.show_shadows = sh.show_object_outline = sh.show_specular_highlight = False
+    sc.display.render_aa = "OFF"
+    lo, hi = bounds(objs)
+    radius = max(Vector([hi[i] - lo[i] for i in range(3)]).length, 1.0)
+    cam_data = bpy.data.cameras.new("pw_wcam")
+    cam = bpy.data.objects.new("pw_wcam", cam_data)
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    cam_data.type = "ORTHO"
+    cam_data.sensor_fit = "HORIZONTAL"
+    ss = max(1, int(p.get("ss", 4)))
+    masks = []
+    for v in p["views"]:
+        view, w, h, m = v["view"], int(v["w"]), int(v["h"]), float(v["m_per_px"])
+        if view not in VIEW_DIRS:
+            raise ValueError("unknown view %s" % view)
+        d = Vector(VIEW_DIRS[view]).normalized()
+        rot = (-d).to_track_quat("-Z", "Y")
+        cam.rotation_euler = rot.to_euler()
+        mat = rot.to_matrix()
+        right, up = mat.col[0], mat.col[1]
+        centre = right * ((w / 2 - float(v["axis_col"])) * m) + up * ((float(v["ground_row"]) - h / 2) * m)
+        cam.location = centre + d * (radius * 4 + 1)
+        cam_data.ortho_scale = w * m
+        cam_data.clip_start = 1e-4
+        cam_data.clip_end = radius * 10 + 10
+        sc.render.resolution_x, sc.render.resolution_y = w * ss, h * ss
+        big = os.path.join(out, "_ss_%s.png" % view)
+        sc.render.filepath = big
+        bpy.ops.render.render(write_still=True)
+        img = bpy.data.images.load(big, check_existing=False)
+        a = np.array(img.pixels[:], dtype=np.float32).reshape(h * ss, w * ss, 4)[:, :, 3]
+        bpy.data.images.remove(img)
+        os.remove(big)
+        on = a.reshape(h, ss, w, ss).mean(axis=(1, 3)) >= 0.5  # rows bottom up, as Blender stores them
+        px = np.zeros((h, w, 4), dtype=np.float32)
+        px[on, 3] = 1.0
+        mimg = bpy.data.images.new("pw_mask_" + view, w, h, alpha=True)
+        mimg.pixels[:] = px.ravel().tolist()
+        path = os.path.join(out, "mask_%s.png" % view)
+        mimg.filepath_raw = path
+        mimg.file_format = "PNG"
+        mimg.save()
+        bpy.data.images.remove(mimg)
+        masks.append({"view": view, "path": path, "ortho_scale": round(w * m, 6), "subject_px": int(on.sum())})
+    return {"masks": masks, "supersample": ss}
 
 
 def act_match(p):
@@ -3508,7 +3586,7 @@ def act_light(p):
             "total_seconds": round(time.time() - t0, 1)}
 
 
-ACTIONS = {"inspect": act_inspect, "encode": act_encode, "render": act_render, "match": act_match, "convert": act_convert,
+ACTIONS = {"inspect": act_inspect, "encode": act_encode, "render": act_render, "match": act_match, "worldmask": act_worldmask, "convert": act_convert,
            "printable": act_printable, "union": act_union, "crowd": act_crowd, "duel": act_duel, "turnaround": act_turnaround,
            "mark": act_mark, "lineup": act_lineup, "sprite": act_sprite,
            "camtrack": act_camtrack, "camplan": act_camplan,
