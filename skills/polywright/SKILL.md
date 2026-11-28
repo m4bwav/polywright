@@ -59,12 +59,12 @@ most of an image-to-3D result.
 4. **Target**: `pw.py check <file> --target <t> --real-size-m X`. Fail means fix before delivering; warn
    means say it in the hand-over.
 5. **Record**: `pw.py manifest <dir> --add-output out/<file> --target <t> --inspect`, every source with
-   `--add-source <url> --licence <l> --author <a>`, then `--validate`.
+   `--add-source <url> --licence <l> --author <a>`, then `--validate` (`--verify` re-imports outputs).
 
 Plan, act and critique are separate passes: after building, look at the sheet as a critic would and list
 defects before claiming done. List them region by region as reference -> model -> difference -> fix, after a
 look at the whole silhouette; `pw.py critique <file> --ref front=<img> --out critique` ranks the worst regions
-per view and keeps the rounds in a ledger. A passing inspect, check, export match or low critique score never
+per view (`--align world` for a scaled reference), rounds in a ledger. A passing inspect, check, export match or low critique score never
 closes a look defect. Cap fix rounds at four (critique's ledger counts them); then deliver the best numbered
 `.blend` and list what is still wrong (after blender-asset-studio, MIT).
 Two rounds of fixing a traceback are worth it; past that, rethink the approach.
@@ -136,7 +136,7 @@ Video models break on crowds; Blender does not. Let Blender place the army and t
 3. Repaint clay frame 1 into an approved start still; drive Wan VACE or Wan 2.2 Fun Control with the depth video
    and that still. Prompt costume, colour per side, light and haze, not the head count.
 
-Overlap check for a generated scene: dump each piece's bounds to JSON and run `pw.py overlaps scene.json` (filler marked `filler`, intended layers sharing a `group`); it names struts across doors and props in doorways.
+Overlaps in a generated scene: `pw.py overlaps scene.json` (piece bounds, filler marked `filler`, layers sharing a `group`) names struts across doors and props in doorways.
 
 Details and what is untested: [references/crowd-blockouts.md](references/crowd-blockouts.md). Shot planning is cinewright's.
 Timed or combined camera moves: `pw.py camplan shot.json --check` gives framing PASS/FAIL; `--out DIR`

@@ -233,6 +233,25 @@ class Commands(unittest.TestCase):
         code, out = run("manifest", d, "--validate")
         self.assertTrue(any("changed" in p for p in out["problems"]))
 
+    def test_verify_outputs_diffs_bones_clips_images_and_height(self):
+        d = os.path.join(self.tmp, "verify")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "a.glb"), "wb") as f:
+            f.write(b"x")
+        rec = {"path": "a.glb", "tris": 12, "bones": ["hip", "spine"], "clips": {"walk": 1.0}, "fps": 24}
+        now = {"ok": True, "backend": "blender", "tris": 12, "bones": ["hip", "spine_01"], "clips": {"walk": 1.5}, "fps": 24,
+               "images": [{"name": "base", "loaded": False}], "dims": [0.4, 0.3, 1.75]}
+        real = pw.inspect_file
+        pw.inspect_file = lambda *a, **k: now
+        try:
+            rows = {r["rule"]: r for r in pw.verify_outputs(d, [rec], 1.80, 0.01)}
+        finally:
+            pw.inspect_file = real
+        self.assertEqual(rows["tris"]["status"], "pass")
+        for rule in ("bones", "clips", "images", "height"):
+            self.assertEqual(rows[rule]["status"], "fail", rows[rule])
+        self.assertIn("-2.8%", rows["height"]["detail"])
+
     def test_manifest_output_relative_to_the_asset_and_reviews(self):
         d = os.path.join(self.tmp, "fig")
         run("new", d, "--name", "Figure", "--kind", "real", "--route", "generate", "--targets", "video-blockout")
@@ -590,6 +609,47 @@ class WithBlender(unittest.TestCase):
         self.assertGreater(res["total"], 0.1, res)
         self.assertTrue(res["worst"][0]["where"].startswith("upper"), res["worst"][0])
         self.assertEqual(res["best_round"], 1)
+
+    def box_glb(self, h, dx=0.0):
+        m = pw.Mesh("box", (0.5, 0.5, 0.5))
+        m.v, m.f = pw.prism([(dx - 0.2, -0.15), (dx + 0.2, -0.15), (dx + 0.2, 0.15), (dx - 0.2, 0.15)], 0, h)
+        path = os.path.join(self.tmp, "box_%g_%g.glb" % (h, dx))
+        pw.write_glb(path, [m])
+        return path
+
+    def test_critique_world_gate_ranks_scale_and_offset(self):
+        # a 300x700 matte at 3 mm per pixel: a 0.4 x 1.8 m box on the axis at column 150, ground at row 650
+        ref = os.path.join(self.tmp, "matte.png")
+        rows = [[0 if 50 <= y < 650 and 83.33 < x + 0.5 < 216.67 else 255 for x in range(300) for _ in range(3)]
+                for y in range(700)]
+        with open(ref, "wb") as f:
+            f.write(make_png(300, 700, rows))
+        got = {}
+        for h, dx in ((1.8, 0.0), (1.75, 0.0), (1.75, 0.02), (1.62, 0.0)):
+            code, res = run("critique", self.box_glb(h, dx), "--ref", "front=" + ref, "--out", os.path.join(self.tmp, "wg_%g_%g" % (h, dx)),
+                            "--align", "world", "--m-per-px", "0.003", "--axis-col", "150", "--ground-row", "650", "--stage", "forms")
+            self.assertEqual(code, 0, res)
+            got[(h, dx)] = res["views"]["front"]["world"]["iou"]
+        for key, want in (((1.8, 0.0), 1.0), ((1.75, 0.0), 0.972), ((1.75, 0.02), 0.882), ((1.62, 0.0), 0.900)):
+            self.assertAlmostEqual(got[key], want, delta=0.005, msg=got)
+        self.assertLess(got[(1.62, 0.0)], got[(1.8, 0.0)])  # bbox alignment scores the short box better than the exact one
+        self.assertLess(got[(1.75, 0.02)], 0.90)  # 2 cm off axis fails the forms floor
+
+    def test_manifest_verify_catches_a_short_export(self):
+        d = os.path.join(self.tmp, "vasset")
+        code, out = run("new", d, "--name", "Post", "--real-size-m", "1.8")
+        self.assertEqual(code, 0, out)
+        short = os.path.join(d, "out", "post.glb")
+        shutil.copy(self.box_glb(1.75), short)
+        code, out = run("manifest", d, "--add-output", short, "--inspect")
+        self.assertEqual(code, 0, out)
+        code, out = run("manifest", d, "--verify")
+        self.assertEqual(code, 1, out)
+        rows = {r["rule"]: r for r in out["verify"]}
+        self.assertEqual(rows["tris"]["status"], "pass")
+        self.assertEqual(rows["height"]["status"], "fail")
+        code, out = run("manifest", d, "--verify", "--height", "1.75")
+        self.assertEqual(code, 0, out)
 
     def write_obj(self, name, verts, faces, uvs=None):
         path = os.path.join(self.tmp, name)
@@ -1560,6 +1620,27 @@ class Critique(unittest.TestCase):
         self.assertEqual(r3["best_round"], 2)
         with open(os.path.join(out, "critique.json"), encoding="utf-8") as f:
             self.assertEqual(len(json.load(f)["rounds"]), 2)
+
+    def test_world_mode_scores_iou_and_bands_without_stretching(self):
+        out = os.path.join(self.tmp, "w")
+        code, res = run("critique", "--ref", "front=" + self.ref, "--renders", self.renders("base", BASE), "--out", out,
+                        "--align", "world", "--m-per-px", "0.01", "--axis-col", "48", "--ground-row", "90")
+        self.assertEqual(code, 0, res)
+        w = res["views"]["front"]["world"]
+        head, base = 36 * 38, 76 * 40
+        self.assertAlmostEqual(w["iou"], base / (base + head), places=3)
+        self.assertAlmostEqual(w["ref_only_pct"], 100 * head / (base + head), places=1)
+        self.assertLess(w["bands"][0], -0.3)  # the head is missing at the top
+        self.assertEqual(w["bands"][-1], 0)
+        self.assertFalse(res["world_gate"]["pass"])
+        self.assertFalse(res["stop"])
+        self.assertTrue(os.path.isfile(w["diff"]))
+
+    def test_world_mode_needs_the_scale(self):
+        code, res = run("critique", "--ref", "front=" + self.ref, "--renders", self.renders("same", TOWER),
+                        "--out", os.path.join(self.tmp, "o"), "--align", "world")
+        self.assertEqual(code, 1)
+        self.assertIn("--m-per-px", res["error"])
 
     def test_bad_reference_view_fails_soft(self):
         code, res = run("critique", "--ref", "sideways=" + self.ref, "--renders", self.tmp, "--out", os.path.join(self.tmp, "o"))

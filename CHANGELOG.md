@@ -2,6 +2,13 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.6.21 · 2026-11-28
+
+- Hub: `pw.py critique --align world --m-per-px M --axis-col C --ground-row R [--stage blockout|forms]` renders through an orthographic camera pinned to the reference's world window and adds IoU, reference-only and model-only area, 10 band width differences and a world diff image per view; the gate passes at IoU 0.85 (forms 0.90). On a 0.4 x 1.8 m box reference, bbox alignment scored a 10% short box 0.0013 (better than the exact one, 0.0022) and could not see a 2 cm offset; world IoU 1.000, 0.972 (2.8% short), 0.882 (2 cm off), 0.900 (10% short).
+- Hub: `pw.py manifest DIR --verify [--height H --height-tol 0.01]` re-imports every output and diffs tris, bone names, clip lengths, unloaded images and height against the record; `--inspect` now records bones, clips and images. A 1.75 m export of a 1.80 m brief, passed by `check`'s 10% real_scale, fails at -2.8%.
+- polywright-finish and polywright-generate RESEARCH: bake lessons (name-prefix HIGH to LOW, transparent shells out of the bake, metallic through emission) and paid-request recovery (find the earlier task id before paying again).
+- Ideas from blender-game-skills by Majid Manzarpour (MIT), written fresh. Install size: test runs before 2026-11-01 moved to `ai-docs/archive/`.
+
 ## 0.6.20 · 2026-11-22
 
 - Hub: `pw.py render --cull --mannequin M` (back faces culled as game engines do, a human-height figure beside the model), `pw.py snap FILE --points pts.json` (raycast hardpoint markers onto the surface) and `pw.py light FILE --out DIR --tris N --size PX` (voxel remesh, decimate, shrinkwrap, Smart UV, bake base colour, normal and ORM into one atlas, GLB). On a 695,741-triangle generated GLB: 19,957 triangles, 0 winding mismatches (source 11), bakes 66 s on CPU at 4096 px. After a solo developer's routine on r/ClaudeGameDev (ideas only).
