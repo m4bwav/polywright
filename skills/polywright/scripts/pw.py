@@ -3592,113 +3592,80 @@ def cmd_critique(a):
 # ------------------------------------------------------------------------------------------ main
 
 
-# harvestwright: ts-mesh-export https://github.com/threestudio-project/threestudio/blob/main/threestudio/models/exporters/mesh_exporter.py tier - 2026-11-28
-def _uv_coverage(uv, faces, w, h):
-    """Mask of texels inside any UV triangle (glTF v runs down the image)."""
+
+def _uv_coverage(uv, faces, w, h):  # texels inside any UV triangle; glTF v runs up
     from PIL import Image, ImageDraw
-    import numpy as np
     m = Image.new("1", (w, h), 0)
     d = ImageDraw.Draw(m)
-    px = np.empty_like(uv)
-    px[:, 0] = uv[:, 0] * w - 0.5
-    px[:, 1] = (1.0 - uv[:, 1]) * h - 0.5
-    for tri in px[faces]:
-        d.polygon([tuple(p) for p in tri], fill=1, outline=1)
+    px = uv * (w, -h) + (-0.5, h - 0.5)
+    for t in px[faces]:
+        d.polygon([tuple(q) for q in t], fill=1, outline=1)
+    import numpy as np
     return np.asarray(m, dtype=bool)
 
 
-def _uv_dilate(img, covered, passes):
-    """Grow island colours outward one texel per pass: each empty texel takes the mean of its covered 8-neighbours."""
+def _uv_dilate(img, cov, passes):  # each pass: empty texels take the mean of covered 8-neighbours
     import numpy as np
-    img = img.astype(np.float32).copy()
-    cov = covered.copy()
+    img, cov, (h, w) = img.astype(np.float32).copy(), cov.copy(), cov.shape
     for _ in range(passes):
-        acc = np.zeros_like(img)
-        cnt = np.zeros(cov.shape, np.float32)
-        P = np.pad(img, ((1, 1), (1, 1), (0, 0)))
-        C = np.pad(cov, 1)
-        for dy in (-1, 0, 1):
-            for dx in (-1, 0, 1):
-                if dy or dx:
-                    c = C[1 + dy:1 + dy + cov.shape[0], 1 + dx:1 + dx + cov.shape[1]]
-                    acc += P[1 + dy:1 + dy + cov.shape[0], 1 + dx:1 + dx + cov.shape[1]] * c[..., None]
-                    cnt += c
-        grow = (~cov) & (cnt > 0)
+        P, C = np.pad(img, ((1, 1), (1, 1), (0, 0))), np.pad(cov, 1)
+        acc, cnt = np.zeros_like(img), np.zeros((h, w), np.float32)
+        for dy, dx in [(y, x) for y in (0, 1, 2) for x in (0, 1, 2) if (y, x) != (1, 1)]:
+            c = C[dy:dy + h, dx:dx + w]
+            acc += P[dy:dy + h, dx:dx + w] * c[..., None]
+            cnt += c
+        grow = ~cov & (cnt > 0)
         if not grow.any():
             break
         img[grow] = acc[grow] / cnt[grow][:, None]
-        cov = cov | grow
+        cov |= grow
     return img, cov
 
 
-def _mip_bleed(img, covered, level=3):
-    """Mean colour error (0-255) on island-border texels when the texture is read at mip `level` (box filter)."""
+def _mip_bleed(img, cov, level=3):  # mean 0-255 error on island-border texels read at a box-filtered mip
     import numpy as np
     f = 2 ** level
-    h, w = covered.shape
-    H, W = h // f * f, w // f * f
-    a = img[:H, :W].astype(np.float32)
-    mip = a.reshape(H // f, f, W // f, f, -1).mean(axis=(1, 3))
-    up = np.repeat(np.repeat(mip, f, 0), f, 1)
-    cov = covered[:H, :W]
-    C = np.pad(cov, 1, constant_values=False)
-    inner = C[:-2, 1:-1] & C[2:, 1:-1] & C[1:-1, :-2] & C[1:-1, 2:]
-    border = cov & ~inner
-    if not border.any():
-        return 0.0
-    return float(np.abs(up - a)[border].mean())
+    H, W = cov.shape[0] // f * f, cov.shape[1] // f * f
+    a, cov = img[:H, :W].astype(np.float32), cov[:H, :W]
+    up = np.repeat(np.repeat(a.reshape(H // f, f, W // f, f, -1).mean(axis=(1, 3)), f, 0), f, 1)
+    C = np.pad(cov, 1)
+    border = cov & ~(C[:-2, 1:-1] & C[2:, 1:-1] & C[1:-1, :-2] & C[1:-1, 2:])
+    return float(np.abs(up - a)[border].mean()) if border.any() else 0.0
 
 
 def cmd_uvpad(a):
-    """Check (and with --out fix) the gutter around UV islands in a model's base-colour texture.
-
-    Unfilled gutters let the background colour bleed into islands at lower mip levels (dark or coloured seams at a
-    distance). The fix is the exporter step in threestudio's mesh exporter: rasterise the UV triangles, then fill
-    every texel outside them from the nearest island. Here the fill is plain neighbour dilation, `--px` texels wide.
-    """
+    """Gutter check around UV islands; --out dilates island colours --px texels out (threestudio exporter's UV padding)."""
     try:
         import numpy as np
         import trimesh
         from PIL import Image
     except ImportError:
-        return emit({"ok": False, "error": "uvpad needs numpy, Pillow and trimesh (pip install numpy pillow trimesh)"}, 1)
+        return emit({"ok": False, "error": "uvpad needs numpy, Pillow and trimesh"}, 1)
     mesh = trimesh.load(a.model, force="mesh")
-    vis = getattr(mesh, "visual", None)
-    uv = getattr(vis, "uv", None)
-    mat = getattr(vis, "material", None)
+    uv, mat = getattr(mesh.visual, "uv", None), getattr(mesh.visual, "material", None)
     tex = getattr(mat, "baseColorTexture", None) or getattr(mat, "image", None)
     if uv is None or tex is None:
         return emit({"ok": False, "error": "no UVs or base-colour texture in " + a.model}, 1)
     rgba = np.asarray(tex.convert("RGBA"))
     h, w = rgba.shape[:2]
-    cov = _uv_coverage(np.asarray(uv, np.float64) % 1.0, np.asarray(mesh.faces), w, h)
-    ring = _uv_dilate(np.zeros((h, w, 1), np.float32), cov, a.px)[1] & ~cov
     rgb = rgba[..., :3].astype(np.float32)
-    island_mean = rgb[cov].mean(axis=0)
-    # a gutter texel counts as filled when it is close to the island colours next to it, not to a flat background
-    near, _ = _uv_dilate(np.where(cov[..., None], rgb, 0), cov, a.px)
-    gap = np.abs(near - rgb).mean(axis=2)
-    filled = float((gap[ring] < 24).mean()) if ring.any() else 1.0
-    before = _mip_bleed(rgb, cov, a.level)
+    cov = _uv_coverage(np.asarray(uv, np.float64) % 1.0, np.asarray(mesh.faces), w, h)
+    near, reach = _uv_dilate(np.where(cov[..., None], rgb, 0), cov, a.px)
+    ring = reach & ~cov
+    filled = float((np.abs(near - rgb).mean(axis=2)[ring] < 24).mean()) if ring.any() else 1.0
+    mean = rgb[cov].mean(axis=0)
     res = {"ok": True, "model": a.model, "texture": [w, h], "coverage": round(float(cov.mean()), 4),
-           "gutter_px": a.px, "gutter_filled": round(filled, 3), "mip_level": a.level,
-           "mip_bleed": round(before, 2), "island_mean_rgb": [round(float(x)) for x in island_mean]}
+           "gutter_filled": round(filled, 3), "mip_bleed": round(_mip_bleed(rgb, cov, a.level), 2)}
     if filled < 0.9:
-        res["warning"] = "gutters are mostly unfilled: seams will show at a distance; run uvpad --out to dilate"
+        res["warning"] = "gutters mostly unfilled: seams show at a distance; run uvpad --out"
     if a.out:
-        padded, _ = _uv_dilate(rgb, cov, a.px)
-        rest = ~_uv_dilate(np.zeros((h, w, 1), np.float32), cov, a.px)[1]
-        padded[rest] = island_mean  # far texels: the island average keeps deep mips close to the right colour
-        res["mip_bleed_after"] = round(_mip_bleed(padded, cov, a.level), 2)
-        out_rgba = np.concatenate([padded.round().clip(0, 255).astype(np.uint8), rgba[..., 3:]], axis=2)
-        img = Image.fromarray(out_rgba, "RGBA")
+        near[~reach] = mean  # far texels: island mean keeps deep mips near the right colour
+        res["mip_bleed_after"] = round(_mip_bleed(near, cov, a.level), 2)
+        img = Image.fromarray(np.concatenate([near.round().clip(0, 255).astype(np.uint8), rgba[..., 3:]], 2), "RGBA")
         if a.out.lower().endswith((".png", ".jpg", ".jpeg")):
-            img.convert("RGB" if a.out.lower().endswith((".jpg", ".jpeg")) else "RGBA").save(a.out)
+            img.convert("RGB" if a.out.lower().endswith("g") and not a.out.lower().endswith(".png") else "RGBA").save(a.out)
         else:
-            if hasattr(mat, "baseColorTexture"):
-                mat.baseColorTexture = img
-            else:
-                mat.image = img
+            setattr(mat, "baseColorTexture" if hasattr(mat, "baseColorTexture") else "image", img)
             mesh.export(a.out)
         res["out"] = a.out
     return emit(res)

@@ -42,6 +42,8 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 ## Findings log
 
+Entries before 2026-11-01: [archive](../../ai-docs/research/archive-polywright-blender-research.md).
+
 ### R-20261117-3 · 2026-11-17 · Ucupaint 3.0.2 run headless
 - Installed from the GitHub release zip (no-auto-update build) into Blender 5.2.1 with the owner's OK. Headless: y_quick_ypaint_node_setup, y_new_layer, y_bake_to_layer (AO, CURVATURE) and y_bake_all_targets run under a VIEW_3D context override; y_bake_channels is deregistered (Bake.py, "Deprecated"). Source: https://github.com/ucupumar/ucupaint/releases/tag/3.0.2. applied: recipe handpaint-ucupaint, trap line. Ucupaint: MAYBE -> KEEP as an optional route.
 
@@ -66,16 +68,3 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 - sources: Acampora, *Python Scripting in Blender* (Packt, 2023); probe script run in Blender 5.2.1 LTS, 2026-11-02
 - magnitude: minor
 
-### R-20261011-2 · 2026-10-11 · Tooling: MCP bridges and per-OS tools
-- summary: Official and community MCP compared; per-OS table of 30 tools with versions.
-- track: tooling
-- sources: [2026-10-11-blender-and-tooling.md](../../ai-docs/research/2026-10-11-blender-and-tooling.md)
-- magnitude: n/a (initial)
-- applied: C-20261011-1
-
-### R-20261011-1 · 2026-10-11 · Subject: Blender 5.2 API facts probed locally
-- summary: Operator presence, enums, Principled sockets, Geometry Nodes inputs, headless render times.
-- track: subject
-- sources: [2026-10-11-blender-and-tooling.md](../../ai-docs/research/2026-10-11-blender-and-tooling.md)
-- magnitude: n/a (initial)
-- applied: C-20261011-1
