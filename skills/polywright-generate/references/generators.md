@@ -30,15 +30,10 @@ RAIL), anything research-only.
 
 ## Superseded and research-only routes
 
-Seen 2026-11-28 (threestudio README and its extensions catalog, Apache-2.0; the org has been dormant since
-2024-12). Score-distillation text-to-3D (DreamFusion, Magic3D, ProlificDreamer, Fantasia3D, MVDream,
-DreamCraft3D, GaussianDreamer, Zero-1-to-3 and Magic123 under SDS) optimises one object for 30 minutes to hours per
-prompt, with over-saturated colour and multi-face errors. The feed-forward models above do the same job in
-minutes, so do not route to threestudio. Text to 3D here means a text-to-image reference (polywright-references)
-and then image-to-3D. The catalog's 4D entries (4D-fy, Animate-124, DreamWaltz) are the same SDS method in
-motion. For an animated mesh, rig a static generation (polywright-finish). Video-to-4D research (V2M4, ActionMesh,
-Mesh4D, ShapeGen4D, 2025-26) still needs its code and licence checked before any use. Text-to-texture: use the
-texture routes in SKILL.md Step 4 instead of TEXTure or Paint-it.
+Score-distillation text-to-3D and 4D (threestudio and its catalog: DreamFusion, Magic3D, ProlificDreamer, MVDream,
+Zero-1-to-3, 4D-fy; dormant since 2024-12) takes hours per object and is superseded: do not route there. Text to 3D
+is text-to-image then image-to-3D; animation is rigging a static mesh (polywright-finish). Video-to-4D research
+(V2M4, ActionMesh, Mesh4D, 2025-26) needs its code and licence checked first. Checked 2026-11-28.
 
 ## Hosted
 
