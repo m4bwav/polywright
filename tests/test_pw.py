@@ -1,6 +1,8 @@
 """Tests for skills/polywright/scripts/pw.py (stdlib unittest, Python 3.9+).
 harvestwright: mm-world-registered-silhouette-gate https://github.com/majidmanzarpour tier - 2026-11-28
 harvestwright: mm-export-roundtrip-verify https://github.com/majidmanzarpour tier - 2026-11-28
+harvestwright: vast-skintokens https://github.com/VAST-AI-Research/SkinTokens tier - 2026-11-28
+harvestwright: vast-unirig https://github.com/VAST-AI-Research/UniRig tier - 2026-11-28
 
 Run from the repository root: python tests/test_pw.py
 Pure-Python parts (geometry, file formats, manifest, check, an offline `place`) always run. Tests that need

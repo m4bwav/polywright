@@ -3,6 +3,7 @@
 harvestwright: mm-world-registered-silhouette-gate https://github.com/majidmanzarpour tier - 2026-11-28
 harvestwright: mm-export-roundtrip-verify https://github.com/majidmanzarpour tier - 2026-11-28
 harvestwright: vast-skintokens https://github.com/VAST-AI-Research/SkinTokens tier - 2026-11-28 (inspect --skin, written fresh)
+harvestwright: vast-unirig https://github.com/VAST-AI-Research/UniRig tier - 2026-11-28
 
 Standard library only (Python 3.9+), Windows, macOS and Linux. Blender does the heavy work through pw_bpy.py;
 commands that need it say so in the JSON when Blender is missing instead of crashing.
