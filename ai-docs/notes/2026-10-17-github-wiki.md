@@ -50,4 +50,4 @@ Pages changed: _Footer, Home, Getting-Started, Commands, Errors-and-Edge-Cases (
 
 Results: `check --version 0.2.1` 11 pages, 0 errors; `outputs --address ''` 50 checked, 0 missing, 3 skipped; `snippets` 2 blocks, 48 commands, 0 missing, 4 skipped; `tells.py` 0 strong; `live` 11 pages, 0 failures, anchors 39 links, 0 broken. No new bug found.
 
-Related: builds on [2026-10-11-github-wiki.md](2026-10-11-github-wiki.md); see also [../HANDOFF.md](../HANDOFF.md), [../log.md](../log.md).
+Related: builds on [2026-10-11-github-wiki.md](2026-10-11-github-wiki.md); see also [../HANDOFF.md](../HANDOFF.md), [../log.md](../log/).
