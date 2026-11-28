@@ -62,4 +62,4 @@ Repository tests at 0.1.2: `check_skills.py` ok; `test_pw.py` 24 tests; `test_re
 - `outputs` and `snippets` markers go on the line before a block; a `text` fence is read as output, so plugin slash commands need `<!-- outputs: skip -->`, not a snippets marker.
 - A file's first line must sit on its own line in the program for `snippets` to find it (`HELLO = """` then the file's lines).
 
-Related: see also [../HANDOFF.md](../HANDOFF.md), [../log.md](../log.md).
+Related: see also [../HANDOFF.md](../HANDOFF.md), [../log.md](../log/).

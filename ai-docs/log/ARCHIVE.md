@@ -60,7 +60,7 @@ A run that turned four photographed toy figures and five accessories into TRELLI
 
 ## 2026-10-17: wiki for 0.2.0
 
-- Wiki updated for 0.2.0 (wiki commit aa2bf87; live: 11 pages, 0 failures); its extended verification program found a `printable` regression on terrain sheets, workaround `--hollow`: [notes/2026-10-17-github-wiki.md](notes/2026-10-17-github-wiki.md).
+- Wiki updated for 0.2.0 (wiki commit aa2bf87; live: 11 pages, 0 failures); its extended verification program found a `printable` regression on terrain sheets, workaround `--hollow`: [notes/2026-10-17-github-wiki.md](../notes/2026-10-17-github-wiki.md).
 - printable fix: the fill counted the solid's own inside as air (found by the 0.2.0 wiki verification: a park sheet came out open). Air is now cells reachable through gaps but not once sealed; the park case is back to 4,610 triangles, watertight, 2.28 cm3; the TRELLIS.2 figure still fills (3.43 cm3).
 
 ## 2026-10-17: topic pages from the sibling plugins' research; private-name scrub
@@ -72,12 +72,12 @@ A run that turned four photographed toy figures and five accessories into TRELLI
 
 ## 2026-10-17: wiki for 0.2.1
 
-- Wiki updated for 0.2.1 (wiki commit 8363f76; live: 11 pages, 0 failures): the terrain regression entry is now "fixed in 0.2.1", printable runs without `--hollow`, new reference pages listed on The-Skills; verify output saved over the 2026-10-17 one ([notes/2026-10-17-github-wiki.md](notes/2026-10-17-github-wiki.md)).
+- Wiki updated for 0.2.1 (wiki commit 8363f76; live: 11 pages, 0 failures): the terrain regression entry is now "fixed in 0.2.1", printable runs without `--hollow`, new reference pages listed on The-Skills; verify output saved over the 2026-10-17 one ([notes/2026-10-17-github-wiki.md](../notes/2026-10-17-github-wiki.md)).
 - Action and outcome evals, three runs each on 0.2.1: 42/42 graded, crowd 3/3 by hand ($16.16); outcome baselines without polywright 20/21 ($5.26), so the outcome cases do not discriminate (owed).
 
 ## 2026-10-17: pw.py duel
 
-- `pw.py duel` (owner's go-ahead, "plan then PR"): two posed fighters in a set through the shot's camera, clay, Canny, depth, thick-blade depth and pose controls from one JSON file, generalised from a film's previs prototype; example run end to end in 35 s; plan and result in [plans/2026-10-17-pw-duel.md](plans/2026-10-17-pw-duel.md).
+- `pw.py duel` (owner's go-ahead, "plan then PR"): two posed fighters in a set through the shot's camera, clay, Canny, depth, thick-blade depth and pose controls from one JSON file, generalised from a film's previs prototype; example run end to end in 35 s; plan and result in [plans/2026-10-17-pw-duel.md](../plans/2026-10-17-pw-duel.md).
 
 ## 2026-10-22: 0.3.0 release PR merged
 
@@ -89,7 +89,7 @@ A run that turned four photographed toy figures and five accessories into TRELLI
 
 ## 2026-10-22: books track 7 (Blender books)
 
-- From the book-learnings build (Ai/books/plugin-learnings, track 7, notes `blender-polywright.md`). Built: `pw.py inspect --topology` and topology warnings in `check` for game, web and AR targets; `convert --fix-winding`; `crowd --scatter`; MP4 through Blender when ffmpeg is missing; sixteen 2.7x-era trap rows; nine recipes in two new files; polywright-finish references/topology.md. Rulings J1-J9 in [decisions/2026-10-22-books-track7.md](decisions/2026-10-22-books-track7.md).
+- From the book-learnings build (Ai/books/plugin-learnings, track 7, notes `blender-polywright.md`). Built: `pw.py inspect --topology` and topology warnings in `check` for game, web and AR targets; `convert --fix-winding`; `crowd --scatter`; MP4 through Blender when ffmpeg is missing; sixteen 2.7x-era trap rows; nine recipes in two new files; polywright-finish references/topology.md. Rulings J1-J9 in [decisions/2026-10-22-books-track7.md](../decisions/2026-10-22-books-track7.md).
 - Real data: 22 meshes (13 image-to-3D outputs, a downloaded car, a house, a web template model, Blender primitives). Flipped faces in 9 of 13 AI meshes, all cleared by recalculating normals and by `--fix-winding`; the car has 479,007 of 971,730 faces stacked on another; UV spread over 2.5 on 3 of 10 UV-mapped meshes. Every real game or AI mesh was triangles, so the pole rule is not a target rule.
 - Found on the way: `transform_apply(scale=True)` applies location and rotation too (blender L-007); Smooth by Angle unapplied comes out all smooth, measured by (position, normal) corners, not vertices (blender L-008); `pw.py bpy` cuts the middle of long bake output, so probes write JSON.
 - Not built (J1, J7, J8): one-render passes inside `crowd`/`duel`/`lineup`, the animation principles in `duel`, Boids, headless tracking, a `--lines` pass.
