@@ -1651,6 +1651,31 @@ class Critique(unittest.TestCase):
 
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+class UvPad(unittest.TestCase):
+    """uvpad: gutter check and dilation (harvest ts-mesh-export)."""
+
+    def test_dilate_fills_ring_and_lowers_bleed(self):
+        import numpy as np
+        h = w = 64
+        cov = np.zeros((h, w), bool)
+        cov[11:27, 11:27] = True
+        img = np.zeros((h, w, 3), np.float32)
+        img[cov] = (200, 50, 50)
+        before = pw._mip_bleed(img, cov, 3)
+        out, grown = pw._uv_dilate(img, cov, 4)
+        self.assertTrue(grown[7:31, 7:31].all())
+        self.assertFalse(grown[0, 0])
+        self.assertTrue(np.allclose(out[8, 8], (200, 50, 50)))
+        self.assertLess(pw._mip_bleed(out, cov, 3), before)
+
+    def test_coverage_of_half_square(self):
+        import numpy as np
+        uv = np.array([[0, 0], [1, 0], [0, 1]], float)
+        cov = pw._uv_coverage(uv, np.array([[0, 1, 2]]), 32, 32)
+        self.assertAlmostEqual(cov.mean(), 0.5, delta=0.06)
+        self.assertTrue(cov[31, 0])  # v=0 is the bottom row in glTF
+
+
 from test_camplan import CamplanCli, CamplanMaths, CamplanWithBlender  # noqa: E402,F401  camplan tests run here too (CI runs this file)
 
 

@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.6.22 · 2026-11-28
+
+- Hub: `pw.py uvpad MODEL [--px 8] [--out FILE]` checks the gutter around UV islands in the base-colour texture and dilates island colours into it, the UV-padding step of threestudio's mesh exporter (Apache-2.0), written fresh with plain neighbour dilation. `pw.py light` atlas: gutter 77% filled, mip-3 border bleed 3.10 to 2.18; held-out product-viewer palette atlas 130 to 60; TRELLIS.2 GLB already padded (10.26 to 10.22).
+
 ## 0.6.21 · 2026-11-28
 
 - Hub: `pw.py critique --align world --m-per-px M --axis-col C --ground-row R [--stage blockout|forms]` renders through an orthographic camera pinned to the reference's world window and adds IoU, reference-only and model-only area, 10 band width differences and a world diff image per view; the gate passes at IoU 0.85 (forms 0.90). On a 0.4 x 1.8 m box reference, bbox alignment scored a 10% short box 0.0013 (better than the exact one, 0.0022) and could not see a 2 cm offset; world IoU 1.000, 0.972 (2.8% short), 0.882 (2 cm off), 0.900 (10% short).
