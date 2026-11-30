@@ -3,6 +3,7 @@ harvestwright: mm-world-registered-silhouette-gate https://github.com/majidmanza
 harvestwright: mm-export-roundtrip-verify https://github.com/majidmanzarpour tier - 2026-11-28
 harvestwright: vast-skintokens https://github.com/VAST-AI-Research/SkinTokens tier - 2026-11-28
 harvestwright: vast-unirig https://github.com/VAST-AI-Research/UniRig tier - 2026-11-28
+harvestwright: louis-e-arnis https://github.com/louis-e/arnis tier A 2026-11-29
 
 Run from the repository root: python tests/test_pw.py
 Pure-Python parts (geometry, file formats, manifest, check, an offline `place`) always run. Tests that need

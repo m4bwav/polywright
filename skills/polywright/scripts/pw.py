@@ -4,6 +4,7 @@ harvestwright: mm-world-registered-silhouette-gate https://github.com/majidmanza
 harvestwright: mm-export-roundtrip-verify https://github.com/majidmanzarpour tier - 2026-11-28
 harvestwright: vast-skintokens https://github.com/VAST-AI-Research/SkinTokens tier - 2026-11-28 (inspect --skin, written fresh)
 harvestwright: vast-unirig https://github.com/VAST-AI-Research/UniRig tier - 2026-11-28
+harvestwright: louis-e-arnis https://github.com/louis-e/arnis tier A 2026-11-29
 
 Standard library only (Python 3.9+), Windows, macOS and Linux. Blender does the heavy work through pw_bpy.py;
 commands that need it say so in the JSON when Blender is missing instead of crashing.
@@ -2207,7 +2208,6 @@ def point_in_poly(x, y, pts):
 
 
 # Untagged OSM buildings: storeys by type, or fixed hall heights (m). Values our own (CHANGELOG 0.6.24).
-# harvestwright: louis-e-arnis https://github.com/louis-e/arnis tier A 2026-11-29
 TYPE_STOREYS = dict(bungalow=1, static_caravan=1, kiosk=1, cabin=1.2, house=2, detached=2, villa=2, farm=2,
                     kindergarten=2, semidetached_house=2.3, terrace=2.6, school=2.6, retail=1.4, shop=1.4,
                     supermarket=1.4, parking=3, college=3, university=3, civic=3, public=3, government=3.5,
