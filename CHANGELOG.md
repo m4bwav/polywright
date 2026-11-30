@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.6.25 · 2026-11-29
+
+- polywright-capture places.md: facade textures for OSM buildings route, street-level 360 panoramas cut with photowright 0.28.0 `phw facade` (metric, multi-view median; harvest of louis-e/orthofacade, Apache-2.0, idea only).
+
 ## 0.6.24 · 2026-11-29
 
 - Hub: OSM buildings with no `height` or `building:levels` get a height from their building type (expected storeys, or a fixed hall height for churches, sheds, warehouses) and, for untyped and office buildings, from footprint area; the old flat 3/5/8 m defaults ran far too low. Idea from louis-e/arnis (Apache-2.0), values written fresh. Mean absolute error on OSM buildings that do carry a height: Amsterdam 8.50 to 4.35 m (n=13708), held-out NYC 24.42 to 19.45 m (n=4298), held-out Vienna 18.64 to 12.30 m (n=180).

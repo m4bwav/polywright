@@ -15,6 +15,7 @@ lidar, 6 seconds, a watertight 150 mm print tile) and a 400 m box around Central
 | Global 30 m DSM | Copernicus GLO-30 (AWS open data, OpenTopography) | free; long credit line (DLR, Airbus, EU/ESA) |
 | Aerial photos | national programmes (US NAIP is public domain); commercial basemap tiles have their own terms | check before shipping a texture |
 | Google Photorealistic 3D Tiles | viewing only | never export, cache or trace |
+| Facade textures for OSM buildings | street-level 360 panoramas (Mapillary, CC BY-SA 4.0, API needs a free token; or your own 360 camera) cut with photowright `phw facade PANO --wall "x1,y1 x2,y2" --height H --cam x,y,z,yaw,pitch,roll --ppm 20` (one wall per run, footprint edge and height from this scene, metric px/m, several panoramas median-combined; pass the rig's pitch and roll, Mapillary's `computed_rotation`) | share-alike on the texture; OSM footprints drift 0.5 to 2 m from the imagery, so check the texture's edges (method after louis-e/orthofacade, Apache-2.0) |
 
 Elevation traps: a DSM (Copernicus) includes trees and roofs as bumps; prefer a bare-earth DTM (3DEP). Lidar has
 voids under water. Degrees treated as metres stretch everything: `pw.py` projects to local metres.
