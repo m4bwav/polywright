@@ -32,7 +32,7 @@ python ../polywright/scripts/pw.py place --center LAT,LON --size-m 500 --out ass
   public domain) or Mapzen terrain tiles (global), resampled to `--res` metres. Max 4 km2 by default.
 - `scene.glb`: metres, +Y up, -Z north, origin at the centre, y=0 at the lowest ground. Ground coloured per
   land use (water, pitch, sand, playground, paved, wood, grass, park), buildings from OSM `height` or
-  `building:levels` with `min_height`, `building:part` and roof shapes (gabled, hipped, pyramidal, skillion;
+  `building:levels` (untagged ones guessed from building type and footprint area) with `min_height`, `building:part` and roof shapes (gabled, hipped, pyramidal, skillion;
   others mapped to the nearest), roads and paths draped on the terrain, waterways, trees (OSM points plus
   scatter in woods).
 - `place.json`: counts (how many building heights were guessed, which roofs were built), the elevation source, and the credit lines

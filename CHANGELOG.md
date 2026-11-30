@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.6.24 · 2026-11-29
+
+- Hub: OSM buildings with no `height` or `building:levels` get a height from their building type (expected storeys, or a fixed hall height for churches, sheds, warehouses) and, for untyped and office buildings, from footprint area; the old flat 3/5/8 m defaults ran far too low. Idea from louis-e/arnis (Apache-2.0), values written fresh. Mean absolute error on OSM buildings that do carry a height: Amsterdam 8.50 to 4.35 m (n=13708), held-out NYC 24.42 to 19.45 m (n=4298), held-out Vienna 18.64 to 12.30 m (n=180).
+
 ## 0.6.23 · 2026-11-28
 
 - Hub: `pw.py uvpad MODEL [--px 8] [--out FILE]` checks the gutter around UV islands in the base-colour texture and dilates island colours into it, the UV-padding step of threestudio's mesh exporter (Apache-2.0), written fresh with plain neighbour dilation. `pw.py light` atlas: gutter 77% filled, mip-3 border bleed 3.10 to 2.18; held-out product-viewer palette atlas 130 to 60; TRELLIS.2 GLB already padded (10.26 to 10.22).

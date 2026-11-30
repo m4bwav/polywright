@@ -58,7 +58,7 @@ import urllib.request
 import uuid
 import zlib
 
-VERSION = "0.6.23"
+VERSION = "0.6.24"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BPY_SCRIPT = os.path.join(HERE, "pw_bpy.py")
 SCENE_SCRIPT = os.path.join(HERE, "pw_scene.py")
@@ -2206,7 +2206,20 @@ def point_in_poly(x, y, pts):
     return ins
 
 
-def parse_height(t):
+# Untagged OSM buildings: storeys by type, or fixed hall heights (m). Values our own (CHANGELOG 0.6.24).
+# harvestwright: louis-e-arnis https://github.com/louis-e/arnis tier A 2026-11-29
+TYPE_STOREYS = dict(bungalow=1, static_caravan=1, kiosk=1, cabin=1.2, house=2, detached=2, villa=2, farm=2,
+                    kindergarten=2, semidetached_house=2.3, terrace=2.6, school=2.6, retail=1.4, shop=1.4,
+                    supermarket=1.4, parking=3, college=3, university=3, civic=3, public=3, government=3.5,
+                    apartments=4.5, residential=4.5, dormitory=4.5, hotel=5, hospital=5)
+HALL_M = dict(cathedral=30, church=15, mosque=15, synagogue=15, temple=12, religious=12, chapel=9, industrial=9,
+              warehouse=9, hangar=10, barn=8, stable=6, sports_hall=11, sports_centre=11, stadium=20,
+              greenhouse=3.5, service=3.5, transportation=4, **dict.fromkeys(
+                  "garage garages shed carport roof hut toilets guardhouse".split(), 3))
+
+def parse_height(t, area=None):
+    """Height (m) and its source: an OSM height, building:levels, or a typology default from the building type
+    and, when given, the footprint `area` in m2."""
     for k in ("height", "est_height"):
         if t.get(k):
             try:
@@ -2218,12 +2231,13 @@ def parse_height(t):
             return float(t["building:levels"]) * 3.2 + 1.0, "levels"
         except ValueError:
             pass
-    b = t.get("building", "yes")
-    if b in ("garage", "garages", "shed", "carport", "roof", "hut", "kiosk", "toilets"):
-        return 3.0, "default"
-    if b in ("apartments", "commercial", "retail", "office", "school", "church", "hotel", "industrial", "warehouse", "civic", "public"):
-        return 8.0, "default"
-    return 5.0, "default"
+    b = str(t.get("building", "yes")).lower()
+    if t.get("man_made") == "tower":
+        return 15.0, "default"
+    if b in HALL_M:
+        return float(HALL_M[b]), "default"
+    n = TYPE_STOREYS.get(b) or (2.0 if area is None else next((n for lim, n in ((40, 1), (150, 2), (600, 3), (2000, 4)) if area < lim), 5))
+    return n * LEVEL_M + 1.0, "default"
 
 LEVEL_M = 3.2           # metres per storey, polywright's own default (the OSM wiki suggests none)
 ROOF_PITCH_DEG = 30.0   # roof slope when a roof shape has no roof:height, roof:levels or roof:angle (own default)
@@ -2325,7 +2339,7 @@ def building_mesh(ring, ground, t, bottom=None):
     """One building or building:part (OSM Simple 3D Buildings): walls from min_height up to the eaves and a
     roof solid on top. `height` includes the roof; storeys count LEVEL_M. Returns (verts, tris, info), ENU metres;
     `bottom` overrides the walls' foot (prints stand everything on the ground)."""
-    total, why = parse_height(t)
+    total, why = parse_height(t, abs(poly_area(ring)))
     has_height = why == "osm height"
     shape = str(t.get("roof:shape", "flat")).lower()
     kind = ROOF_AS.get(shape)

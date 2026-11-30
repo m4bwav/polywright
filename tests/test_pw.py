@@ -398,6 +398,12 @@ class Commands(unittest.TestCase):
         v, f, info = pw.building_mesh(ring, 0, {"building": "yes", "roof:shape": "dome"})
         self.assertEqual(info["roof"], "dome as pyramidal")
 
+    def test_untagged_height_from_type_and_footprint(self):
+        self.assertEqual(pw.parse_height({"building": "apartments"})[0], 4.5 * pw.LEVEL_M + 1)
+        self.assertEqual(pw.parse_height({"building": "church"}), (15.0, "default"))
+        self.assertLess(pw.parse_height({"building": "yes"}, 30)[0], pw.parse_height({"building": "yes"}, 3000)[0])
+        self.assertEqual(pw.parse_height({"building": "yes", "height": "7"}, 3000), (7.0, "osm height"))
+
     def test_place_offline_from_fixture(self):
         out = os.path.join(self.tmp, "place")
         os.makedirs(os.path.join(out, "data"))
