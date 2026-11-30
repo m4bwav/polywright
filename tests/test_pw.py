@@ -3,6 +3,7 @@ harvestwright: mm-world-registered-silhouette-gate https://github.com/majidmanza
 harvestwright: mm-export-roundtrip-verify https://github.com/majidmanzarpour tier - 2026-11-28
 harvestwright: vast-skintokens https://github.com/VAST-AI-Research/SkinTokens tier - 2026-11-28
 harvestwright: vast-unirig https://github.com/VAST-AI-Research/UniRig tier - 2026-11-28
+harvestwright: louis-e-arnis https://github.com/louis-e/arnis tier A 2026-11-29
 
 Run from the repository root: python tests/test_pw.py
 Pure-Python parts (geometry, file formats, manifest, check, an offline `place`) always run. Tests that need
@@ -397,6 +398,12 @@ class Commands(unittest.TestCase):
         self.assertTrue(info["roof"].startswith("flat"), info)  # an L footprint is far from its rectangle
         v, f, info = pw.building_mesh(ring, 0, {"building": "yes", "roof:shape": "dome"})
         self.assertEqual(info["roof"], "dome as pyramidal")
+
+    def test_untagged_height_from_type_and_footprint(self):
+        self.assertEqual(pw.parse_height({"building": "apartments"})[0], 4.5 * pw.LEVEL_M + 1)
+        self.assertEqual(pw.parse_height({"building": "church"}), (15.0, "default"))
+        self.assertLess(pw.parse_height({"building": "yes"}, 30)[0], pw.parse_height({"building": "yes"}, 3000)[0])
+        self.assertEqual(pw.parse_height({"building": "yes", "height": "7"}, 3000), (7.0, "osm height"))
 
     def test_place_offline_from_fixture(self):
         out = os.path.join(self.tmp, "place")
