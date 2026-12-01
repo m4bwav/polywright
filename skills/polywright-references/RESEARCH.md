@@ -45,6 +45,4 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 - magnitude: 0 · applied: note only
 
 ### R-20261115-1 · 2026-11-15 · Quiet check
-- Quiet; tooling: nothing new; testing: nothing new (Blender 5.3 version bump only). m 0.
-
-Older findings (2026-10): [ai-docs/archive/research-findings-2026-10.md](../../ai-docs/archive/research-findings-2026-10.md).
+- archived 2026-12-01: [ai-docs/archive/research-findings-2026-11-15-to-17.md](../../ai-docs/archive/research-findings-2026-11-15-to-17.md)

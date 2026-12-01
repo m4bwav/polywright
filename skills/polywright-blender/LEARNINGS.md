@@ -18,10 +18,4 @@ Archived 2026-11-20 to save install size (full text in the repo at ai-docs/notes
 - L-009 · 2026-10-23 · Workbench shadows on a big coarse terrain streak it with acne that Canny reads as lines
 
 ### L-010 · 2026-11-14 · Candidate: warm and cool two-sided light for sheet renders
-- Trigger: a modelling book lights review renders with a warm key on one side and a cool fill on the other.
-- Hypothesis: it may read better than the current flat sheet light.
-- Rule: not adopted; adopt only after a side-by-side judged test on real sheets.
-- Evidence: none yet (books track 2026-11-14).
-- Scope: global
-- Status: candidate · helpful 0 · harmful 0 · last_confirmed 2026-11-14
-
+- archived 2026-12-01: [ai-docs/archive/learnings-2026-10-all-skills.md](../../ai-docs/archive/learnings-2026-10-all-skills.md)

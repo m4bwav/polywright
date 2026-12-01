@@ -45,8 +45,7 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-capture-research.md).
 
 ### R-20261117-1 · 2026-11-17 · Blender 5.3 released
-- Release announcement https://www.blender.org/download/releases/5-3/ (2026-11-10; page 403 to a script fetch, claim via HN and the 5.3 notes): splat import native. applied: splats.md row marked released.
+- archived 2026-12-01: [ai-docs/archive/research-findings-2026-11-15-to-17.md](../../ai-docs/archive/research-findings-2026-11-15-to-17.md)
 
 ### R-20261115-1 · 2026-11-15 · Blender 5.3 and point releases
-- Blender 5.3 imports and renders Gaussian splats natively (no export yet): a local viewing route beside splat-transform. RealityScan, COLMAP: nothing new. Track: tooling. Source: https://developer.blender.org/docs/release_notes/5.3/core/ . m 0.4. applied: none (note; point in SKILL after a 5.3 probe).
-
+- archived 2026-12-01: [ai-docs/archive/research-findings-2026-11-15-to-17.md](../../ai-docs/archive/research-findings-2026-11-15-to-17.md)

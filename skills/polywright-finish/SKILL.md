@@ -4,6 +4,7 @@ description: "Use whenever a mesh must be made ready for a game engine, the web 
 ---
 
 # polywright-finish
+<!-- harvestwright: tripo-sdk https://github.com/Tripo-Developer/tripo-python-sdk tier - 2026-12-01 (rig spec targets) -->
 
 A mesh is finished when it passes its target's check, looks right in a render, and imports at the right size and
 orientation. Back to the hub: [../polywright/SKILL.md](../polywright/SKILL.md). Engine details:
@@ -60,11 +61,11 @@ Hardpoints (mounts, sockets) read off a render: `pw.py snap FILE --points pts.js
 ## Step 5: rig (when it moves)
 
 A-pose input, clean manifold mesh. Local: SkinTokens (MIT, GLB in, rigged GLB out, 14 GB; `--use_skeleton`
-skins your own skeleton), successor to UniRig (MIT, VRAM not stated, fragile flash-attn install). Hosted: Tripo, Meshy, AccuRIG (cleanest
+skins your own skeleton), successor to UniRig (MIT, VRAM not stated, fragile flash-attn install). Hosted: Tripo (rig v3.0 for bipeds, v2.5 for animals; spec mixamo, unity, unreal or vrm to match the engine's skeleton), Meshy, AccuRIG (cleanest
 humanoid weights), Mixamo (humanoid, best retarget docs). A 2026 comparison found Meshy's hip pivot 5 to 15 cm
 off (feet slide) and AccuRIG importing once at 0.01 scale: check scale and pivot after rigging. Roblox: at most
 4 bone influences per vertex, root at the origin. Run `pw.py inspect FILE.glb --skin` on every auto-rig
-output: it counts verts over the influence limit, unweighted verts and weight sums off 1 (no Blender). A Rigify rig exports far more bones than its deform set (278 of
+output: it counts verts over the influence limit, unweighted verts and weight sums off 1 (no Blender); `pw.py check FILE.glb --rig` reports pivot at the feet, clips by role (idle, walk, run, jump, attack) and root travel per clip, and `pw.py normalize --height M --origin bottom` fixes size and pivot. A Rigify rig exports far more bones than its deform set (278 of
 706 with deform-only on): for games build a deform-only skeleton or use the routes above.
 
 Animation clips: start and end each clip on one of a few shared core poses so clips chain without a blend; a loop's

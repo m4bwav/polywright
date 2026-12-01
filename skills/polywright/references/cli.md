@@ -5,7 +5,8 @@
 `blender --background --factory-startup --python-exit-code 3 --python pw_bpy.py -- <action> <params> <result>`
 (without `--python-exit-code` a Python error inside Blender still exits 0).
 
-Back to [SKILL.md](../SKILL.md). Checked against Blender 5.2.1 LTS on Windows 11, 2026-10-11.
+Back to [SKILL.md](../SKILL.md).
+<!-- harvestwright: tripo-game-asset https://github.com/Tripo-Developer/tripo-hermes-plugin tier - 2026-12-01 (check --rig, normalize) --> Checked against Blender 5.2.1 LTS on Windows 11, 2026-10-11.
 
 ## Result semantics
 
@@ -45,6 +46,8 @@ each object, so it can miss a single flipped face. Use `--topology` for `winding
 | `printable IN OUT.stl --size-mm N [--size-axis longest\|height\|width\|depth] [--wall-mm 1] [--voxel-mm V] [--base-cut-mm 0.6] [--drop a,b] [--up y] [--seal-mm 1] [--hollow]` | Blender | any mesh to one watertight solid: drop parts, scale, thicken open shells inward, voxel remesh, keep the largest part, fill a hollow shell's inside, flat base, decimate, clean |
 | `union IN OUT [--solver manifold\|exact] [--voxel-fallback MM]` | Blender 4.5+ | boolean-union the closed shells of a file; falls back to EXACT when Manifold silently drops operands |
 | `check FILE --target T [--real-size-m X] [--thickness-samples N] [--no-thickness]` / `check --list` | as inspect | rules from [targets.json](targets.json): triangles, materials, texture size, UVs, watertight, parts, bed size, unit sanity, wall thickness (Blender); game, web and AR targets also warn on flipped faces, stacked faces, n-gons (game) and UV texel spread over 2.5 (Blender) |
+| `check FILE.glb --rig [--target T]` | nothing | glTF only, game characters: `pivot_grounded` (lowest point within 1% of height of y=0, x/z centre within 5%), `clip_roles` (clips matched to idle, walk, run, jump, attack, hurt, death by name; warns when idle, walk or run is missing), `clip_root_travel` (root or hips horizontal travel per clip over 0.1 x height means root motion); adds `rig` with roles, missing roles and travel |
+| `normalize IN.glb --out OUT.glb [--height M] [--ground] [--origin bottom\|center]` | nothing | one new root node scales to M metres (from world bounds, so existing node scales count once) and moves the feet to y=0 with x/z centred (bottom) or the box centre to 0; a rerun composes into that node; `before`/`after` bounds |
 | `turnaround FILE --out DIR [--views front,3q,side,back] [--yaw DEG] [--height-m H] [--size 768x1152] [--lens 85] [--elev 4] [--grey 0.5]` | Blender | eye-level perspective views of a textured model on flat mid-grey (a white world lights it, a grey one is seen), Cycles on the CPU, and `sheet.png`: a video model's reference pictures ([figures-for-video.md](figures-for-video.md)) |
 | `mark FILE --out X.glb [--recolour H,S,V --from-hue LO,HI --min-sat S --min-val V] [--erase white\|red] [--text T --colour R,G,B --font F] [--height-m H \| --longest-m L]` | Blender (numpy) | fix a generated figure: base colour moved to measured photo values, a smeared painted marking erased on the head's front UV islands, a clean one put on as a thin text mesh, real size; the fixed texture lands beside the output |
 | `lineup --layout L.json --out DIR [--frames 107,362 --fps 24 --card C] [--preview]` | Blender (ffmpeg for videos) | figures on a table with teams on fixed sides: colour, clay, inverse depth, team mask, `lineup.json` with screen boxes and `left_to_right`, looped `control_<card>_<pass>_<n>f.mp4` |

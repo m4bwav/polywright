@@ -1750,5 +1750,84 @@ class SkinTest(unittest.TestCase):
         _skin_glb(f, [(.25, .25, .25, .25)])
         self.assertFalse(pw.skin_report(f, max_influences=2)["ok"])
 
+
+def _rig_glb(path, y0=0.0, clips=(("Walk", 0.0),), root_scale=None):
+    """A unit box (x/z -0.25..0.25, y y0..y0+1) skinned to a root joint, one clip per (name, root x travel)."""
+    blobs = [b"".join(struct.pack("<3f", x, y, z) for x in (-.25, .25) for y in (y0, y0 + 1) for z in (-.25, .25)),
+             b"".join(struct.pack("<16f", *[1 if i % 5 == 0 else 0 for i in range(16)]) for _ in range(1)),
+             struct.pack("<2f", 0, 1)]
+    accs = [{"bufferView": 0, "componentType": 5126, "count": 8, "type": "VEC3", "min": [-.25, y0, -.25], "max": [.25, y0 + 1, .25]},
+            {"bufferView": 1, "componentType": 5126, "count": 1, "type": "MAT4"},
+            {"bufferView": 2, "componentType": 5126, "count": 2, "type": "SCALAR", "min": [0], "max": [1]}]
+    anims = []
+    for name, dx in clips:
+        blobs.append(struct.pack("<6f", 0, 0, 0, dx, 0, 0))
+        accs.append({"bufferView": len(blobs) - 1, "componentType": 5126, "count": 2, "type": "VEC3"})
+        anims.append({"name": name, "samplers": [{"input": 2, "output": len(accs) - 1}],
+                      "channels": [{"sampler": 0, "target": {"node": 1, "path": "translation"}}]})
+    views, off = [], 0
+    for b in blobs:
+        views.append({"buffer": 0, "byteOffset": off, "byteLength": len(b)})
+        off += len(b)
+    binc = b"".join(blobs)
+    root = {"name": "Root", "children": [0, 1]}
+    if root_scale:
+        root["scale"] = root_scale
+    js = {"asset": {"version": "2.0"}, "buffers": [{"byteLength": len(binc)}], "bufferViews": views, "accessors": accs,
+          "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
+          "nodes": [{"name": "Body", "mesh": 0, "skin": 0}, {"name": "Hips"}, root],
+          "skins": [{"joints": [1], "inverseBindMatrices": 1}], "animations": anims, "scenes": [{"nodes": [2]}]}
+    pw._glb_write(path, js, binc)
+
+
+class RigCheckTest(unittest.TestCase):
+    """check --rig and normalize (harvest tripo-game-asset, tripo-blender-bridge)."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def rules(self, f):
+        code, r = run("check", f, "--rig")
+        return {x["rule"]: x["status"] for x in r["results"]}, r
+
+    def test_offset_root_motion_fixture_warns(self):
+        s, r = self.rules(os.path.join(FIX, "rig-offset-walk.glb"))
+        self.assertEqual(s, {"pivot_grounded": "warn", "clip_roles": "warn", "clip_root_travel": "warn"})
+        self.assertEqual(r["rig"]["missing_roles"], ["idle", "run"])
+        self.assertAlmostEqual(r["rig"]["root_travel"]["Walk"], 1.0)
+
+    def test_grounded_in_place_fixture_passes(self):
+        s, r = self.rules(os.path.join(FIX, "rig-grounded.glb"))
+        self.assertEqual(set(s.values()), {"pass"}, r["results"])
+        self.assertEqual(r["rig"]["roles"], {"idle": ["Breathing Idle"], "walk": ["walk_cycle"], "run": ["Sprint"]})
+
+    def test_role_synonyms(self):
+        roles, other = pw.clip_roles(["Armature|Slash01", "Swim", "Taunt"])
+        self.assertEqual((roles, other), ({"attack": ["Armature|Slash01"], "walk": ["Swim"]}, ["Taunt"]))
+
+    def test_normalize_grounds_and_scales_once(self):
+        f, o = os.path.join(self.d, "in.glb"), os.path.join(self.d, "out.glb")
+        _rig_glb(f, y0=3.0, root_scale=[2, 2, 2])
+        code, r = run("normalize", f, "--out", o, "--height", "1.8", "--origin", "bottom")
+        self.assertEqual(code, 0, r)
+        self.assertEqual(r["before"]["dims"][1], 2.0)
+        self.assertAlmostEqual(r["after"]["dims"][1], 1.8, 5)
+        self.assertAlmostEqual(r["after"]["min"][1], 0, 6)
+        code, r2 = run("normalize", o, "--out", o, "--height", "1.8", "--origin", "bottom")
+        js, _ = pw._glb_read(o)
+        self.assertEqual(sum(n.get("name") == "pw_normalize" for n in js["nodes"]), 1)
+        self.assertAlmostEqual(r2["scale"], 1.0, 6)
+        self.assertEqual(self.rules(o)[0]["pivot_grounded"], "pass")
+
+    def test_ground_only_keeps_xz(self):
+        f, o = os.path.join(self.d, "in.glb"), os.path.join(self.d, "out.glb")
+        _rig_glb(f, y0=-0.5)
+        code, r = run("normalize", f, "--out", o, "--ground")
+        self.assertEqual((r["after"]["min"], r["scale"]), ([-0.25, 0.0, -0.25], 1.0))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -41,11 +41,13 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 ## Findings log
 
+### R-20261201-1 · 2026-12-01 · Tooling: Tripo API v3 (ComfyUI-Tripo CHANGELOG 2.0.x, tripo-python-sdk docs, Tripo-Studio-MCP credit and recovery notes, MIT)
+- Model ids, rig version by body type (v1.0 default is biped only), Studio credit estimates and idempotent paid submits; generators.md Tripo row.
+- magnitude: minor
+
 ### R-20261128-1 · 2026-11-28 · Practice: paid request recovery (blender-game-skills, MIT, majidmanzarpour)
 - After a timeout or unclear submit to a paid generator, find the earlier task id and poll it before paying for a new request; retry transient errors with bounded backoff, and only the failed stage.
 - magnitude: minor
 
 ### R-20261115-1 · 2026-11-15 · Quiet check
-- Quiet; hosted Meshy 7.1 and Tripo H3.1 seen only on aggregators (unconfirmed); no new open-weights model past TRELLIS.2 / Hunyuan3D 2.1. tooling: nothing new; testing: nothing new. m 0.1.
-
-Older findings (2026-10): [ai-docs/archive/research-findings-2026-10.md](../../ai-docs/archive/research-findings-2026-10.md).
+- archived 2026-12-01: [ai-docs/archive/research-findings-2026-11-15-to-17.md](../../ai-docs/archive/research-findings-2026-11-15-to-17.md)
