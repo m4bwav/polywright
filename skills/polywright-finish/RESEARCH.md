@@ -47,5 +47,4 @@ Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-f
 - magnitude: minor
 
 ### R-20261115-1 · 2026-11-15 · Quiet check
-- Quiet (thin pass); glTF, meshopt, KTX2, Roblox, Unity import: nothing new found; tooling: nothing new; testing: nothing new. m 0.
-
+- archived 2026-12-01: [ai-docs/archive/research-findings-2026-11-15-to-17.md](../../ai-docs/archive/research-findings-2026-11-15-to-17.md)

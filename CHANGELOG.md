@@ -2,6 +2,12 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.6.26 · 2026-12-01
+
+- Hub: `pw.py normalize IN.glb --out OUT.glb [--height M] [--ground] [--origin bottom|center]` scales to a height and puts the pivot at the feet with one new root node (stdlib, no Blender; the scale comes from world bounds so node scales count once, and a rerun composes instead of stacking). `pw.py check FILE.glb --rig` adds `pivot_grounded`, `clip_roles` (idle, walk, run and more by name, missing roles listed) and `clip_root_travel`. Ideas from Tripo's Blender add-on (MIT) and game-asset skill (no licence, ideas only), written fresh. Held-out three.js Soldier.glb: height 1.8322 to 1.8000, min-y -0.00037 to 0, roles idle/walk/run found (TPose unmatched), root travel at most 0.055 m (in place).
+- polywright-generate generators.md: Tripo row refreshed for API v3 (model ids, rig version by body type with the v1.0 biped-only default trap, Studio credit estimates, knobs) and a line on idempotent paid submits. polywright-finish Step 5: Tripo rig versions and spec targets, `check --rig` and `normalize`.
+- Older LEARNINGS, RESEARCH, CHANGELOG and TESTS entry text moved to ai-docs/archive (headings stay) and pw.py's usage docstring now points at references/cli.md, to keep the skills folder under 800 KB.
+
 ## 0.6.25 · 2026-11-29
 
 - polywright-capture places.md: facade textures for OSM buildings route, street-level 360 panoramas cut with photowright 0.28.0 `phw facade` (metric, multi-view median; harvest of louis-e/orthofacade, Apache-2.0, idea only).

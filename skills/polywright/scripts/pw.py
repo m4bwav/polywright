@@ -5,34 +5,16 @@ harvestwright: mm-export-roundtrip-verify https://github.com/majidmanzarpour tie
 harvestwright: vast-skintokens https://github.com/VAST-AI-Research/SkinTokens tier - 2026-11-28 (inspect --skin, written fresh)
 harvestwright: vast-unirig https://github.com/VAST-AI-Research/UniRig tier - 2026-11-28
 harvestwright: louis-e-arnis https://github.com/louis-e/arnis tier A 2026-11-29
+harvestwright: tripo-blender-bridge https://github.com/Tripo-Developer/tripo-3d-for-blender tier - 2026-12-01 (normalize)
+harvestwright: tripo-game-asset https://github.com/Tripo-Developer/tripo-hermes-plugin tier - 2026-12-01 (check --rig)
 
 Standard library only (Python 3.9+), Windows, macOS and Linux. Blender does the heavy work through pw_bpy.py;
 commands that need it say so in the JSON when Blender is missing instead of crashing.
 
-  python pw.py doctor                                  what is installed: Blender, Python libs, CLIs, ComfyUI hosts
-  python pw.py inspect FILE [--fast] [--topology]      tris, objects, size, materials, images, UVs, watertight, parts
-                                                       (--topology: quads, poles, flipped faces, stacked faces, UV spread)
-  python pw.py inspect FILE.glb --skin                 auto-rig check: influences per vertex, unweighted verts, weight sums
-  python pw.py render FILE --out DIR [--views ..] [--color clay|material|texture] [--size 640]
-                                                       orthographic views + contact sheet for a vision model to judge
-  python pw.py convert IN OUT [--size-m X] [--scale F] [--ground] [--center] [--level | --tilt-deg D] [--join] [--max-tris N] [--fix-winding] [--drop-interior] [--clean-first] [--verify] [--draco]
-  python pw.py lods IN --out DIR [--ratios 1,0.5,0.25,0.1] [--format glb] [--clean-first] [--verify]
-  python pw.py printable IN OUT.stl --size-mm 100 [--wall-mm 1] [--voxel-mm V] [--base-cut-mm 0.6] [--drop a,b] [--seal-mm 1] [--hollow]
-  python pw.py union IN OUT.stl                        boolean-union closed parts into one solid
-  python pw.py 3mf A.stl [B.stl ..] --out X.3mf        one 3MF, one object per input (AMS colours)
-  python pw.py check FILE --target T [--real-size-m X] [--thickness-samples N] targets: python pw.py check --list
-  python pw.py new DIR --name N [--kind real|imagined|hybrid] [--targets game-unity,print-fdm]
-  python pw.py manifest DIR [--add-output PATH --target T] [--add-source URL --licence L --author A] [--validate]
-  python pw.py bpy SCRIPT.py [--blend FILE] [--timeout S] [-- script args]   run your bpy script headless
-  python pw.py gen --image FRONT.png [--left L --back B --right R] --out raw.glb [--host URL] [--steps 30]
-  python pw.py gen --image IMG.png --workflow trellis2.api.json --out model.glb [--set NODE.input=VALUE]
-  python pw.py place --bbox S,W,N,E --out DIR [--dem auto|usgs|terrarium|flat] [--res M] [--print-mm 200]
-  python pw.py duel DUEL.json [--out DIR] [--preview] [--check]   two fighters' clay, Canny, depth and pose controls
-  python pw.py uvpad MODEL [--px 8] [--out padded.glb]   UV gutter check and dilation fill
-  python pw.py texture IMG --out DIR [--seamless] [--strength 2]   quick normal/height/roughness maps
-  python pw.py framecam PROBLEM.json [--out cameras.json] [--top 3]  grid-search perspective cameras for screen rules
-  python pw.py camplan SHOT.json --check | --out DIR [--blend [ROOM.blend]]   timed, overlapping camera moves + framing check
-  python pw.py scene FILE --cameras cameras.json --camera NAME --out DIR [--size 1280x720]   scene illustration passes
+Commands (python pw.py CMD --help; options and outputs: references/cli.md):
+  doctor, inspect, render, light, snap, spritecam, sprite, framecam, scene, match, convert, lods, printable,
+  union, 3mf, check, normalize, new, manifest, turnaround, mark, lineup, bpy, gen, place, crowd, duel,
+  camplan, overlaps, critique, texture, uvpad
 
 Environment: POLYWRIGHT_BLENDER (path to blender), POLYWRIGHT_BPY_PYTHON (a Python with the bpy module),
 POLYWRIGHT_COMFYUI (comma-separated ComfyUI URLs, default http://127.0.0.1:8188).
@@ -59,7 +41,7 @@ import urllib.request
 import uuid
 import zlib
 
-VERSION = "0.6.25"
+VERSION = "0.6.26"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BPY_SCRIPT = os.path.join(HERE, "pw_bpy.py")
 SCENE_SCRIPT = os.path.join(HERE, "pw_scene.py")
@@ -1185,7 +1167,226 @@ def topology_rule(name, limit, t):
     return "unchecked", "unknown rule"
 
 
+# ------------------------------------------------------------------------------------------ glTF normalize and rig checks
+
+def _m_mul(a, b):
+    return [[sum(a[i][k] * b[k][j] for k in range(4)) for j in range(4)] for i in range(4)]
+
+
+def _m_apply(m, p):
+    return [m[i][0] * p[0] + m[i][1] * p[1] + m[i][2] * p[2] + m[i][3] for i in range(3)]
+
+
+def _node_matrix(n):
+    if "matrix" in n:
+        c = n["matrix"]  # glTF stores column-major
+        return [[c[j * 4 + i] for j in range(4)] for i in range(4)]
+    x, y, z, w = n.get("rotation", [0, 0, 0, 1])
+    sx, sy, sz = n.get("scale", [1, 1, 1])
+    tx, ty, tz = n.get("translation", [0, 0, 0])
+    r = [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+         [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+         [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]
+    return [[r[0][0] * sx, r[0][1] * sy, r[0][2] * sz, tx], [r[1][0] * sx, r[1][1] * sy, r[1][2] * sz, ty],
+            [r[2][0] * sx, r[2][1] * sy, r[2][2] * sz, tz], [0, 0, 0, 1]]
+
+
+def _world_matrices(js):
+    """World matrix of every node reachable from the default scene, and each node's parent world matrix."""
+    nodes = js.get("nodes", [])
+    eye = [[1.0 if i == j else 0.0 for j in range(4)] for i in range(4)]
+    world, parent = {}, {}
+    scenes = js.get("scenes") or [{"nodes": list(range(len(nodes)))}]
+    stack = [(r, eye) for r in scenes[js.get("scene", 0)].get("nodes", [])]
+    while stack:
+        i, pm = stack.pop()
+        if i in world:
+            continue
+        parent[i], world[i] = pm, _m_mul(pm, _node_matrix(nodes[i]))
+        stack.extend((c, world[i]) for c in nodes[i].get("children", []))
+    return world, parent
+
+
+def gltf_bounds(js, bin_):
+    """World-space bounds of every mesh in the default scene, from POSITION min/max corners. A skinned mesh
+    ignores its node transform (glTF spec) and sits at joint world x inverse bind, read from its first joint."""
+    nodes = js.get("nodes", [])
+    world, _ = _world_matrices(js)
+    lo, hi = [float("inf")] * 3, [float("-inf")] * 3
+    for i, m in world.items():
+        n = nodes[i]
+        if "mesh" not in n:
+            continue
+        if "skin" in n:
+            sk = js["skins"][n["skin"]]
+            j0 = (sk.get("joints") or [None])[0]
+            if j0 in world:
+                ibm = _glb_accessor(js, bin_, sk["inverseBindMatrices"])[0] if "inverseBindMatrices" in sk else None
+                m = _m_mul(world[j0], [[ibm[j * 4 + r] for j in range(4)] for r in range(4)]) if ibm else world[j0]
+        for prim in js["meshes"][n["mesh"]].get("primitives", []):
+            pos = prim.get("attributes", {}).get("POSITION")
+            acc = js["accessors"][pos] if pos is not None else None
+            if not acc or "min" not in acc:
+                continue
+            a, b = acc["min"], acc["max"]
+            for c in ((x, y, z) for x in (a[0], b[0]) for y in (a[1], b[1]) for z in (a[2], b[2])):
+                w = _m_apply(m, c)
+                lo, hi = [min(p, q) for p, q in zip(lo, w)], [max(p, q) for p, q in zip(hi, w)]
+    return (lo, hi) if lo[0] != float("inf") else None
+
+
+def _glb_write(path, js, bin_):
+    js = dict(js)
+    bufs = list(js.get("buffers") or [{}])
+    bufs[0] = {"byteLength": len(bin_)}
+    js["buffers"] = bufs
+    jb = json.dumps(js, separators=(",", ":")).encode("utf-8")
+    jb += b" " * (-len(jb) % 4)
+    bb = bin_ + bytes(-len(bin_) % 4)
+    body = struct.pack("<II", len(jb), 0x4E4F534A) + jb + (struct.pack("<II", len(bb), 0x004E4942) + bb if bb else b"")
+    with open(path, "wb") as fh:
+        fh.write(struct.pack("<4sII", b"glTF", 2, 12 + len(body)) + body)
+
+
+def _box_info(b):
+    lo, hi = b
+    return {"min": [round(v, 5) for v in lo], "max": [round(v, 5) for v in hi],
+            "dims": [round(h - l, 5) for l, h in zip(lo, hi)]}
+
+
+def cmd_normalize(a):
+    """Scale to a height and move the pivot to the feet (or centre) with one new root node; meshes are untouched."""
+    js, bin_ = _glb_read(a.file)
+    if len(js.get("buffers") or []) > 1:
+        return emit({"ok": False, "error": "more than one buffer; repack with pw.py convert first"}, 1)
+    b = gltf_bounds(js, bin_)
+    if not b:
+        return emit({"ok": False, "error": "no mesh with POSITION bounds in " + a.file}, 1)
+    lo, hi = b
+    height = hi[1] - lo[1]
+    if a.height and height <= 0:
+        return emit({"ok": False, "error": "model has no height to scale"}, 1)
+    s = a.height / height if a.height else 1.0  # world extents already include every node scale: apply once
+    c = [(l + h) / 2 for l, h in zip(lo, hi)]
+    t = [0.0, 0.0, 0.0]
+    if a.origin == "bottom":
+        t = [-c[0] * s, -lo[1] * s, -c[2] * s]
+    elif a.origin == "center":
+        t = [-v * s for v in c]
+    if a.ground:
+        t[1] = -lo[1] * s
+    nodes = js.setdefault("nodes", [])
+    scene = js["scenes"][js.get("scene", 0)] if js.get("scenes") else None
+    roots = scene["nodes"] if scene else list(range(len(nodes)))
+    top = nodes[roots[0]] if len(roots) == 1 else {}
+    if top.get("name") == "pw_normalize" and "matrix" not in top:
+        s0, t0 = top.get("scale", [1, 1, 1])[0], top.get("translation", [0, 0, 0])  # rerun: compose, never stack
+        top["scale"], top["translation"] = [s0 * s] * 3, [v * s + d for v, d in zip(t0, t)]
+    else:
+        nodes.append({"name": "pw_normalize", "translation": t, "scale": [s, s, s], "children": list(roots)})
+        if scene is None:
+            js["scenes"], js["scene"] = [{"nodes": [len(nodes) - 1]}], 0
+        else:
+            scene["nodes"] = [len(nodes) - 1]
+    _glb_write(a.out, js, bin_)
+    after = gltf_bounds(*_glb_read(a.out))
+    res = {"ok": True, "file": a.file, "out": a.out, "scale": round(s, 6), "translate": [round(v, 6) for v in t],
+           "before": _box_info(b), "after": _box_info(after), "origin": a.origin,
+           "grounded": bool(a.ground or a.origin == "bottom")}
+    if a.height and abs((after[1][1] - after[0][1]) - a.height) > 1e-4 * max(1.0, a.height):
+        res.update(ok=False, error="height check failed after write")
+    return emit(res, 0 if res["ok"] else 1)
+
+
+CLIP_ROLES = {  # role: name fragments; the first role that matches wins
+    "idle": ("idle", "breath", "stand", "wait", "rest"),
+    "walk": ("walk", "march", "crawl", "sneak", "stroll", "swim"),
+    "run": ("run", "sprint", "jog", "dash", "gallop"),
+    "jump": ("jump", "leap", "hop", "fall", "land"),
+    "attack": ("attack", "slash", "punch", "kick", "shoot", "bite", "strike", "swing", "cast", "fire"),
+    "hurt": ("hurt", "hit", "damage", "flinch", "react"),
+    "death": ("death", "die", "dead", "dying"),
+}
+CORE_ROLES = ("idle", "walk", "run")
+
+
+def clip_roles(names):
+    roles, unmatched = {}, []
+    for n in names:
+        low = n.lower()
+        role = next((r for r, keys in CLIP_ROLES.items() if any(k in low for k in keys)), None)
+        if role:
+            roles.setdefault(role, []).append(n)
+        else:
+            unmatched.append(n)
+    return roles, unmatched
+
+
+def rig_report(path, travel_ratio=0.1, ground_tol=0.01, centre_tol=0.05):
+    """check --rig rules for a game character glTF: pivot at the feet, clip roles, root travel per clip."""
+    js, bin_ = _glb_read(path)
+    nodes = js.get("nodes", [])
+    out = []
+    b = gltf_bounds(js, bin_)
+    h = (b[1][1] - b[0][1]) if b else 0.0
+    if not b or h <= 0:
+        out.append(("pivot_grounded", "unchecked", "no mesh bounds to measure", "info"))
+    else:
+        lo, hi = b
+        cx, cz = (lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2
+        ok = abs(lo[1]) <= ground_tol * h and max(abs(cx), abs(cz)) <= centre_tol * h
+        out.append(("pivot_grounded", ok, "lowest point y=%.4g, centre x=%.4g z=%.4g, height %.4g (want y within %g%% and "
+                    "x/z within %g%% of height); fix: pw.py normalize --origin bottom"
+                    % (lo[1], cx, cz, h, ground_tol * 100, centre_tol * 100), "warn"))
+    anims = js.get("animations", [])
+    names = [an.get("name") or "clip%d" % i for i, an in enumerate(anims)]
+    roles, unmatched = clip_roles(names)
+    missing = [r for r in CORE_ROLES if r not in roles]
+    if not anims:
+        out.append(("clip_roles", "warn", "no animation clips", "warn"))
+    else:
+        out.append(("clip_roles", not missing, "roles %s; missing %s; unmatched %s (fallbacks: idle = walk's first "
+                    "frame, run = faster walk)" % (json.dumps(roles), missing or "none", unmatched or "none"), "warn"))
+    root_ids = set()
+    for sk in js.get("skins") or []:
+        r = sk.get("skeleton", (sk.get("joints") or [None])[0])
+        if r is not None:
+            root_ids.add(r)
+    root_ids.update(i for i, n in enumerate(nodes) if re.search(r"hips|pelvis|root", n.get("name", ""), re.I))
+    _, parent = _world_matrices(js)
+    travel = {}
+    for name, an in zip(names, anims):
+        worst = 0.0
+        for ch in an.get("channels", []):
+            tg = ch.get("target", {})
+            if tg.get("path") != "translation" or tg.get("node") not in root_ids:
+                continue
+            keys = _glb_accessor(js, bin_, an["samplers"][ch["sampler"]]["output"])
+            pm = parent.get(tg["node"])
+            pts = [_m_apply(pm, k[:3]) if pm else list(k[:3]) for k in keys]
+            if len(pts) > 1:
+                worst = max(worst, max(math.hypot(p[0] - pts[0][0], p[2] - pts[0][2]) for p in pts))
+        travel[name] = round(worst, 4)
+    if anims and h > 0:
+        moving = sorted(k for k, v in travel.items() if v > travel_ratio * h)
+        out.append(("clip_root_travel", not moving, "root/hips horizontal travel per clip %s (limit %g x height = %.4g)%s"
+                    % (json.dumps(travel), travel_ratio, travel_ratio * h, "; root motion in %s: strip the root "
+                       "translation or let game code own movement" % moving if moving else ""), "warn"))
+    return out, {"height": round(h, 5), "bounds": _box_info(b) if b else None, "clips": names, "roles": roles,
+                 "missing_roles": missing, "unmatched_clips": unmatched, "root_travel": travel}
+
+
+def emit_rig(path, results, extra):
+    rules, rig = rig_report(path)
+    for name, passed, detail, sev in rules:
+        results.append({"rule": name, "status": "pass" if passed is True else (passed or sev), "detail": detail})
+    status = "fail" if any(r["status"] == "fail" for r in results) else "warn" if any(r["status"] == "warn" for r in results) else "pass"
+    return emit(dict(extra, ok=status != "fail", status=status, results=results, rig=rig), 0 if status != "fail" else 1)
+
+
 def cmd_check(a):
+    if a.rig and a.file and not a.target and not a.list:
+        return emit_rig(a.file, [], {})
     targets = load_targets()
     if a.list or not a.target:
         return emit({"targets": {k: v.get("about", "") for k, v in targets["targets"].items()}, "checked": targets.get("checked")})
@@ -1254,6 +1455,8 @@ def cmd_check(a):
         want = a.real_size_m * (1000.0 if unit == "mm" else 1.0)
         ratio = longest / want if want else 0
         rule("real_scale", 0.9 <= ratio <= 1.1, "longest side %.4g %s vs expected %.4g %s (x%.3g)" % (longest, unit, want, unit, ratio))
+    if a.rig:
+        return emit_rig(a.file, results, {"target": a.target, "advice": t.get("advice", [])})
     status = "fail" if any(r["status"] == "fail" for r in results) else "warn" if any(r["status"] == "warn" for r in results) else "pass"
     return emit({"ok": status != "fail", "target": a.target, "status": status, "results": results, "advice": t.get("advice", []),
                  "inspect": {k: info.get(k) for k in ("tris", "objects", "dims", "watertight", "parts", "materials", "max_image_px", "backend", "blender", "thickness", "topology") if k in info}},
@@ -3984,7 +4187,16 @@ def main(argv=None):
     p.add_argument("--thickness-samples", type=int, default=20000, help="surface points for the wall-thickness pass (targets with min_feature)")
     p.add_argument("--no-thickness", action="store_true", help="skip the wall-thickness pass")
     p.add_argument("--list", action="store_true")
+    p.add_argument("--rig", action="store_true", help="game character rules from the glTF alone: pivot_grounded, clip_roles, clip_root_travel")
     p.set_defaults(fn=cmd_check)
+
+    p = sub.add_parser("normalize", help="scale a .glb to a height and put its pivot at the feet or centre (no Blender)")
+    p.add_argument("file")
+    p.add_argument("--out", required=True)
+    p.add_argument("--height", type=float, help="target height in metres (glTF +Y)")
+    p.add_argument("--ground", action="store_true", help="lowest point to y=0 (x/z unchanged)")
+    p.add_argument("--origin", choices=["bottom", "center", "keep"], default="keep", help="bottom: feet at 0 and x/z centred")
+    p.set_defaults(fn=cmd_normalize)
 
     p = sub.add_parser("new", help="scaffold an asset folder with a manifest")
     p.add_argument("dir")
