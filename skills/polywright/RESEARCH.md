@@ -56,8 +56,8 @@ Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-r
 ### R-20261121-1 · 2026-11-21 · Sources: vinish.dev (CC BY 4.0, credit) and free libraries
 - archived 2026-12-01: [ai-docs/archive/research-findings-2026-11-15-to-17.md](../../ai-docs/archive/research-findings-2026-11-15-to-17.md)
 
-### R-20261120-1 · 2026-11-20 · Subject: camera operation plans (FilmFlow)
-- FilmFlow (https://arxiv.org/abs/2610.30753, CC BY 4.0, no code): a shot is a JSON list of 22 camera operations with overlapping intervals; translations add, angles add (aim, pan, tilt, roll), radius and focal ratios multiply, orbit and dolly before truck and pedestal, smoothstep easing; defaults dolly 0.72/1.35, orbit 28, pan 20, tilt 15, zoom 50 mm, frame subject 0.65. Ablations: sequential-only and no critic each cost about 0.05 probe score; no framing metric in the paper. applied: `pw.py camplan` with our geometric framing check in place of the VLM critic. magnitude: minor
+### R-20261120-1 · 2026-11-20 · FilmFlow camera plans (applied: pw.py camplan)
+- archived 2026-12-01: [ai-docs/archive/research-findings-2026-11-15-to-17.md](../../ai-docs/archive/research-findings-2026-11-15-to-17.md)
 
 ### R-20261117-1 · 2026-11-17 · Testing: VibePrevisBench and an asset aggregator
 - archived 2026-12-01: [ai-docs/archive/research-findings-2026-11-15-to-17.md](../../ai-docs/archive/research-findings-2026-11-15-to-17.md)
