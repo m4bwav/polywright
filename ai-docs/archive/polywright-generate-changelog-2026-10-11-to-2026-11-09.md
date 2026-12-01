@@ -40,3 +40,7 @@ Moved out of [skills/polywright-generate/CHANGELOG.md](../../skills/polywright-g
 - because: user request (an evergreen 3D modelling plugin); research R-20261011-1 to R-20261011-2
 - files: SKILL.md, references/, RESEARCH.md, LEARNINGS.md, TESTS.md, evals/evals.json, evergreen.json
 - Initial version, tier `fast`, interval 14d, written from the five research notes of 2026-10-11 and the verified runs logged in LEARNINGS.md.
+
+### C-20261201-1 · 2026-12-01 · Tripo harvest: normalize, check --rig, Tripo API v3 facts
+- because: user request (harvest), R-20261201-1; the Tripo row named retired versions and said prices were not found
+- files: references/generators.md Tripo row and paid-submit line, RESEARCH.md R-20261201-1. Triggers unchanged, evals not re-run.

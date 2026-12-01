@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.6.28 · 2026-12-01
+
+- polywright-generate generators.md: TripoSplat, SkinTokens and DetailGen3D tested on the RTX 5060 Ti 16 GB (VRAM, time, Windows install fixes, verdicts). TripoSplat's template is a subgraph that `pw.py gen` can't convert; DetailGen3D smooths carved relief, so it is not a default.
+
 ## 0.6.27 · 2026-12-01
 
 - Research refresh of polywright (quiet) and polywright-generate: Rodin Gen-2.5 default geometry_instruct_mode is now creative and a low-poly API exists; Hunyuan 3D 3.6 is hosted. Older findings archived to stay under the 800 KB budget.
