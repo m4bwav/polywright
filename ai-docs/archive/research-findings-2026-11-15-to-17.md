@@ -58,3 +58,18 @@ Older findings (2026-10): [ai-docs/archive/research-findings-2026-10.md](../../a
 
 ### R-20261115-1 · 2026-11-15 · Blender 5.3 and point releases
 - Blender 5.3 released 2026-11-10 (not LTS; Vulkan default on Windows). pw.py verified on 5.2.1 only; re-run Blender tests on 5.3 before claiming it. Track: subject. Sources: https://developer.blender.org/docs/release_notes/5.3/core/ . m 0.3. applied: none (5.2 LTS stays the pinned default; 5.3 test run owed).
+
+## polywright-generate
+
+### R-20261128-1 · 2026-11-28 · Practice: paid request recovery (blender-game-skills, MIT, majidmanzarpour)
+- After a timeout or unclear submit to a paid generator, find the earlier task id and poll it before paying for a new request; retry transient errors with bounded backoff, and only the failed stage.
+- magnitude: minor
+
+## polywright
+
+### R-20261121-1 · 2026-11-21 · Sources: vinish.dev free 3D models and the big free libraries
+- vinish.dev/free-3d-models (fetched 2026-11-21): 469 models, 42 categories, GLB/glTF/OBJ/STL, no login, "Every model is original, made by vinish.dev, and free for personal and commercial projects under CC BY 4.0". No AI disclosure either way. Verdict: usable with credit; small solo site, so record author and URL in the manifest.
+- Added rows for Poly Pizza, Smithsonian 3D, NASA 3D, BlenderKit and store free sections from recall; flagged in routes.md to confirm at use.
+
+### R-20261120-1 · 2026-11-20 · Subject: camera operation plans (FilmFlow)
+- FilmFlow (https://arxiv.org/abs/2610.30753, CC BY 4.0, no code): a shot is a JSON list of 22 camera operations with overlapping intervals; translations add, angles add (aim, pan, tilt, roll), radius and focal ratios multiply, orbit and dolly before truck and pedestal, smoothstep easing; defaults dolly 0.72/1.35, orbit 28, pan 20, tilt 15, zoom 50 mm, frame subject 0.65. Ablations: sequential-only and no critic each cost about 0.05 probe score; no framing metric in the paper. applied: `pw.py camplan` with our geometric framing check in place of the VLM critic. magnitude: minor
