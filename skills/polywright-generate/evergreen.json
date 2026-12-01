@@ -13,9 +13,9 @@
   "source": null,
   "topic": "Imagined 3D models: open and hosted image-to-3D and text-to-3D generators, code and procedural modelling, AI texturing, licences",
   "tier": "fast",
-  "interval_days": 14.0,
-  "last_checked": "2026-11-15",
-  "next_due": "2026-12-01",
+  "interval_days": 7.0,
+  "last_checked": "2026-12-01",
+  "next_due": "2026-12-07",
   "verify_at_use": false,
   "volatile_claims": [],
   "contradiction": null,
@@ -44,12 +44,18 @@
       "m": 0.1,
       "interval_after": 14.0,
       "note": "Blender 5.3 / OrcaSlicer 2.5.1 sweep; cost: searches 1 · fetches 0 · tool calls 2 (shared 6/1/8 across 7)"
+    },
+    {
+      "date": "2026-12-01",
+      "m": 0.3,
+      "interval_after": 7.0,
+      "note": "Rodin Gen-2.5 default creative + low-poly API; Hunyuan 3.6 hosted; cost: searches 3 (shared)"
     }
   ],
   "counts": {
     "learnings": 1,
     "changes": 2,
-    "research": 4,
+    "research": 5,
     "tests": 6
   },
   "consolidate_every": 25,

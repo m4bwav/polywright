@@ -41,13 +41,16 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 ## Findings log
 
+### R-20261201-2 · 2026-12-01 · Tooling: Rodin Gen-2.5 API and Hunyuan 3D 3.6 (docs.hyper3d.ai changelog Nov 2026; Tencent Hy3D 3.6 via aiwiki.ai, third party)
+- Rodin: Generate Low Poly API; geometry_instruct_mode default changed faithful to creative. Hunyuan 3D 3.6 hosted (TokenHub hy-3d-3.6); open weights still stop at 2.1. TRELLIS.2, Pixal3D, Meshy: nothing new. Testing: nothing new.
+- magnitude: 0.3 · applied: C-20261201-2
+
 ### R-20261201-1 · 2026-12-01 · Tooling: Tripo API v3 (ComfyUI-Tripo CHANGELOG 2.0.x, tripo-python-sdk docs, Tripo-Studio-MCP credit and recovery notes, MIT)
 - Model ids, rig version by body type (v1.0 default is biped only), Studio credit estimates and idempotent paid submits; generators.md Tripo row.
 - magnitude: minor
 
-### R-20261128-1 · 2026-11-28 · Practice: paid request recovery (blender-game-skills, MIT, majidmanzarpour)
-- After a timeout or unclear submit to a paid generator, find the earlier task id and poll it before paying for a new request; retry transient errors with bounded backoff, and only the failed stage.
-- magnitude: minor
+### R-20261128-1 · 2026-11-28 · Practice: paid request recovery
+- archived 2026-12-01: [ai-docs/archive/research-findings-2026-11-15-to-17.md](../../ai-docs/archive/research-findings-2026-11-15-to-17.md)
 
 ### R-20261115-1 · 2026-11-15 · Quiet check
 - archived 2026-12-01: [ai-docs/archive/research-findings-2026-11-15-to-17.md](../../ai-docs/archive/research-findings-2026-11-15-to-17.md)

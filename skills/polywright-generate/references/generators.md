@@ -52,8 +52,8 @@ is text-to-image then image-to-3D; animation is rigging a static mesh (polywrigh
 |---|---|
 | Meshy (meshy-7.1) | clearest public API prices: 20 to 35 credits per image-to-3D; remesh, UV, auto-rig, printability analysis, multi-colour; free tier outputs CC BY 4.0 (third party) |
 | Tripo (API v3; v2 shut 2026-10-31) | generate: Smart Mesh `P1-20260311`, `P2-20260801`, HD v3.1; texture `v3.5-20260815` (`texture_quality` fast, `delight`, PBR); smart low-poly 500 to 20,000 faces (quad 10,000 max), Smart UV, segmentation, convert (GLTF, FBX, USDZ, OBJ, STL, 3MF; `pivot_to_center_bottom`). Rig trap: the API's default `v1.0-20240301` is biped only; ask for `v3.0-20260909` (all bodies; humanoid presets) or `v2.5-20260210` (animals); spec mixamo or actorcore on any version, unity, unreal or vrm on v2.5/v3.0; at most 5 retargets per task. Refine and Stylize retired. Credits are Studio-plan estimates, not API prices: HD 15, P1 35, P2 100, texture 10 to 30, PBR 5, smart low-poly 30, segmentation 40, rig 20, retarget 10 |
-| Rodin Gen-2 / 2.5 (Hyper3D) | very dense raw, quad and smart low-poly modes; up to 5 images |
-| Hunyuan 3D 3.0 / 3.1 | hosted only (Tencent, partner nodes, resellers about 0.23 to 0.38 USD per model, third party); up to 8 views; Smart Topology |
+| Rodin Gen-2.5 (Hyper3D) | very dense raw, quad and low-poly API (2026-11); up to 5 images; default geometry_instruct_mode is now creative, pass faithful to follow the image |
+| Hunyuan 3D 3.x (3.6 since 2026-11, hy-3d-3.6) | hosted only (Tencent, partner nodes, resellers about 0.23 to 0.38 USD per model, third party); up to 8 views; Smart Topology |
 | Kaedim | artist-checked meshes; studio pricing |
 
 Paid submits: send a client idempotency key with each; on a timeout with no task id, look the task up by that key before paying again, and stop if the lookup finds nothing (a miss proves neither no task nor no charge). Checked 2026-12-01.

@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.6.27 · 2026-12-01
+
+- Research refresh of polywright (quiet) and polywright-generate: Rodin Gen-2.5 default geometry_instruct_mode is now creative and a low-poly API exists; Hunyuan 3D 3.6 is hosted. Older findings archived to stay under the 800 KB budget.
+
 ## 0.6.26 · 2026-12-01
 
 - Hub: `pw.py normalize IN.glb --out OUT.glb [--height M] [--ground] [--origin bottom|center]` scales to a height and puts the pivot at the feet with one new root node (stdlib, no Blender; the scale comes from world bounds so node scales count once, and a rerun composes instead of stacking). `pw.py check FILE.glb --rig` adds `pivot_grounded`, `clip_roles` (idle, walk, run and more by name, missing roles listed) and `clip_root_travel`. Ideas from Tripo's Blender add-on (MIT) and game-asset skill (no licence, ideas only), written fresh. Held-out three.js Soldier.glb: height 1.8322 to 1.8000, min-y -0.00037 to 0, roles idle/walk/run found (TPose unmatched), root travel at most 0.055 m (in place).
