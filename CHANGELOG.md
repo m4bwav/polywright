@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.6.32 · 2026-12-01
+
+- Hub: `uvpad --heal` and the `edge_ring_delta` warning removed; uvpad is back to its 0.6.28 behaviour. A second independent check made --heal worse (27.14 to 53.61) and it still healed clean high-frequency edges; findings kept in polywright RESEARCH.md (R-20261201-2). polywright-capture RESEARCH.md: note on accelerated Gaussian rasterization for colour-only refits.
+
 ## 0.6.31 · 2026-12-01
 
 - Hub: `pw.py render FILE --views auto:N` picks N views by newly seen surface: 6000 area-uniform samples, BVH visibility from the front and 64 sphere directions, greedy (front first), each labelled by its nearest standard name (`~back-left-top`); `coverage` in the JSON gives cumulative % and the fixed six for comparison. Idea from CoVeR (arXiv 2609.08345, no code released), written fresh. Figure: auto:3 94.9% vs fixed six 91.9%; building: 85.5% vs 63.9%. Held-out three r186 `Soldier.glb`: fixed six 97.3%, auto:3 96.5% (half the images), auto:6 98.0%.

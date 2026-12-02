@@ -47,7 +47,7 @@ Hardpoints (mounts, sockets) read off a render: `pw.py snap FILE --points pts.js
 
 - UVs: `pw.py convert --uv` (Smart UV Project) for props; a second non-overlapping set for baked lightmaps
   (recipe); consistent texel density across a kit; trim sheets and atlases to cut materials and draw calls.
-- After any bake or export: `pw.py uvpad MODEL` checks the gutter around UV islands (`gutter_filled` under 0.9 warns); `--out padded.glb` dilates island colours `--px` texels out and fills the rest with the island mean. Our `pw.py light` atlas: 77% filled, mip-3 border bleed 3.10 to 2.18; TRELLIS.2 output is already padded (95%, no gain). If it warns `edge_warning` (`edge_ring_delta` over 24: the edge ring washed toward white or black), add `--heal 4`: it divides the wash out row by row and leaves clean edges alone.
+- After any bake or export: `pw.py uvpad MODEL` checks the gutter around UV islands (`gutter_filled` under 0.9 warns); `--out padded.glb` dilates island colours `--px` texels out and fills the rest with the island mean. Our `pw.py light` atlas: 77% filled, mip-3 border bleed 3.10 to 2.18; TRELLIS.2 output is already padded (95%, no gain).
 - Bake from the dense mesh to the low one: normal, AO, colour (recipe `bake-high-to-low`). Retopology destroys
   UVs, so always re-bake. Drop interior shells (`pw.py convert --drop-interior`) before an AO bake (left in: 84% black).
 - Hand-painted look: recipe `handpaint-base` (polywright-blender) bakes gradient, edge and face masks to one albedo; `handpaint-ucupaint` does it through Ucupaint when installed.
