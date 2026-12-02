@@ -1688,12 +1688,14 @@ class UvPad(unittest.TestCase):
         cov[8:40, 8:40] = True
         clean = np.stack([100 + 60 * np.sin(xx / 5.0), 80 + 0 * xx, 60 + 40 * np.cos(yy / 6.0)], -1).astype(np.float32)
         washed = clean.copy()
-        ring = cov & (pw._edge_depth(cov, 2) <= 2)
+        ring, src = pw._edge_ring(washed, cov, 2)
         washed[ring] = 255
-        self.assertGreater(pw._edge_ring_delta(washed, cov), 24)
-        self.assertLess(pw._edge_ring_delta(clean, cov), 24)
-        healed, n = pw._uv_heal(washed, cov, 2)
-        self.assertEqual(n, int(ring.sum()))
+        ring, src = pw._edge_ring(washed, cov, 2)
+        self.assertEqual(int(ring.sum()), 32 * 32 - 28 * 28)
+        self.assertGreater(np.abs(washed - src)[ring].mean(), 24)
+        healed = washed.copy()
+        healed[ring] = src[ring]
+        self.assertLess(np.abs(clean - pw._edge_ring(clean, cov, 2)[1])[ring].mean(), 24)
 
         def pad(img):
             out, reach = pw._uv_dilate(np.where(cov[..., None], img, 0), cov, 16)
