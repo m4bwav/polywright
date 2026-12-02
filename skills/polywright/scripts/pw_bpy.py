@@ -16,6 +16,7 @@ Checked against Blender 5.2.1 LTS (2026-10-11).
 import json
 import math
 import os
+import re
 import sys
 import time
 
@@ -834,6 +835,27 @@ def scale_cavity(radius):
         sh.curvature_ridge_factor = sh.curvature_valley_factor = 1.25
 
 
+def auto_views(objs, n, fixed, samples=6000):
+    """--views auto:N. harvestwright: hsl-cover https://github.com/humansensinglab/CoVeR tier - 2026-12-01"""
+    from pw import fib_dirs, view_name, cover_pick, cover_cum
+    T = world_tris(objs)
+    a = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    ar = np.linalg.norm(a, axis=1)
+    T, a, ar = T[ar > 0], a[ar > 0], ar[ar > 0]
+    rng = np.random.default_rng(7)
+    i = rng.choice(len(T), samples, p=ar / ar.sum())
+    r, r2 = np.sqrt(rng.random(samples))[:, None], rng.random(samples)[:, None]
+    nrm = a[i] / ar[i][:, None]
+    pts = T[i, 0] * (1 - r) + T[i, 1] * r * (1 - r2) + T[i, 2] * r * r2 + nrm * float(np.ptp(T, axis=(0, 1)).max()) * 1e-4
+    bvh = tri_bvh(T)
+    dirs = [Vector(VIEW_DIRS["front"]).normalized()] + [Vector(d) for d in fib_dirs()] + [Vector(VIEW_DIRS[v]).normalized() for v in fixed]
+    sets = [{j for j in np.nonzero(nrm @ np.array(d) > 0.02)[0].tolist() if bvh.ray_cast(Vector(pts[j]), d)[0] is None} for d in dirs]
+    ch, cov = cover_pick(sets, n, k=65)
+    views = [("~" + view_name(tuple(dirs[j])) if k else "front", tuple(dirs[j])) for k, j in enumerate(ch)]
+    return views, {"views": ["%s %s%%" % (v[0], c) for v, c in zip(views, cov)], "percent": cov[-1],
+                   "fixed": dict(zip(fixed, cover_cum(sets, range(65, 65 + len(fixed)))))}
+
+
 def act_render(p):
     objs = load(p["file"])
     if not objs:
@@ -860,11 +882,18 @@ def act_render(p):
     cam = bpy.data.objects.new("pw_cam", cam_data)
     sc.collection.objects.link(cam)
     sc.camera = cam
-    shots = []
-    for view in p.get("views", ["front", "right", "back", "left", "top", "iso"]):
-        if view not in VIEW_DIRS:
-            raise ValueError("unknown view %s (known: %s)" % (view, ", ".join(VIEW_DIRS)))
-        d = Vector(VIEW_DIRS[view]).normalized()
+    shots, cover = [], None
+    views = p.get("views", ["front", "right", "back", "left", "top", "iso"])
+    m = re.match(r"auto(?::(\d+))?$", views[0]) if len(views) == 1 else None
+    if m:
+        views, cover = auto_views(objs, max(1, min(16, int(m.group(1) or 3))), ["front", "right", "back", "left", "top", "iso"])
+    for k, view in enumerate(views):
+        if isinstance(view, tuple):
+            view, d = view[0], Vector(view[1])
+        elif view not in VIEW_DIRS:
+            raise ValueError("unknown view %s (known: %s, auto:N)" % (view, ", ".join(VIEW_DIRS)))
+        else:
+            d = Vector(VIEW_DIRS[view]).normalized()
         rot = (-d).to_track_quat("-Z", "Y")
         cam.rotation_euler = rot.to_euler()
         ortho = view not in ("iso", "iso_back") or p.get("ortho_iso", False)
@@ -884,7 +913,7 @@ def act_render(p):
             cam.location = c + d * (radius / math.sin(fov / 2) * 1.05)
             cam_data.clip_end = radius * 20 + 10
         cam_data.clip_start = max(radius / 1000, 1e-4)
-        path = os.path.join(out, "view_%s.png" % view)
+        path = os.path.join(out, "view_%s.png" % (view if not cover else "%d%s" % (k + 1, view.replace("~", "_"))))
         sc.render.filepath = path
         bpy.ops.render.render(write_still=True)
         shot = {"view": view, "path": path, "projection": "ortho" if ortho else "perspective"}
@@ -892,6 +921,8 @@ def act_render(p):
             shot["metres_per_px"] = round(cam_data.ortho_scale / size, 6)
         shots.append(shot)
     res = {"shots": shots, "dims": [round(v, 5) for v in ext], "engine": sc.render.engine}
+    if cover:
+        res["coverage"] = cover
     if p.get("sheet", True) and len(shots) > 1 and np is not None:
         res["sheet"] = stitch([s["path"] for s in shots], os.path.join(out, "sheet.png"), min(int(p.get("cols", 3)), len(shots)))
     return res

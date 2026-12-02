@@ -4,6 +4,10 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `C-YYYYMMDD-n · date · summary`, then `because:`, `files:` and what changed.
 
+### C-20261201-2 · 2026-12-01 · render --views auto:N (CoVeR harvest)
+- because: harvest hsl-cover; fixed views miss hidden surface
+- files: scripts/pw.py, scripts/pw_bpy.py, references/cli.md
+
 ### C-20261201-1 · 2026-12-01 · Tripo harvest: normalize, check --rig, Tripo API v3 facts
 - because: user request (harvest), generated characters arrived without a size, pivot or clip check
 - files: references/cli.md, scripts/pw.py (normalize, check --rig, shorter usage docstring); older LEARNINGS/RESEARCH/CHANGELOG/TESTS text to ai-docs/archive. Triggers unchanged, evals not re-run.
