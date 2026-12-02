@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.6.29 · 2026-12-01
+
+- Hub: `pw.py uvpad MODEL --out OUT --heal PX` first replaces texels within PX of an island edge by the nearest safe-interior colour, then pads as before; without `--heal`, uvpad reports `edge_ring_delta` and warns above 24 (a washed or dark bake edge). Idea from OmniFabric's UV panel dilation (humansensinglab/OmniFabric, Apache-2.0), written fresh. Washed 2 px ring: mip-3 border error 95.58 to 24.39; held-out checker (6 islands, 3 px ring 50% white, seed 7): 67.00 to 44.88. Opt-in because healing costs a little on clean edges.
+
 ## 0.6.28 · 2026-12-01
 
 - polywright-generate generators.md: TripoSplat, SkinTokens and DetailGen3D tested on the RTX 5060 Ti 16 GB (VRAM, time, Windows install fixes, verdicts). TripoSplat's template is a subgraph that `pw.py gen` can't convert; DetailGen3D smooths carved relief, so it is not a default.
