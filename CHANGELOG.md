@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.6.33 · 2026-12-01
+
+- Hub: `render --views auto:N` fixes from an independent check: `auto:0` is an error (N from 1 to 16); picking stops once nothing new is seen (`coverage.count` gives the views kept); visibility is two-sided like the clay render, so a plane facing down counts as seen from `top`; `coverage.fixed_each` gives each fixed view alone. Provenance lines in the pw.py and pw_bpy.py headers. Soldier.glb, figure and building numbers unchanged.
+
 ## 0.6.32 · 2026-12-01
 
 - Hub: `uvpad --heal` and the `edge_ring_delta` warning removed; uvpad is back to its 0.6.28 behaviour. A second independent check made --heal worse (27.14 to 53.61) and it still healed clean high-frequency edges; findings kept in polywright RESEARCH.md (R-20261201-2). polywright-capture RESEARCH.md: note on accelerated Gaussian rasterization for colour-only refits.

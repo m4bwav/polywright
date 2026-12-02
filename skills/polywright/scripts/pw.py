@@ -19,6 +19,7 @@ Commands (python pw.py CMD --help; options and outputs: references/cli.md):
 Environment: POLYWRIGHT_BLENDER (path to blender), POLYWRIGHT_BPY_PYTHON (a Python with the bpy module),
 POLYWRIGHT_COMFYUI (comma-separated ComfyUI URLs, default http://127.0.0.1:8188).
 """
+# harvestwright: hsl-cover https://github.com/humansensinglab/CoVeR tier - 2026-12-01 (render --views auto:N)
 # harvestwright: ts-mesh-export https://github.com/threestudio-project/threestudio/blob/main/threestudio/models/exporters/mesh_exporter.py tier - 2026-11-28 (uvpad)
 import argparse
 import glob
@@ -41,7 +42,7 @@ import urllib.request
 import uuid
 import zlib
 
-VERSION = "0.6.32"
+VERSION = "0.6.33"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BPY_SCRIPT = os.path.join(HERE, "pw_bpy.py")
 SCENE_SCRIPT = os.path.join(HERE, "pw_scene.py")
@@ -3047,8 +3048,11 @@ def cover_pick(sets, n, k=None):
     """Greedy coverage (CoVeR, arXiv 2609.08345): keep sets[0], add the set of the first k adding most unseen."""
     k, got, ch = k or len(sets), set(sets[0]), [0]
     while len(ch) < min(n, k):
-        ch.append(max((i for i in range(k) if i not in ch), key=lambda i: len(sets[i] - got)))
-        got |= sets[ch[-1]]
+        j = max((i for i in range(k) if i not in ch), key=lambda i: len(sets[i] - got))
+        if not sets[j] - got:
+            break  # full coverage: more views would repeat
+        ch.append(j)
+        got |= sets[j]
     return ch, cover_cum(sets, ch)
 
 
