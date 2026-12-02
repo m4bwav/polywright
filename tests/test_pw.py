@@ -533,6 +533,21 @@ class TopologyRules(unittest.TestCase):
         self.assertNotIn("max_winding_mismatch", t["print-fdm"]["rules"])
 
 
+class CoverPick(unittest.TestCase):
+    # harvestwright: hsl-cover https://github.com/humansensinglab/CoVeR tier - 2026-12-01
+    def test_greedy_keeps_front_then_adds_most_unseen(self):
+        sets = [{0, 1}, {0, 1, 2}, {3, 4, 5}, {5, 6, 7}]
+        chosen, cov = pw.cover_pick(sets, 3)
+        self.assertEqual(chosen, [0, 2, 3])  # {3,4,5} adds three, then {5,6,7} two beats {0,1,2} one
+        self.assertEqual(cov, [25.0, 62.5, 87.5])
+        self.assertEqual(pw.cover_pick(sets, 3), (chosen, cov))
+
+    def test_view_names(self):
+        self.assertEqual(pw.view_name((0.1, -0.98, 0.1)), "front")
+        self.assertEqual(pw.view_name((-0.6, 0.6, 0.5)), "back-left-top")
+        self.assertEqual(len(pw.fib_dirs(64)), 64)
+
+
 @unittest.skipUnless(pw.backend(), "Blender not found")
 class WithBlender(unittest.TestCase):
     @classmethod
@@ -835,6 +850,13 @@ class WithBlender(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertTrue(os.path.isfile(out["sheet"]["path"]))
         self.assertEqual(len(out["shots"]), 3)
+
+    def test_render_auto_views_beat_the_fixed_six(self):
+        code, out = run("render", self.glb, "--out", os.path.join(self.tmp, "ra"), "--views", "auto:3", "--size", "64", "--no-sheet")
+        self.assertEqual(code, 0, out)
+        self.assertEqual([s["view"] for s in out["shots"]][0], "front")
+        self.assertEqual(len(out["shots"]), 3)
+        self.assertGreater(out["coverage"]["percent"], out["coverage"]["fixed"]["iso"])
 
     def test_crowd_preview_passes_and_pose(self):
         d = os.path.join(self.tmp, "crowd")

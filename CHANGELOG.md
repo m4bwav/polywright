@@ -2,6 +2,11 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.6.31 · 2026-12-01
+
+- Hub: `pw.py render FILE --views auto:N` picks N views by newly seen surface: 6000 area-uniform samples, BVH visibility from the front and 64 sphere directions, greedy (front first), each labelled by its nearest standard name (`~back-left-top`); `coverage` in the JSON gives cumulative % and the fixed six for comparison. Idea from CoVeR (arXiv 2609.08345, no code released), written fresh. Figure: auto:3 94.9% vs fixed six 91.9%; building: 85.5% vs 63.9%. Held-out three r186 `Soldier.glb`: fixed six 97.3%, auto:3 96.5% (half the images), auto:6 98.0%.
+- Each skill's evals/evals.json now holds one case per line (same data) to keep the installed size under 800 KB.
+
 ## 0.6.30 · 2026-12-01
 
 - Hub: `uvpad --heal PX` rewritten after an independent check found it worse on islands not aligned to the texture's detail (59.25 to 62.59), firing on clean high-frequency edges (delta 66.77, 4326 texels healed) and silently healing nothing for `--heal 999`. It now works inside out, one texel row at a time: a row heals only when most of its texels moved the same fraction toward white (or black) from the row inside, and that fraction is divided out (un-compositing, as OmniFabric does against white); a fully white row takes the inner colour. `edge_ring_delta` uses the same test (0 on clean edges); a `--heal` deeper than every island is an error. Checker build 59.25 to 52.51, clean texture untouched (healed 0), our held-out 67.00 to 4.40.

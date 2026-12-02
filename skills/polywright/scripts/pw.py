@@ -41,7 +41,7 @@ import urllib.request
 import uuid
 import zlib
 
-VERSION = "0.6.30"
+VERSION = "0.6.31"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BPY_SCRIPT = os.path.join(HERE, "pw_bpy.py")
 SCENE_SCRIPT = os.path.join(HERE, "pw_scene.py")
@@ -3028,6 +3028,38 @@ POSE_COLORS = [(255, 0, 0), (255, 85, 0), (255, 170, 0), (255, 255, 0), (170, 25
                (170, 0, 255), (255, 0, 255), (255, 0, 170), (255, 0, 85)]
 
 
+# harvestwright: hsl-cover https://github.com/humansensinglab/CoVeR tier - 2026-12-01
+def fib_dirs(n=64):
+    g = math.pi * (3 - math.sqrt(5))
+    return [(math.cos(g * i) * math.sqrt(1 - z * z), math.sin(g * i) * math.sqrt(1 - z * z), z)
+            for i, z in ((i, 1 - (2 * i + 1) / n) for i in range(n))]
+
+
+def view_name(d):
+    """Nearest named view (front is -Y)."""
+    ax = dict(front=(0, -1, 0), back=(0, 1, 0), right=(1, 0, 0), left=(-1, 0, 0), top=(0, 0, 1), bottom=(0, 0, -1))
+    nm = dict(ax, **{"%s-%s-%s" % (a, b, c): tuple((ax[a][i] + ax[b][i] + ax[c][i]) / 3 ** .5 for i in range(3))
+                     for a in ("front", "back") for b in ("right", "left") for c in ("top", "bottom")})
+    return max(nm, key=lambda k: sum(x * y for x, y in zip(d, nm[k])))
+
+
+def cover_pick(sets, n, k=None):
+    """Greedy coverage (CoVeR, arXiv 2609.08345): keep sets[0], add the set of the first k adding most unseen."""
+    k, got, ch = k or len(sets), set(sets[0]), [0]
+    while len(ch) < min(n, k):
+        ch.append(max((i for i in range(k) if i not in ch), key=lambda i: len(sets[i] - got)))
+        got |= sets[ch[-1]]
+    return ch, cover_cum(sets, ch)
+
+
+def cover_cum(sets, idx):
+    reach, seen, out = len(set().union(*sets)) or 1, set(), []
+    for j in idx:
+        seen |= sets[j]
+        out.append(round(100.0 * len(seen) / reach, 1))
+    return out
+
+
 def hidden_face_points(j, cam):
     """COCO-18 indices a pose detector would not find from a camera at `cam`, given 18 world-space joints: the nose
     and each eye once turned away from the lens (a profile keeps the nose and the near eye), an ear behind the head.
@@ -4062,7 +4094,7 @@ def main(argv=None):
     p = sub.add_parser("render", help="orthographic views and a contact sheet")
     p.add_argument("file")
     p.add_argument("--out", required=True)
-    p.add_argument("--views", default="front,right,back,left,top,iso")
+    p.add_argument("--views", default="front,right,back,left,top,iso", help="names, or auto:N (N views by newly seen surface, front first, coverage %%)")
     p.add_argument("--size", type=int, default=640)
     p.add_argument("--color", choices=["clay", "material", "texture"], default="clay")
     p.add_argument("--engine", choices=["workbench", "eevee", "cycles"], default="workbench")
