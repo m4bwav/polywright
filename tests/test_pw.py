@@ -1703,23 +1703,6 @@ class UvPad(unittest.TestCase):
         self.assertTrue(np.allclose(out[8, 8], (200, 50, 50)))
         self.assertLess(pw._mip_bleed(out, cov, 3), before)
 
-    def test_heal_unwashes_ring_and_leaves_checker_alone(self):
-        import numpy as np
-        yy, xx = np.mgrid[:64, :64]
-        cov = np.zeros((64, 64), bool)
-        cov[5:42, 7:45] = True  # not aligned to the 8 px cells
-        clean = np.where((((xx // 8) + (yy // 8)) % 2)[..., None], (200, 60, 40), (40, 90, 200)).astype(np.float32)
-        same, n, _ = pw._uv_heal(clean, cov, 3)
-        self.assertEqual(n, 0)
-        ring = cov.copy()
-        ring[8:39, 10:42] = False
-        washed = clean.copy()
-        washed[ring] = 0.5 * washed[ring] + 127.5
-        fixed, n, _ = pw._uv_heal(washed, cov, 3)
-        self.assertEqual(n, int(ring.sum()))
-        self.assertLess(np.abs(fixed - clean)[ring].mean(), 2)
-        self.assertEqual(pw._uv_heal(washed, cov, 99)[2], 18)
-
     def test_coverage_of_half_square(self):
         import numpy as np
         uv = np.array([[0, 0], [1, 0], [0, 1]], float)
