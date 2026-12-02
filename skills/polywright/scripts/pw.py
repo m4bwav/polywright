@@ -41,7 +41,7 @@ import urllib.request
 import uuid
 import zlib
 
-VERSION = "0.6.29"
+VERSION = "0.6.30"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BPY_SCRIPT = os.path.join(HERE, "pw_bpy.py")
 SCENE_SCRIPT = os.path.join(HERE, "pw_scene.py")
@@ -3943,18 +3943,42 @@ def _uv_dilate(img, cov, passes):  # each pass: empty texels take the mean of co
     return img, cov
 
 
-def _edge_ring(img, cov, px):
-    """(ring within px of an island edge, colours spread from the safe interior deeper than px+3), plain numpy.
+def _uv_heal(img, cov, px):
+    """Un-wash island edges: at each depth px..1 from the edge, if most texels moved the same fraction toward white
+    (or black) from the row just inside, that fraction is the bake's wash and is divided out of the whole row.
+    Returns (image, texels healed, deepest island depth or None when px fits); plain numpy.
     harvestwright: hsl-omnifabric https://github.com/humansensinglab/OmniFabric tier A 2026-12-01
-    Boundary healing idea from OmniFabric's dilate_uv_panels.py (Apache-2.0), written fresh."""
+    Boundary healing idea from OmniFabric's dilate_uv_panels.py (Apache-2.0: un-composite against white), written fresh."""
     import numpy as np
-    cur, d = cov.copy(), np.zeros(cov.shape, np.int32)
-    for k in range(1, px + 4):
+    cur, d, k = cov.copy(), np.zeros(cov.shape, np.int32), 0
+    while cur.any() and k <= px:
+        k += 1
         C, inner = np.pad(cur, 1), cur.copy()
         for dy, dx in [(y, x) for y in (0, 1, 2) for x in (0, 1, 2)]:
             inner &= C[dy:dy + cov.shape[0], dx:dx + cov.shape[1]]
         d[cur & ~inner], cur = k, inner
-    return cov & (d > 0) & (d <= px), (_uv_dilate(img, cur, 2 * px + 8)[0] if cur.any() else None)
+    if not cur.any():
+        return img, 0, k - 1
+    out, n = img.astype(np.float32).copy(), 0
+    for k in range(px, 0, -1):  # inside out: each row is compared with the (healed) row one texel further in
+        row = cov & (d == k)
+        src = _uv_dilate(out, cov & ((d == 0) | (d > k)), 1)[0]
+        for tgt in (255.0, 0.0):
+            gap = tgt - src[row]
+            ok = np.abs(gap) > 48
+            t = np.where(ok, (img[row] - src[row]) / np.where(ok, gap, 1), np.nan)
+            lo, hi = np.where(ok, t, 9).min(axis=1), np.where(ok, t, -9).max(axis=1)
+            good = ok.any(axis=1) & (lo > 0.15) & (hi - lo < 0.25)
+            flat = tgt > 0 and (img[row].min(axis=1) > 245).mean() > 0.5  # row baked fully white: take the inner colour
+            if good.sum() < 0.25 * row.sum() and not flat:
+                continue
+            al = 1.0 if flat else float(np.median(np.nanmean(t[good], axis=1)))
+            if al >= 0.9 and not flat:
+                continue
+            out[row] = src[row] if flat else ((img[row] - al * tgt) / (1 - al)).clip(0, 255)
+            n += int(row.sum())
+            break
+    return out, n, None
 
 
 def _mip_bleed(img, cov, level=3):  # mean 0-255 error on island-border texels read at a box-filtered mip
@@ -3985,8 +4009,8 @@ def cmd_uvpad(a):
     h, w = rgba.shape[:2]
     rgb = rgba[..., :3].astype(np.float32)
     cov = _uv_coverage(np.asarray(uv, np.float64) % 1.0, np.asarray(mesh.faces), w, h)
-    m, src = _edge_ring(rgb, cov, 2)
-    delta = float(np.abs(rgb - src).mean(axis=2)[m].mean()) if src is not None and m.any() else 0.0
+    fix, n2, _ = _uv_heal(rgb, cov, 4)
+    delta = float(np.abs(fix - rgb).mean(axis=2).sum() / n2) if n2 else 0.0
     near, reach = _uv_dilate(np.where(cov[..., None], rgb, 0), cov, a.px)
     ring, orig = reach & ~cov, rgb.copy()
     filled = float((np.abs(near - rgb).mean(axis=2)[ring] < 24).mean()) if ring.any() else 1.0
@@ -3995,12 +4019,12 @@ def cmd_uvpad(a):
            "gutter_filled": round(filled, 3), "mip_bleed": round(_mip_bleed(orig, cov, a.level), 2),
            "edge_ring_delta": round(delta, 2)}
     if a.heal:
-        m, src = _edge_ring(rgb, cov, a.heal)
-        rgb[m] = src[m] if src is not None else rgb[m]
+        rgb, res["healed"], depth = _uv_heal(rgb, cov, a.heal)
+        if depth is not None:
+            return emit({"ok": False, "error": "--heal %d is deeper than every island (deepest %d px)" % (a.heal, depth)}, 1)
         near, reach = _uv_dilate(np.where(cov[..., None], rgb, 0), cov, a.px)
-        res["healed"] = int(m.sum()) if src is not None else 0
     elif delta > 24:
-        res["edge_warning"] = "island edge ring differs from the interior (washed or dark bake edge); rerun with --heal 2"
+        res["edge_warning"] = "island edge ring washed toward white or black (bake edge); rerun with --heal 4"
     if filled < 0.9:
         res["warning"] = "gutters mostly unfilled: seams show at a distance; run uvpad --out"
     if a.out:
@@ -4466,7 +4490,7 @@ def main(argv=None):
     p.add_argument("--level", type=int, default=3, help="mip level for the bleed measure")
     p.add_argument("--out", help="padded .glb/.obj, or just the texture as .png/.jpg")
     p.add_argument("--heal", type=int, default=0, metavar="PX",
-                   help="replace texels within PX of an island edge by the nearest safe-interior colour first (opt-in)")
+                   help="divide out a uniform wash toward white or black in the PX texels next to each island edge first")
     p.set_defaults(fn=cmd_uvpad)
 
     a = ap.parse_args(argv)
