@@ -41,6 +41,10 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 ## Findings log
 
+### R-20261201-3 · 2026-12-01 · Practice: stage-batched generation (Spellcast3D, github.com/IgorAherne/Spellcast3d, AGPL-3.0, ideas only)
+- Spellcast3D runs image (Qwen-Image) -> 3D (Pixal3D fork) -> optional 8-view albedo repaint that removes baked lighting -> learned retopo (TriFlow, LATO.2, Instant Meshes) -> projection bake, on 8 GB VRAM. It batches many assets stage by stage so each network loads once per stage (its example: 12 loads down to 3; no timings given).
+- Our TRELLIS.2 cold-vs-warm gap (377 s vs 73-190 s) says a `pw.py gen --batch DIR` with one model load is worth a timed test. Not reproduced (about 92 GB of weights).
+
 ### R-20261201-2 · 2026-12-01 · Tooling: Rodin Gen-2.5 API and Hunyuan 3D 3.6 (docs.hyper3d.ai changelog Nov 2026; Tencent Hy3D 3.6 via aiwiki.ai, third party)
 - Rodin: Generate Low Poly API; geometry_instruct_mode default changed faithful to creative. Hunyuan 3D 3.6 hosted (TokenHub hy-3d-3.6); open weights still stop at 2.1. TRELLIS.2, Pixal3D, Meshy: nothing new. Testing: nothing new.
 - magnitude: 0.3 · applied: C-20261201-2

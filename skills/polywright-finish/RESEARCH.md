@@ -13,6 +13,7 @@ Topic: Finishing meshes for targets: scale, pivots, decimation, LODs, retopology
 - Retopology of AI meshes: QuadriFlow often refuses them; voxel remesh first; Quad Remesher is the common paid choice.
 
 ## Open questions
+- Does TriFlow or LATO.2 beat voxel remesh + QuadriFlow on a generated prop (faces, Hausdorff, bake quality)? Does instant-meshes-brush match the desktop exe on the same input (faces, time)?
 
 - Unity normal-map convention: test it in an import
 
@@ -39,6 +40,11 @@ Testing:
 Best sources: project repositories' releases and READMEs, official docs, dated practitioner posts. Noisy: vendor SEO comparison pages (mark them third party).
 
 ## Findings log
+
+### R-20261201-1 · 2026-12-01 · Tooling: learned remeshers and a scriptable Instant Meshes (harvest of github.com/IgorAherne)
+- TriFlow (ECCV 2026, arXiv 2606.20131; fork IgorAherne/triflow): artist-like triangle topology from a mesh's SDF at a set face count and quad ratio. Licence ADPNCL 1.0, non-commercial: personal work only, never assets that may be sold. The fork fits a 12 GB card by freeing the CUDA cache between phases. Candidate when QuadriFlow refuses an AI mesh. Untested.
+- LATO.2 (arXiv 2607.10623, MIT code; weights 0x4c48/LATO.2, licence unchecked): mesh in, triangle mesh out at a set vertex count (vertex flow then topology flow). Triangles only, so no use for meshes that deform. Untested; first test via the HF Space on one TRELLIS.2 prop against pw.py light at the same budget.
+- instant-meshes-brush (IgorAherne/instant-meshes-py, BSD-3, pip, v0.1.0): Instant Meshes as a numpy-only wheel with a headless Python API, guide strokes (Session.add_stroke), xatlas UVs in the OBJ, glTF/FBX input. Untested; candidate headless quad route next to QuadriFlow.
 
 Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-finish-research.md).
 

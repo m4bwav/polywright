@@ -36,7 +36,7 @@ Hardpoints (mounts, sockets) read off a render: `pw.py snap FILE --points pts.js
 |---|---|
 | Fewer triangles, static prop | `pw.py convert --max-tris N --drop-interior --clean-first --verify` (welds UV-seam splits and drops dust before collapsing, then checks open edges, parts, budget and Chamfer; exit 1 means no weld distance passed, raise N); LODs with `pw.py lods --clean-first --verify` (about half per level) |
 | Fewer triangles, mesh that bends | not decimation: merge loops where nothing bends, keep the loops around joints ([references/topology.md](references/topology.md)) |
-| Clean quads for deformation or sculpting | voxel remesh first (closes it), then QuadriFlow (recipe in polywright-blender), Instant Meshes, Quad Remesher (paid), or a hosted quad remesh; characters: by hand |
+| Clean quads for deformation or sculpting | voxel remesh first (closes it), then QuadriFlow (recipe in polywright-blender), Instant Meshes (desktop, or the untested pip wheel instant-meshes-brush for headless runs), Quad Remesher (paid), or a hosted quad remesh; characters: by hand |
 | Hidden shells inside a generated mesh (`pw.py inspect --interior` counts them) | drop them before rigging, baking or printing: `pw.py convert --drop-interior` keeps UVs and skin weights |
 | Generated mesh (dense, lumpy, soft edges) | static prop: decimate and re-bake; hero or animated: retopology and re-bake; or regenerate with better references |
 | Generated prop, one batchable light version | `pw.py light FILE --out DIR --tris N --size 4096`: voxel remesh, decimate, shrinkwrap back, Smart UV, bake base colour, normal and ORM into one atlas, GLB (699k to 20k tris, 66 s of bakes on CPU) |
