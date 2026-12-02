@@ -13,6 +13,7 @@ JSON object to result.json. Units: Blender scene units are treated as metres, ex
 `union`, which work in millimetres because their output is for a slicer.
 Checked against Blender 5.2.1 LTS (2026-10-11).
 """
+# harvestwright: hsl-cover https://github.com/humansensinglab/CoVeR tier - 2026-12-01 (render --views auto:N)
 import json
 import math
 import os
@@ -846,14 +847,18 @@ def auto_views(objs, n, fixed, samples=6000):
     i = rng.choice(len(T), samples, p=ar / ar.sum())
     r, r2 = np.sqrt(rng.random(samples))[:, None], rng.random(samples)[:, None]
     nrm = a[i] / ar[i][:, None]
-    pts = T[i, 0] * (1 - r) + T[i, 1] * r * (1 - r2) + T[i, 2] * r * r2 + nrm * float(np.ptp(T, axis=(0, 1)).max()) * 1e-4
-    bvh = tri_bvh(T)
+    pts = T[i, 0] * (1 - r) + T[i, 1] * r * (1 - r2) + T[i, 2] * r * r2
+    eps, bvh = float(np.ptp(T, axis=(0, 1)).max()) * 1e-4, tri_bvh(T)
     dirs = [Vector(VIEW_DIRS["front"]).normalized()] + [Vector(d) for d in fib_dirs()] + [Vector(VIEW_DIRS[v]).normalized() for v in fixed]
-    sets = [{j for j in np.nonzero(nrm @ np.array(d) > 0.02)[0].tolist() if bvh.ray_cast(Vector(pts[j]), d)[0] is None} for d in dirs]
+    sets = []
+    for d in dirs:  # two-sided, as the clay render shows back faces: a plane is seen from above and below
+        c = nrm @ np.array(d)
+        sets.append({j for j in np.nonzero(abs(c) > 0.02)[0].tolist() if bvh.ray_cast(Vector(pts[j] + nrm[j] * eps * np.sign(c[j])), d)[0] is None})
     ch, cov = cover_pick(sets, n, k=65)
     views = [("~" + view_name(tuple(dirs[j])) if k else "front", tuple(dirs[j])) for k, j in enumerate(ch)]
     return views, {"views": ["%s %s%%" % (v[0], c) for v, c in zip(views, cov)], "percent": cov[-1],
-                   "fixed": dict(zip(fixed, cover_cum(sets, range(65, 65 + len(fixed)))))}
+                   "fixed": dict(zip(fixed, cover_cum(sets, range(65, 65 + len(fixed))))), "count": len(ch),
+                   "fixed_each": {v: cover_cum(sets, [65 + k])[0] for k, v in enumerate(fixed)}}
 
 
 def act_render(p):
@@ -886,7 +891,9 @@ def act_render(p):
     views = p.get("views", ["front", "right", "back", "left", "top", "iso"])
     m = re.match(r"auto(?::(\d+))?$", views[0]) if len(views) == 1 else None
     if m:
-        views, cover = auto_views(objs, max(1, min(16, int(m.group(1) or 3))), ["front", "right", "back", "left", "top", "iso"])
+        if not 1 <= int(m.group(1) or 3) <= 16:
+            raise ValueError("--views auto:N takes N from 1 to 16")
+        views, cover = auto_views(objs, int(m.group(1) or 3), ["front", "right", "back", "left", "top", "iso"])
     for k, view in enumerate(views):
         if isinstance(view, tuple):
             view, d = view[0], Vector(view[1])

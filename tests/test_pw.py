@@ -542,6 +542,9 @@ class CoverPick(unittest.TestCase):
         self.assertEqual(cov, [25.0, 62.5, 87.5])
         self.assertEqual(pw.cover_pick(sets, 3), (chosen, cov))
 
+    def test_stops_when_everything_is_seen(self):
+        self.assertEqual(pw.cover_pick([{0, 1}, {0}, {1}, {0, 1}], 4), ([0], [100.0]))
+
     def test_view_names(self):
         self.assertEqual(pw.view_name((0.1, -0.98, 0.1)), "front")
         self.assertEqual(pw.view_name((-0.6, 0.6, 0.5)), "back-left-top")
@@ -857,6 +860,20 @@ class WithBlender(unittest.TestCase):
         self.assertEqual([s["view"] for s in out["shots"]][0], "front")
         self.assertEqual(len(out["shots"]), 3)
         self.assertGreater(out["coverage"]["percent"], out["coverage"]["fixed"]["iso"])
+
+    def test_render_auto_edges(self):
+        code, out = run("render", self.glb, "--out", os.path.join(self.tmp, "r0"), "--views", "auto:0", "--size", "32")
+        self.assertNotEqual(code, 0)
+        self.assertIn("1 to 16", out.get("error", ""))
+        plane = pw.Mesh("plane", (1, 1, 1))
+        plane.v, plane.f = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], [(0, 2, 1), (0, 3, 2)]  # faces down
+        stl = os.path.join(self.tmp, "plane.stl")
+        pw.write_stl(stl, [plane])
+        code, out = run("render", stl, "--out", os.path.join(self.tmp, "rp"), "--views", "auto:6", "--size", "32", "--no-sheet")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["coverage"]["fixed_each"]["top"], 100.0)  # two-sided, like the render
+        self.assertEqual(out["coverage"]["count"], len(out["shots"]))
+        self.assertLess(len(out["shots"]), 6)  # stops once nothing new is seen
 
     def test_crowd_preview_passes_and_pose(self):
         d = os.path.join(self.tmp, "crowd")
