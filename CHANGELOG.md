@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.6.30 · 2026-12-01
+
+- Hub: `uvpad --heal PX` rewritten after an independent check found it worse on islands not aligned to the texture's detail (59.25 to 62.59), firing on clean high-frequency edges (delta 66.77, 4326 texels healed) and silently healing nothing for `--heal 999`. It now works inside out, one texel row at a time: a row heals only when most of its texels moved the same fraction toward white (or black) from the row inside, and that fraction is divided out (un-compositing, as OmniFabric does against white); a fully white row takes the inner colour. `edge_ring_delta` uses the same test (0 on clean edges); a `--heal` deeper than every island is an error. Checker build 59.25 to 52.51, clean texture untouched (healed 0), our held-out 67.00 to 4.40.
+
 ## 0.6.29 · 2026-12-01
 
 - Hub: `pw.py uvpad MODEL --out OUT --heal PX` first replaces texels within PX of an island edge by the nearest safe-interior colour, then pads as before; without `--heal`, uvpad reports `edge_ring_delta` and warns above 24 (a washed or dark bake edge). Idea from OmniFabric's UV panel dilation (humansensinglab/OmniFabric, Apache-2.0), written fresh. Washed 2 px ring: mip-3 border error 95.58 to 24.39; held-out checker (6 islands, 3 px ring 50% white, seed 7): 67.00 to 44.88. Opt-in because healing costs a little on clean edges.
