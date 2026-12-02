@@ -41,7 +41,7 @@ import urllib.request
 import uuid
 import zlib
 
-VERSION = "0.6.28"
+VERSION = "0.6.29"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BPY_SCRIPT = os.path.join(HERE, "pw_bpy.py")
 SCENE_SCRIPT = os.path.join(HERE, "pw_scene.py")
@@ -3943,6 +3943,45 @@ def _uv_dilate(img, cov, passes):  # each pass: empty texels take the mean of co
     return img, cov
 
 
+def _edge_depth(cov, cap):  # chessboard distance (1 = edge texel) from outside the islands, capped at cap+1
+    import numpy as np
+    d, cur = np.where(cov, cap + 1, 0).astype(np.int32), cov.copy()
+    for k in range(1, cap + 1):
+        C = np.pad(cur, 1)
+        inner = cur.copy()
+        for dy, dx in [(y, x) for y in (0, 1, 2) for x in (0, 1, 2)]:
+            inner &= C[dy:dy + cur.shape[0], dx:dx + cur.shape[1]]
+        d[cur & ~inner] = k
+        cur = inner
+    return d
+
+
+def _uv_heal(img, cov, px):
+    """Texels within px of an island edge take the colour of the nearest safe-interior texel (depth > px+3).
+    harvestwright: hsl-omnifabric https://github.com/humansensinglab/OmniFabric tier A 2026-12-01
+    Idea from OmniFabric's dilate_uv_panels.py boundary healing (Apache-2.0), written fresh without scipy."""
+    d = _edge_depth(cov, px + 3)
+    safe = d > px + 3
+    if not safe.any():
+        return img, 0
+    ring = cov & (d <= px)
+    out, _ = _uv_dilate(img, safe, 2 * px + 8)  # wavefront from the safe interior reaches the ring nearest-first
+    img = img.astype(img.dtype if img.dtype.kind == "f" else "float32").copy()
+    img[ring] = out[ring]
+    return img, int(ring.sum())
+
+
+def _edge_ring_delta(img, cov, ring=2):  # mean 0-255 difference between the edge ring and the interior just inside it
+    import numpy as np
+    d = _edge_depth(cov, ring + 3)
+    inner = d > ring + 3
+    if not inner.any():
+        return 0.0
+    near, _ = _uv_dilate(img, inner, 2 * ring + 8)
+    m = cov & (d <= ring)
+    return float(np.abs(img.astype(np.float32) - near).mean(axis=2)[m].mean()) if m.any() else 0.0
+
+
 def _mip_bleed(img, cov, level=3):  # mean 0-255 error on island-border texels read at a box-filtered mip
     import numpy as np
     f = 2 ** level
@@ -3971,12 +4010,21 @@ def cmd_uvpad(a):
     h, w = rgba.shape[:2]
     rgb = rgba[..., :3].astype(np.float32)
     cov = _uv_coverage(np.asarray(uv, np.float64) % 1.0, np.asarray(mesh.faces), w, h)
+    delta = _edge_ring_delta(rgb, cov)
+    healed = 0
+    if a.heal:
+        rgb, healed = _uv_heal(rgb, cov, a.heal)
     near, reach = _uv_dilate(np.where(cov[..., None], rgb, 0), cov, a.px)
     ring = reach & ~cov
     filled = float((np.abs(near - rgb).mean(axis=2)[ring] < 24).mean()) if ring.any() else 1.0
     mean = rgb[cov].mean(axis=0)
     res = {"ok": True, "model": a.model, "texture": [w, h], "coverage": round(float(cov.mean()), 4),
-           "gutter_filled": round(filled, 3), "mip_bleed": round(_mip_bleed(rgb, cov, a.level), 2)}
+           "gutter_filled": round(filled, 3), "mip_bleed": round(_mip_bleed(np.asarray(tex.convert("RGB"), np.float32), cov, a.level), 2),
+           "edge_ring_delta": round(delta, 2)}
+    if a.heal:
+        res["healed"] = healed
+    elif delta > 24:
+        res["edge_warning"] = "island edge ring differs from the interior (washed or dark bake edge); rerun with --heal 2"
     if filled < 0.9:
         res["warning"] = "gutters mostly unfilled: seams show at a distance; run uvpad --out"
     if a.out:
@@ -4441,6 +4489,8 @@ def main(argv=None):
     p.add_argument("--px", type=int, default=8, help="gutter width in texels")
     p.add_argument("--level", type=int, default=3, help="mip level for the bleed measure")
     p.add_argument("--out", help="padded .glb/.obj, or just the texture as .png/.jpg")
+    p.add_argument("--heal", type=int, default=0, metavar="PX",
+                   help="replace texels within PX of an island edge by the nearest safe-interior colour first (opt-in)")
     p.set_defaults(fn=cmd_uvpad)
 
     a = ap.parse_args(argv)

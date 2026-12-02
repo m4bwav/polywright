@@ -1681,6 +1681,26 @@ class UvPad(unittest.TestCase):
         self.assertTrue(np.allclose(out[8, 8], (200, 50, 50)))
         self.assertLess(pw._mip_bleed(out, cov, 3), before)
 
+    def test_heal_washed_ring_and_ring_delta(self):
+        import numpy as np
+        yy, xx = np.mgrid[:64, :64]
+        cov = np.zeros((64, 64), bool)
+        cov[8:40, 8:40] = True
+        clean = np.stack([100 + 60 * np.sin(xx / 5.0), 80 + 0 * xx, 60 + 40 * np.cos(yy / 6.0)], -1).astype(np.float32)
+        washed = clean.copy()
+        ring = cov & (pw._edge_depth(cov, 2) <= 2)
+        washed[ring] = 255
+        self.assertGreater(pw._edge_ring_delta(washed, cov), 24)
+        self.assertLess(pw._edge_ring_delta(clean, cov), 24)
+        healed, n = pw._uv_heal(washed, cov, 2)
+        self.assertEqual(n, int(ring.sum()))
+
+        def pad(img):
+            out, reach = pw._uv_dilate(np.where(cov[..., None], img, 0), cov, 16)
+            out[~reach] = img[cov].mean(axis=0)
+            return np.abs(out - clean)[cov].mean()
+        self.assertLess(pad(healed), pad(washed) / 3)
+
     def test_coverage_of_half_square(self):
         import numpy as np
         uv = np.array([[0, 0], [1, 0], [0, 1]], float)
