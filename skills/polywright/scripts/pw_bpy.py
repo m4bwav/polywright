@@ -52,7 +52,7 @@ def log(msg):
     print("[pw] " + str(msg), flush=True)
 
 
-# ---------------------------------------------------------------- scene helpers
+# -- scene helpers
 
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -442,7 +442,7 @@ def decimate_to(obj, max_tris):
     return len(obj.data.loop_triangles)
 
 
-# ------------------------------------------------- clean-first decimation and its verify gate
+# -- clean-first decimation and its verify gate
 # After RemeshingAgent (arXiv:2611.20533), written fresh from the paper's description: weld seam duplicates and
 # drop dust components before collapsing, then check the result against the input and retry the weld distance.
 
@@ -637,7 +637,7 @@ def clean_decimate(objs, target, p):
     return objs, rep
 
 
-# ---------------------------------------------------------------- actions
+# -- actions
 
 def act_inspect(p):
     t0 = time.time()
@@ -1677,7 +1677,7 @@ def act_union(p):
             "watertight": st.get("boundary_edges") == 0 and st.get("non_manifold_edges") == 0}
 
 
-# ------------------------------------------------------------------------------------------ crowd
+# -- crowd
 
 # OpenPose COCO-18 order: nose, neck, r shoulder, r elbow, r wrist, l shoulder, l elbow, l wrist, r hip, r knee,
 # r ankle, l hip, l knee, l ankle, r eye, l eye, r ear, l ear. A figure faces local +X with up +Z, so its right
@@ -2301,7 +2301,7 @@ def act_crowd(p):
             **({"scatter_skipped": "side %s: the camera stands in its rear" % ",".join(scat_skipped)} if scat_skipped else {})}
 
 
-# ------------------------------------------------------------------------------------------ duel
+# -- duel
 
 def ik(a, t, l1, l2, pole):
     """Two-bone IK: (middle joint, end) of a limb from a toward t with segment lengths l1 and l2, bent toward pole."""
@@ -2568,7 +2568,7 @@ def act_duel(p):
             "near_m": spec["near"], "far_m": spec["far"], "render_seconds": round(time.time() - t0, 1)}
 
 
-# ---------------------------------------------------------------- video references from a generated mesh
+# -- video references from a generated mesh
 
 TURN_AZ = {"front": 0, "3q": 45, "side": 90, "3q_back": 135, "back": 180, "3q_left": -45, "left": -90}
 
@@ -3103,7 +3103,7 @@ def act_encode(p):
     return {"videos": done}
 
 
-# ------------------------------------------------------------------------------------------ sprite
+# -- sprite
 
 SPRITE_ID_COLOURS = [(1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 0), (1, 0, 1), (0, 1, 1), (1, 0.5, 0), (0.5, 0, 1),
                      (0.5, 0.5, 0.5), (0, 0.5, 0), (0.5, 0, 0), (0, 0, 0.5)]
@@ -3430,7 +3430,7 @@ def act_camplan(p):
             "max_uv_diff": round(worst, 5)}
 
 
-# ------------------------------------------------- review extras and the light version (after an r/ClaudeGameDev
+# -- review extras and the light version (after an r/ClaudeGameDev
 # routine for generated meshes, 2026-11; written fresh from the description)
 
 def add_mannequin(lo, hi, height):

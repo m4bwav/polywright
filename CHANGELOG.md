@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.7.0 · 2026-12-03
+
+- Hub: `pw.py exposure <img|frames...> [--day] [--key low|normal] [--json out]`, a per-still exposure gate for renders and frames (ffmpeg decodes at 320x180, videos at 1 fps): p5/p50/p95, clipped %, near-white %, colourfulness, PASS or named FAIL reasons, exit 2 on any fail. Low-key frames (median luma under 0.08, or `--key low`) skip the flat and dull checks. Idea from escapement by Leonxlnx (MIT, https://github.com/Leonxlnx/escapement), written fresh. Three blown-out stills: 3 of 3 FAIL; escapement's 10 stills: 2 FAIL (5 low-key exempted); held-out banner PASS (clipped 0.00 %), brightened copy FAIL (clipped 5.50 %). polywright-blender points at it.
+
 ## 0.6.34 · 2026-12-03
 
 - polywright-blender: new `scripts/vdb_from_numpy.py` writes a 3D numpy field to an OpenVDB fog volume (grid `density`, voxel size and origin as a linear transform) with Blender's bundled openvdb, prints one JSON stats line, and with `--blend` saves a Volume object with an absorption shader. Method after Leonxlnx/ink-dragon (MIT), written fresh. Recipe section "Volumes from numpy (OpenVDB)" in bpy-recipes-physics.md; test in tests/test_vdb_from_numpy.py.

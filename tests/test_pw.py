@@ -4,6 +4,7 @@ harvestwright: mm-export-roundtrip-verify https://github.com/majidmanzarpour tie
 harvestwright: vast-skintokens https://github.com/VAST-AI-Research/SkinTokens tier - 2026-11-28
 harvestwright: vast-unirig https://github.com/VAST-AI-Research/UniRig tier - 2026-11-28
 harvestwright: louis-e-arnis https://github.com/louis-e/arnis tier A 2026-11-29
+harvestwright: escapement https://github.com/Leonxlnx/escapement tier A 2026-12-03
 
 Run from the repository root: python tests/test_pw.py
 Pure-Python parts (geometry, file formats, manifest, check, an offline `place`) always run. Tests that need
@@ -1867,6 +1868,39 @@ class RigCheckTest(unittest.TestCase):
         _rig_glb(f, y0=-0.5)
         code, r = run("normalize", f, "--out", o, "--ground")
         self.assertEqual((r["after"]["min"], r["scale"]), ([-0.25, 0.0, -0.25], 1.0))
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not found")
+class ExposureTest(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, True)
+
+    def frame(self, name, src, vf):
+        import subprocess
+        out = os.path.join(self.d, name)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", src + ":s=64x36", "-vf", vf,
+                        "-frames:v", "1", out], check=True)
+        return out
+
+    def test_pass_fail_and_low_key(self):
+        grad = "format=rgb24,geq=r='200*X/W*Y/H':g='180*Y/H':b='160*(W-X)/W*Y/H'"
+        ok = self.frame("ok.png", "color=c=black", grad)
+        hot = self.frame("hot.png", "color=c=black", grad + ",eq=brightness=0.4")
+        dark = self.frame("dark.png", "color=c=0x060709", "format=rgb24")
+        code, r = run("exposure", ok)
+        self.assertEqual(code, 0, r)
+        code, r = run("exposure", hot, "--json", os.path.join(self.d, "o.json"))
+        self.assertEqual(code, 2, r)
+        why = " ".join(r["results"][0]["reasons"])
+        self.assertIn("clipped", why)
+        self.assertIn("lifted", why)
+        self.assertTrue(os.path.isfile(os.path.join(self.d, "o.json")))
+        code, r = run("exposure", dark)
+        self.assertEqual(code, 0, r)
+        self.assertTrue(r["results"][0]["low_key"])
+        code, r = run("exposure", dark, "--key", "normal")
+        self.assertEqual(code, 2, r)
 
 
 if __name__ == "__main__":

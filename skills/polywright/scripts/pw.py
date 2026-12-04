@@ -14,11 +14,12 @@ commands that need it say so in the JSON when Blender is missing instead of cras
 Commands (python pw.py CMD --help; options and outputs: references/cli.md):
   doctor, inspect, render, light, snap, spritecam, sprite, framecam, scene, match, convert, lods, printable,
   union, 3mf, check, normalize, new, manifest, turnaround, mark, lineup, bpy, gen, place, crowd, duel,
-  camplan, overlaps, critique, texture, uvpad
+  camplan, overlaps, critique, texture, uvpad, exposure
 
 Environment: POLYWRIGHT_BLENDER (path to blender), POLYWRIGHT_BPY_PYTHON (a Python with the bpy module),
 POLYWRIGHT_COMFYUI (comma-separated ComfyUI URLs, default http://127.0.0.1:8188).
 """
+# harvestwright: escapement https://github.com/Leonxlnx/escapement tier A 2026-12-03 (exposure)
 # harvestwright: hsl-cover https://github.com/humansensinglab/CoVeR tier - 2026-12-01 (render --views auto:N)
 # harvestwright: ts-mesh-export https://github.com/threestudio-project/threestudio/blob/main/threestudio/models/exporters/mesh_exporter.py tier - 2026-11-28 (uvpad)
 import argparse
@@ -42,7 +43,7 @@ import urllib.request
 import uuid
 import zlib
 
-VERSION = "0.6.34"
+VERSION = "0.7.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BPY_SCRIPT = os.path.join(HERE, "pw_bpy.py")
 SCENE_SCRIPT = os.path.join(HERE, "pw_scene.py")
@@ -55,7 +56,7 @@ def emit(obj, code=0):
     return code
 
 
-# ------------------------------------------------------------------------------------------ finding tools
+# -- finding tools
 
 def _version_key(path):
     m = re.findall(r"(\d+)\.(\d+)(?:\.(\d+))?", path)
@@ -189,7 +190,7 @@ def bpy_action(action, params, timeout=1800, script=BPY_SCRIPT):
     return res
 
 
-# ------------------------------------------------------------------------------------------ sprite camera and passes
+# -- sprite camera and passes
 
 def _diamond_residual(base, tiles, s, yaw, elev):
     # front->left edge projects to s*tiles*(-cos yaw, -sin(elev) sin yaw); front->right to s*tiles*(sin yaw, -sin(elev) cos yaw)
@@ -356,7 +357,7 @@ def cmd_sprite(a):
     return emit(res, 0 if res.get("ok") else 1)
 
 
-# ------------------------------------------------------------------------------------------ scene illustrations
+# -- scene illustrations
 
 def pinhole(pos, target, lens_mm, size, sensor_mm=36.0):
     """A perspective camera as Blender builds one from a position, an aim point and a lens (+Z up, sensor fit AUTO:
@@ -606,7 +607,7 @@ def cmd_scene(a):
     return emit(res, 0 if res.get("ok") else 1)
 
 
-# ------------------------------------------------------------------------------------------ doctor
+# -- doctor
 
 PY_MODULES = ["numpy", "PIL", "trimesh", "manifold3d", "pymeshlab", "open3d", "scipy", "shapely", "xatlas",
               "pygltflib", "build123d", "cadquery", "rembg"]
@@ -675,7 +676,7 @@ def cmd_doctor(a):
     return emit(res)
 
 
-# ------------------------------------------------------------------------------------------ inspect (with stdlib fallback)
+# -- inspect (with stdlib fallback)
 
 def glb_quick(path):
     """Counts and bounds from a .glb without any library (accessor min/max)."""
@@ -1132,7 +1133,7 @@ def cmd_3mf(a):
                 0 if bad is None else 1)
 
 
-# ------------------------------------------------------------------------------------------ check against a target
+# -- check against a target
 
 def load_targets():
     with open(os.path.join(REFS, "targets.json"), encoding="utf-8") as f:
@@ -1168,7 +1169,7 @@ def topology_rule(name, limit, t):
     return "unchecked", "unknown rule"
 
 
-# ------------------------------------------------------------------------------------------ glTF normalize and rig checks
+# -- glTF normalize and rig checks
 
 def _m_mul(a, b):
     return [[sum(a[i][k] * b[k][j] for k in range(4)) for j in range(4)] for i in range(4)]
@@ -1464,7 +1465,7 @@ def cmd_check(a):
                 0 if status != "fail" else 1)
 
 
-# ------------------------------------------------------------------------------------------ asset folder and manifest
+# -- asset folder and manifest
 
 MANIFEST = "manifest.json"
 KINDS = ("real", "imagined", "hybrid")
@@ -1613,7 +1614,7 @@ def verify_outputs(d, outputs, height=None, height_tol=0.01):
     return rows
 
 
-# ------------------------------------------------------------------------------------------ run a bpy script
+# -- run a bpy script
 
 def split_bpy_args(a):
     """`pw.py bpy build.py --blend x.blend -- --out y`: argparse's REMAINDER swallows options written after the
@@ -1650,7 +1651,7 @@ def cmd_bpy(a):
     return emit(out, 0 if r["ok"] else 1)
 
 
-# ------------------------------------------------------------------------------------------ gen: image to 3D through ComfyUI
+# -- gen: image to 3D through ComfyUI
 
 HY_SINGLE = ["hunyuan3d-dit-v2.safetensors", "hunyuan3d-dit-v2-turbo.safetensors"]
 HY_MV = ["hunyuan3d-dit-v2-mv.safetensors", "hunyuan3d-dit-v2-mv-turbo.safetensors"]
@@ -1962,7 +1963,7 @@ def cmd_gen(a):
     return emit(res)
 
 
-# ------------------------------------------------------------------------------------------ texture maps
+# -- texture maps
 
 def cmd_texture(a):
     try:
@@ -2026,7 +2027,7 @@ def cmd_texture(a):
                  "note": "luminance-derived approximations (the classic CrazyBump trick), fine for props and terrain, wrong for measured materials; OpenGL = glTF, Blender, Unity; DirectX = Unreal"})
 
 
-# ------------------------------------------------------------------------------------------ place: real places from open data
+# -- place: real places from open data
 
 OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
             "https://overpass.private.coffee/api/interpreter"]
@@ -3018,7 +3019,7 @@ def cmd_place(a):
     return emit(res)
 
 
-# ------------------------------------------------------------------------------------------ crowd
+# -- crowd
 
 # OpenPose COCO-18 limbs (joint index pairs) and colours, the convention the pose ControlNets and Wan's pose
 # control were trained on: one colour per limb, drawn at 60 percent over black, joints as dots.
@@ -3228,7 +3229,7 @@ def cmd_crowd(a):
     return emit(res)
 
 
-# ------------------------------------------------------------------------------------------ duel
+# -- duel
 
 # A fighter's frame: faces local +X, left +Y, up +Z. `root` and the feet are in it; hands are relative to their
 # shoulder; blade directions are in the same frame (null: no blade in that hand for this pose).
@@ -3437,7 +3438,7 @@ def cmd_duel(a):
     return emit(res)
 
 
-# ------------------------------------------------------------------------------------------ camplan
+# -- camplan
 
 def load_camera_file(path, frames=None):
     """Per-frame cameras from pw.py camplan's camera.json, or crowd's and duel's (matrix_world_rows): ({sensor_mm,
@@ -3525,7 +3526,7 @@ def cmd_camplan(a):
     return emit(res, 0 if res["verdict"] != "FAIL" else 1)
 
 
-# ------------------------------------------------------------------------------------------ overlaps
+# -- overlaps
 
 def box_overlaps(boxes, shrink=0.02):
     """Pairs of axis-aligned boxes that intersect. Each box: name, min [x,y,z], max [x,y,z] (or center + size),
@@ -3573,7 +3574,7 @@ def cmd_overlaps(a):
     return emit(res)
 
 
-# ------------------------------------------------------------------------------------------ critique (region diff against references)
+# -- critique (region diff against references)
 # Idea from a technique harvest of a Reddit post on self-reviewing Blender assets (blender-asset-studio, MIT,
 # new-experement): pair every region as reference -> model -> difference -> fix, and cap the fix rounds while
 # keeping the best checkpoint. Written fresh for polywright; no code was taken from that project.
@@ -3946,7 +3947,7 @@ def cmd_critique(a):
     return emit(res)
 
 
-# ------------------------------------------------------------------------------------------ main
+# -- main
 
 
 
@@ -4026,6 +4027,67 @@ def cmd_uvpad(a):
             mesh.export(a.out)
         res["out"] = a.out
     return emit(res)
+
+
+# -- exposure gate (idea from escapement, MIT; written fresh)
+
+def _expo_frames(path):
+    ff = shutil.which("ffmpeg")
+    if not ff:
+        raise RuntimeError("ffmpeg not found")
+    vf = ("fps=1," if path.lower().endswith((".mp4", ".mov", ".mkv", ".webm", ".gif")) else "") + "scale=320:180"
+    r = subprocess.run([ff, "-v", "error", "-i", path, "-vf", vf, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                       capture_output=True)
+    if r.returncode or not r.stdout:
+        raise RuntimeError("ffmpeg cannot read %s" % path)
+    return r.stdout
+
+
+def exposure_stats(buf):
+    n = len(buf) // 3
+    ys, clip, white, s1, s2, q1, q2 = [], 0, 0, 0.0, 0.0, 0.0, 0.0
+    for i in range(0, n * 3, 3):
+        r, g, b = buf[i], buf[i + 1], buf[i + 2]
+        ys.append((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255)
+        clip += max(r, g, b) >= 254
+        white += min(r, g, b) >= 235
+        rg, yb = r - g, (r + g) / 2 - b
+        s1 += rg; s2 += yb; q1 += rg * rg; q2 += yb * yb
+    ys.sort()
+    m1, m2 = s1 / n, s2 / n
+    col = math.sqrt(max(0, q1 / n - m1 * m1) + max(0, q2 / n - m2 * m2)) + 0.3 * math.hypot(m1, m2)  # Hasler 2003
+    q = lambda f: round(ys[int(f * (n - 1) + 0.5)], 4)
+    return {"p5": q(.05), "p50": q(.5), "p95": q(.95), "clipped_pct": round(100 * clip / n, 3),
+            "white_pct": round(100 * white / n, 3), "colourfulness": round(col, 2)}
+
+
+def exposure_verdict(st, day=False, key="auto"):
+    p50m, p5m = (0.58, 0.15) if day else (0.45, 0.08)
+    low = key == "low" or (key == "auto" and st["p50"] < 0.08)
+    rng = st["p95"] - st["p5"]
+    tests = [(st["clipped_pct"] > 0.5, "clipped %.2f%% > 0.5%%" % st["clipped_pct"]),
+             (st["white_pct"] > 2, "near-white %.2f%% > 2%%" % st["white_pct"]),
+             (st["p50"] > p50m, "median %.3f > %.2f" % (st["p50"], p50m)),
+             (st["p5"] > p5m, "lifted blacks p5 %.3f > %.2f" % (st["p5"], p5m)),
+             (not low and rng < 0.35, "flat range %.3f < 0.35" % rng),
+             (not low and st["colourfulness"] < 18, "dull colourfulness %.1f < 18" % st["colourfulness"])]
+    return [t for bad, t in tests if bad], low
+
+
+def cmd_exposure(a):
+    res = []
+    for f in [g for x in a.files for g in (sorted(glob.glob(x)) or [x])]:
+        buf = _expo_frames(f)
+        st = exposure_stats(buf)
+        why, low = exposure_verdict(st, a.day, a.key)
+        st.update(file=f, frames=len(buf) // 172800, low_key=low, verdict="FAIL" if why else "PASS", reasons=why)
+        res.append(st)
+    bad = sum(r["verdict"] == "FAIL" for r in res)
+    out = {"ok": not bad, "checked": len(res), "failed": bad, "results": res}
+    if a.json:
+        with open(a.json, "w", encoding="utf-8") as fh:
+            json.dump(out, fh, indent=1)
+    return emit(out, 2 if bad else 0)
 
 
 def main(argv=None):
@@ -4478,6 +4540,12 @@ def main(argv=None):
     p.add_argument("--level", type=int, default=3, help="mip level for the bleed measure")
     p.add_argument("--out", help="padded .glb/.obj, or just the texture as .png/.jpg")
     p.set_defaults(fn=cmd_uvpad)
+    p = sub.add_parser("exposure", help="exposure gate for stills and videos (1 fps); exit 2 on fail")
+    p.add_argument("files", nargs="+")
+    p.add_argument("--day", action="store_true", help="median up to 0.58, p5 up to 0.15")
+    p.add_argument("--key", choices=["auto", "low", "normal"], default="auto", help="low: skip flat/dull (auto: median < 0.08)")
+    p.add_argument("--json", help="also write the result here")
+    p.set_defaults(fn=cmd_exposure)
 
     a = ap.parse_args(argv)
     if not getattr(a, "fn", None):

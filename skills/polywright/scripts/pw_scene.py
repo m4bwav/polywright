@@ -35,7 +35,7 @@ SUN = {"azimuth_deg": 200, "elevation_deg": 14, "energy": 4.0, "colour": [1.0, 0
 SKY = {"horizon": [1.0, 0.78, 0.55], "zenith": [0.55, 0.68, 0.85], "strength": 0.8}
 
 
-# ------------------------------------------------------------------------------------------ building helpers
+# -- building helpers
 
 def resample(pts, step=1.0):
     """A 2D polyline as points no more than `step` apart (z 0)."""
@@ -100,7 +100,7 @@ def ribbon(name, pts, half_w, zfun, material=None, step=1.0):
     return _object(name, bm, material)
 
 
-# ------------------------------------------------------------------------------------------ the scene action
+# -- the scene action
 
 def _emission(name, build):
     m = bpy.data.materials.new(name)

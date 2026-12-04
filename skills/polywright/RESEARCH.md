@@ -51,11 +51,8 @@ Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-r
 <!-- harvestwright: hsl-omnifabric https://github.com/humansensinglab/OmniFabric tier A 2026-12-01 -->
 - Idea (Apache-2.0, dilate_uv_panels.py): heal texels within a few px of a UV island edge (nearest safe-interior colour, or un-composite against white) before gutter dilation. Shipped as `uvpad --heal` in 0.6.29/0.6.30, mip-3 border error: builder held-out 67.00 to 4.40; checker A (non-aligned islands) 59.25 to 52.51; checker B (aligned islands, grey background) 27.14 to 53.61, worse; false positives on clean high-frequency edges (1248 texels healed, edge_ring_delta 64.73). Withdrawn in 0.6.32: it only wins when the synthetic wash matches its own assumptions. magnitude 1.
 
-### R-20261201-1 · 2026-12-01 · Quiet check
-- Subject: no Blender or glTF change since R-20261115-1. Tooling: nothing new. Practice: nothing new. Testing: BlenderWorld (arXiv 2610.23986) already noted. magnitude 0.
-
-### R-20261128-1 · 2026-11-28 · Subject: random camera sampling for multi-view (threestudio)
-- Fixed named views stay the review default (comparable takes). If polywright ever renders random-view datasets: stratify azimuth per batch, sample elevation area-uniform. Notes: technique-harvest ts-camera-sampling. magnitude 0.
+### R-20261201-1, R-20261128-1
+- archived 2026-12-03: [ai-docs/archive/research-findings-2026-11-28-to-12-01.md](../../ai-docs/archive/research-findings-2026-11-28-to-12-01.md)
 
 ### R-20261121-1 · 2026-11-21 · Sources: vinish.dev (CC BY 4.0, credit) and free libraries
 - archived 2026-12-01: [ai-docs/archive/research-findings-2026-11-15-to-17.md](../../ai-docs/archive/research-findings-2026-11-15-to-17.md)
