@@ -1887,7 +1887,7 @@ class ExposureTest(unittest.TestCase):
         grad = "format=rgb24,geq=r='200*X/W*Y/H':g='180*Y/H':b='160*(W-X)/W*Y/H'"
         ok = self.frame("ok.png", "color=c=black", grad)
         hot = self.frame("hot.png", "color=c=black", grad + ",eq=brightness=0.4")
-        dark = self.frame("dark.png", "color=c=0x060709", "format=rgb24")
+        dark = self.frame("dark.png", "color=c=0x0a0c10", "format=rgb24")
         code, r = run("exposure", ok)
         self.assertEqual(code, 0, r)
         code, r = run("exposure", hot, "--json", os.path.join(self.d, "o.json"))
@@ -1899,6 +1899,10 @@ class ExposureTest(unittest.TestCase):
         code, r = run("exposure", dark)
         self.assertEqual(code, 0, r)
         self.assertTrue(r["results"][0]["low_key"])
+        black = self.frame("black.png", "color=c=black", "format=rgb24")
+        code, r = run("exposure", black)
+        self.assertEqual(code, 2, r)
+        self.assertIn("dead", r["results"][0]["reasons"][0])
         code, r = run("exposure", dark, "--key", "normal")
         self.assertEqual(code, 2, r)
 

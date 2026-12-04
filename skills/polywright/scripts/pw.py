@@ -4057,15 +4057,19 @@ def exposure_stats(buf):
     m1, m2 = s1 / n, s2 / n
     col = math.sqrt(max(0, q1 / n - m1 * m1) + max(0, q2 / n - m2 * m2)) + 0.3 * math.hypot(m1, m2)  # Hasler 2003
     q = lambda f: round(ys[int(f * (n - 1) + 0.5)], 4)
-    return {"p5": q(.05), "p50": q(.5), "p95": q(.95), "clipped_pct": round(100 * clip / n, 3),
+    return {"p5": q(.05), "p50": q(.5), "p95": q(.95), "p99": q(.99), "clipped_pct": round(100 * clip / n, 3),
             "white_pct": round(100 * white / n, 3), "colourfulness": round(col, 2)}
+
+
+DEAD_P99 = 0.02  # dead frame, even low-key
 
 
 def exposure_verdict(st, day=False, key="auto"):
     p50m, p5m = (0.58, 0.15) if day else (0.45, 0.08)
     low = key == "low" or (key == "auto" and st["p50"] < 0.08)
     rng = st["p95"] - st["p5"]
-    tests = [(st["clipped_pct"] > 0.5, "clipped %.2f%% > 0.5%%" % st["clipped_pct"]),
+    tests = [(st["p99"] < DEAD_P99, "dead frame p99 %.3f < %.2f" % (st["p99"], DEAD_P99)),
+             (st["clipped_pct"] > 0.5, "clipped %.2f%% > 0.5%%" % st["clipped_pct"]),
              (st["white_pct"] > 2, "near-white %.2f%% > 2%%" % st["white_pct"]),
              (st["p50"] > p50m, "median %.3f > %.2f" % (st["p50"], p50m)),
              (st["p5"] > p5m, "lifted blacks p5 %.3f > %.2f" % (st["p5"], p5m)),

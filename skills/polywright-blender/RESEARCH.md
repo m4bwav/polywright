@@ -44,14 +44,5 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-blender-research.md).
 
-### R-20261117-3 · 2026-11-17 · Ucupaint 3.0.2 run headless
-- archived 2026-12-01: [ai-docs/archive/research-findings-2026-11-15-to-17.md](../../ai-docs/archive/research-findings-2026-11-15-to-17.md)
-
-### R-20261117-2 · 2026-11-17 · Hand-painted texturing (Craft Reaper Ucupaint guide)
-- archived 2026-12-01: [ai-docs/archive/research-findings-2026-11-15-to-17.md](../../ai-docs/archive/research-findings-2026-11-15-to-17.md)
-
-### R-20261117-1 · 2026-11-17 · Previs fact lists and live rig animation
-- archived 2026-12-01: [ai-docs/archive/research-findings-2026-11-15-to-17.md](../../ai-docs/archive/research-findings-2026-11-15-to-17.md)
-
-### R-20261115-1 · 2026-11-15 · Blender 5.3 and point releases
+### R-20261117-3, -2, -1, R-20261115-1
 - archived 2026-12-01: [ai-docs/archive/research-findings-2026-11-15-to-17.md](../../ai-docs/archive/research-findings-2026-11-15-to-17.md)
