@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.6.34 · 2026-12-03
+
+- polywright-blender: new `scripts/vdb_from_numpy.py` writes a 3D numpy field to an OpenVDB fog volume (grid `density`, voxel size and origin as a linear transform) with Blender's bundled openvdb, prints one JSON stats line, and with `--blend` saves a Volume object with an absorption shader. Method after Leonxlnx/ink-dragon (MIT), written fresh. Recipe section "Volumes from numpy (OpenVDB)" in bpy-recipes-physics.md; test in tests/test_vdb_from_numpy.py.
+
 ## 0.6.33 · 2026-12-01
 
 - Hub: `render --views auto:N` fixes from an independent check: `auto:0` is an error (N from 1 to 16); picking stops once nothing new is seen (`coverage.count` gives the views kept); visibility is two-sided like the clay render, so a plane facing down counts as seen from `top`; `coverage.fixed_each` gives each fixed view alone. Provenance lines in the pw.py and pw_bpy.py headers. Soldier.glb, figure and building numbers unchanged.
