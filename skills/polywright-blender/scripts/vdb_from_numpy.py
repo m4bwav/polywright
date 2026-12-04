@@ -45,9 +45,10 @@ def write_vdb(a):
     (i0, j0, k0), (i1, j1, k1) = grid.evalActiveVoxelBoundingBox()
     lo = [a.origin[n] + v * a.voxel for n, v in enumerate((i0, j0, k0))]
     hi = [a.origin[n] + v * a.voxel for n, v in enumerate((i1, j1, k1))]
+    n_active = int(grid.activeVoxelCount())
+    bbox = [[round(v, 6) for v in lo], [round(v, 6) for v in hi]] if n_active else None
     return {"ok": True, "out": a.out, "grid": "density", "shape": list(arr.shape),
-            "active_voxels": int(grid.activeVoxelCount()),
-            "bbox": [[round(v, 6) for v in lo], [round(v, 6) for v in hi]],
+            "active_voxels": n_active, "bbox": bbox,
             "min": float(arr.min()), "max": float(arr.max())}
 
 
