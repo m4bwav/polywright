@@ -144,16 +144,7 @@ Check also that each end state is inside the shot's own frame (L-005).
 
 ## Open
 
-- Animation principles not yet tried on a video model (after Hess, *Tradigital Blender*): a wind-up key 2 to 6
-  frames before each strike; hands and feet one or two frames apart; a 1 to 2 cm drift through holds; arced hand
-  paths; cloak and blade tip lagging 2 to 4 frames. Test one at a time against the same take.
-
-- Control strength (H3, 2026-10-13): 0.8 released at 60% of the steps gave the exact formation with uniform,
-  slightly clone-like soldiers; 0.6 released at 40% kept the layout and timing with more varied figures, and a
-  few cloaks crossed sides at the clash. Without control the model drew two blocks from words alone but met
-  later and looser than planned.
-- Not yet run through Wan VACE or Fun Control; not yet tested with pose, or with a repainted clay start frame.
-- Whether a gamma on the depth (more tones for the front ranks) beats plain inverse depth.
+Untested ideas and the 2026-10-13 control-strength results: the repository's `ai-docs/notes/2026-12-04-crowd-blockouts-open.md`.
 
 ## Camera moves (`pw.py camplan`)
 

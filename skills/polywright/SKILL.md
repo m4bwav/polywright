@@ -127,24 +127,14 @@ scene in Blender and let the image model paint it, so the mechanism and the layo
 
 ## Crowd and battle blockouts (AI video)
 
-Video models break on crowds; Blender does not. Let Blender place the army and the video model paint the look:
-
-1. `pw.py crowd --out work/crowd --action clash --preview` (or march, advance, charge, hold; `--view`, `--lens`,
-   `--move`), then read `work/crowd/sheet.png`.
-2. Drop `--preview` for the full shot: `depth.mp4` (main control), `pose.mp4` (front ranks), `mask.mp4`,
-   `clay.mp4`, `camera.json`; 832x480, 81 frames at 16 fps by default (Wan).
-3. Repaint clay frame 1 into an approved start still; drive Wan VACE or Wan 2.2 Fun Control with the depth video
-   and that still. Prompt costume, colour per side, light and haze, not the head count.
+Video models break on crowds; Blender does not. `pw.py crowd --out work/crowd --action clash --preview`, read
+`sheet.png`, drop `--preview` for the control videos (depth is the main one), repaint clay frame 1 into the
+start still and drive Wan VACE or Fun Control with depth plus that still.
 
 Overlaps in a generated scene: `pw.py overlaps scene.json` (piece bounds, filler marked `filler`, layers sharing a `group`) names struts across doors and props in doorways.
 
-Details and what is untested: [references/crowd-blockouts.md](references/crowd-blockouts.md). Shot planning is cinewright's.
-Timed or combined camera moves: `pw.py camplan shot.json --check` gives framing PASS/FAIL; `--out DIR`
-writes camera.json for `--camera-file` on crowd or duel (crowd-blockouts.md, "Camera moves").
-
-Two fighters: `pw.py duel shot.json --preview` poses two mannequins at their marks in the set, through the
-shot's camera (`examples/duel.json`); read `sheet.png`, then drop `--preview` for each control's mp4.
-More: crowd-blockouts.md, "Two fighters".
+Details, untested parts, `pw.py camplan` (timed camera moves, framing PASS/FAIL) and `pw.py duel` (two fighters,
+`examples/duel.json`): [references/crowd-blockouts.md](references/crowd-blockouts.md). Shot planning is cinewright's.
 
 A small cast of real figures or toys (sides swapped, an extra figure, markings lost): mesh each from photos, fix
 colour and painted markings with `pw.py mark`, give the video model `pw.py turnaround` pictures as references and a

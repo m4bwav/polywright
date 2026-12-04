@@ -5,6 +5,7 @@ Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG
 ## 0.6.34 · 2026-12-03
 
 - polywright-blender: new `scripts/vdb_from_numpy.py` writes a 3D numpy field to an OpenVDB fog volume (grid `density`, voxel size and origin as a linear transform) with Blender's bundled openvdb, prints one JSON stats line, and with `--blend` saves a Volume object with an absorption shader. Method after Leonxlnx/ink-dragon (MIT), written fresh. Recipe section "Volumes from numpy (OpenVDB)" in bpy-recipes-physics.md; test in tests/test_vdb_from_numpy.py.
+- Hub: size trim so the installed skills fit the 800 KB budget: cli.md lists command names only (flags: `pw.py <command> --help`) with shorter camplan, crowd, duel and critique rows; the SKILL.md crowd section points to crowd-blockouts.md; that file's untested ideas moved to ai-docs/notes/2026-12-04-crowd-blockouts-open.md.
 
 ## 0.6.33 · 2026-12-01
 
