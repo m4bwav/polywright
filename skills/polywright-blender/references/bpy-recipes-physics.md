@@ -154,3 +154,19 @@ z = [v.co.z for v in ev.vertices]
 assert abs(min(z)) < 1e-4, min(z)                      # mesh-local: the bottom rose from -0.5 to 0
 print("[pw] ok armature bind, lowest vertex z", round(min(z), 3))
 ```
+
+## Volumes from numpy (OpenVDB)
+
+A density field simulated outside Blender (numpy) renders once written as an OpenVDB fog volume with Blender's
+bundled `openvdb`. [scripts/vdb_from_numpy.py](../scripts/vdb_from_numpy.py) prints one JSON line (active voxels,
+world bbox of cell centres, min, max); `--blend` adds a Volume object with Attribute `density` x `DensityScale`
+into Volume Absorption. One file per frame for a sequence. After Leonxlnx/ink-dragon (MIT), written fresh;
+tested by `tests/test_vdb_from_numpy.py`.
+
+```bash
+blender -b --factory-startup --python vdb_from_numpy.py -- --in field.npy --out out.vdb --voxel 0.01 --origin -0.64,-0.64,0 --tolerance 1e-4 --blend preview.blend
+```
+
+Traps: axes are (x, y, z); values at or below `--tolerance` stay inactive (0 keeps a Gaussian's whole tail); outside
+Blender on Windows, `import openvdb` needs `os.add_dll_directory('<Blender>/blender.shared')` first.
+

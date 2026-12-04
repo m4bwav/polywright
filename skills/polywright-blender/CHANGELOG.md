@@ -5,3 +5,9 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
 Older entries: ai-docs/archive/ in the repository (not installed).
+
+### C-20261203-1 · 2026-12-03 · Volumes from numpy (OpenVDB)
+
+because: user request (harvest of Leonxlnx/ink-dragon, MIT, written fresh); recipe checked in Blender 5.2.
+files: scripts/vdb_from_numpy.py (new); references/bpy-recipes-physics.md, "Volumes from numpy (OpenVDB)"; SKILL.md, physics line.
+A numpy density field becomes an OpenVDB fog volume through Blender's bundled openvdb, with a Volume object and an absorption shader.

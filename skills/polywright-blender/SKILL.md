@@ -76,7 +76,7 @@ exports per engine, and a designed prop from a written description (lathe, sweep
 [references/bpy-recipes-scenes.md](references/bpy-recipes-scenes.md): Geometry Nodes scatter, inverse depth,
 masks, Mist and normals from one render, clay by material override, Line Art, MP4 through Blender's own FFmpeg.
 Physics and rigs: [references/bpy-recipes-physics.md](references/bpy-recipes-physics.md): rigid-body and cloth
-bakes, why a Rigify rig is not a game skeleton, binding to an armature by hand, volume remesh. Parenting, F-modifier
+bakes, why a Rigify rig is not a game skeleton, binding to an armature by hand, volume remesh, volumes from numpy (`scripts/vdb_from_numpy.py`). Parenting, F-modifier
 motion, drivers, Array-then-Curve repeats and an edge-wear bake: [references/bpy-recipes-motion.md](references/bpy-recipes-motion.md). Sheets of
 a model with mirror-image parts: raise the side camera 10 to 15 degrees, or one part hides the other (L-005).
 Previs or blockout from a brief: write the brief as a fact list per shot (who stands where, facing, what moves, camera path),

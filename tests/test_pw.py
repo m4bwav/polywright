@@ -1729,6 +1729,7 @@ class UvPad(unittest.TestCase):
 
 
 from test_camplan import CamplanCli, CamplanMaths, CamplanWithBlender  # noqa: E402,F401  camplan tests run here too (CI runs this file)
+from test_vdb_from_numpy import VdbFromNumpy  # noqa: E402,F401  vdb_from_numpy tests run here too
 
 
 
