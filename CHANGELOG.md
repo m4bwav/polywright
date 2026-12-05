@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.9.2 · 2026-12-05
+
+- The size budget counts only what an agent reads. The installed-folder KB row is now "readable markdown in skills/, KB" (.md and .txt under skills/, evals and fixtures excluded; green 400, yellow 650, 301 KB today). Raw installed size, tracked repository size and the largest file under skills/ are info rows: printed, never yellow, red only past an accident ceiling (installed 5 MB, repository 20 MB, any file under skills/ 1 MB). No skill content changed.
+
 ## 0.9.1 · 2026-12-05
 
 - Size budget back from red: hub SKILL.md 3,343 to 2,334 tokens (compose, sprite and scene-illustration steps moved to `references/pictures-from-models.md`); edge-wear and hand-painted bake recipes moved from `bpy-recipes-motion.md` to `bpy-recipes-texture.md` (still run by `tests/test_recipes.py`); the hub MAINTENANCE.md by-hand protocol summary replaced by a link to the published protocol; every skill's RESEARCH.md findings log to 2026-12-01 archived in `ai-docs/archive/`. Installed folder 805 (with 0.9.0) to 800 KB.
