@@ -7,6 +7,8 @@ harvestwright: vast-unirig https://github.com/VAST-AI-Research/UniRig tier - 202
 harvestwright: louis-e-arnis https://github.com/louis-e/arnis tier A 2026-11-29
 harvestwright: tripo-blender-bridge https://github.com/Tripo-Developer/tripo-3d-for-blender tier - 2026-12-01 (normalize)
 harvestwright: tripo-game-asset https://github.com/Tripo-Developer/tripo-hermes-plugin tier - 2026-12-01 (check --rig)
+harvestwright: forma-contact-graph https://github.com/wrong-nebula/forma tier - 2026-12-04 (contacts, written fresh)
+harvestwright: forma-ref-verify https://github.com/wrong-nebula/forma/tree/main/bench tier - 2026-12-04 (compare, written fresh)
 
 Standard library only (Python 3.9+), Windows, macOS and Linux. Blender does the heavy work through pw_bpy.py;
 commands that need it say so in the JSON when Blender is missing instead of crashing.
@@ -3652,7 +3654,12 @@ def cmd_compare(a):
     import trimesh
     ms = []
     for path in (a.model, a.ref):
-        m = trimesh.load(path, force="mesh")
+        try:
+            m = trimesh.load(path, force="mesh")
+        except Exception as e:
+            return emit({"ok": False, "error": "%s: cannot read a mesh (%s)" % (path, e)}, 1)
+        if not hasattr(m, "faces") or len(m.faces) == 0:
+            return emit({"ok": False, "error": "%s: no mesh faces found" % path}, 1)
         m.merge_vertices()
         ms.append(m)
     m, r = ms
