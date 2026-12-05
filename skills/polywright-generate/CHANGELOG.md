@@ -6,6 +6,10 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (ID
 
 Older entries: ai-docs/archive/ in the repository (not installed).
 
+### C-20261204-1 · 2026-12-04 · forma CLI route, solid-modelling habits
+- because: user request (forma harvest)
+- files: SKILL.md route table and Step 3.
+
 ### C-20261201-3 · 2026-12-01 · VAST GPU tests: TripoSplat, SkinTokens, DetailGen3D
 - because: user request (owed GPU tests, RTX 5060 Ti 16 GB)
 - files: references/generators.md rows. Measured VRAM, time and results replace 'untested'.

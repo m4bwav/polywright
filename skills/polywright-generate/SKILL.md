@@ -14,7 +14,7 @@ fast, approximate, messy topology). Choose by the object, not by habit. Back to 
 
 | Object | Engine |
 |---|---|
-| Has dimensions, fits with something, is mostly planes and cylinders (bracket, case, shelf, building, sign, crate) | **code**: build123d, CadQuery or OpenSCAD for printable and CAD parts; bpy for game kits and buildings |
+| Has dimensions, fits with something, is mostly planes and cylinders (bracket, case, shelf, building, sign, crate) | **code**: build123d, CadQuery, OpenSCAD or the forma CLI for printable and CAD parts; bpy for game kits and buildings |
 | Many variations of one thing (fences, houses, rocks, a forest) | **procedural code** (bpy, Geometry Nodes) from a few hero assets |
 | Organic or sculptural one-off (statue, creature, character, tree trunk, food) | **generator** from a reference image or multi-view set |
 | Character that will animate | generator for the shape, then retopology and a rig (polywright-finish) |
@@ -58,6 +58,11 @@ Write a script that builds the object from named parts with real dimensions, run
 - bpy: `pw.py bpy build.py -- --out work/model.blend` (traps by Blender version: polywright-blender).
 - build123d or CadQuery (Python) or OpenSCAD (`openscad -o out.stl model.scad`, Manifold backend) for solids:
   watertight by construction, exports STEP for CAD and STL or 3MF for printing.
+- forma (npm `forma-3d`, GPL-3.0 tool) needs no Python: `npx -y forma-3d eval --strict --unit mm --out
+  part.stl --render part.png part.forma`; at 0.4.5 it matched manifold3d on a flange (coarse bevels).
+
+Habits: cutters longer than the part; unions overlap ~0.02 (a 1e-7 gap split a manifold3d union); round
+before `shell`; one batched cut per hole pattern; print in mm, 64 segments on bores (16: 0.12 mm narrow at 6 mm).
 
 Put checks in the script (overall size, part gaps, wall thickness, part count) and print them; agents fix
 crashes from tracebacks well, but shape errors only from measurements and renders. Two retries on a traceback,

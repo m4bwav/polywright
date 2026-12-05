@@ -7,6 +7,8 @@ harvestwright: vast-unirig https://github.com/VAST-AI-Research/UniRig tier - 202
 harvestwright: louis-e-arnis https://github.com/louis-e/arnis tier A 2026-11-29
 harvestwright: tripo-blender-bridge https://github.com/Tripo-Developer/tripo-3d-for-blender tier - 2026-12-01 (normalize)
 harvestwright: tripo-game-asset https://github.com/Tripo-Developer/tripo-hermes-plugin tier - 2026-12-01 (check --rig)
+harvestwright: forma-contact-graph https://github.com/wrong-nebula/forma tier - 2026-12-04 (contacts, written fresh)
+harvestwright: forma-ref-verify https://github.com/wrong-nebula/forma/tree/main/bench tier - 2026-12-04 (compare, written fresh)
 
 Standard library only (Python 3.9+), Windows, macOS and Linux. Blender does the heavy work through pw_bpy.py;
 commands that need it say so in the JSON when Blender is missing instead of crashing.
@@ -14,7 +16,7 @@ commands that need it say so in the JSON when Blender is missing instead of cras
 Commands (python pw.py CMD --help; options and outputs: references/cli.md):
   doctor, inspect, render, light, snap, spritecam, sprite, framecam, scene, match, convert, lods, printable,
   union, 3mf, check, normalize, new, manifest, turnaround, mark, lineup, bpy, gen, place, crowd, duel,
-  camplan, overlaps, critique, texture, uvpad, exposure
+  camplan, overlaps, contacts, compare, critique, texture, uvpad, exposure
 
 Environment: POLYWRIGHT_BLENDER (path to blender), POLYWRIGHT_BPY_PYTHON (a Python with the bpy module),
 POLYWRIGHT_COMFYUI (comma-separated ComfyUI URLs, default http://127.0.0.1:8188).
@@ -43,7 +45,7 @@ import urllib.request
 import uuid
 import zlib
 
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BPY_SCRIPT = os.path.join(HERE, "pw_bpy.py")
 SCENE_SCRIPT = os.path.join(HERE, "pw_scene.py")
@@ -3574,6 +3576,115 @@ def cmd_overlaps(a):
     return emit(res)
 
 
+# -- contacts and compare (mesh pairs)
+# harvestwright: forma-contact-graph https://github.com/wrong-nebula/forma tier - 2026-12-04
+# harvestwright: forma-ref-verify https://github.com/wrong-nebula/forma tier - 2026-12-04 (ideas only)
+
+def scene_parts(path):
+    import trimesh
+    sc, out = trimesh.load(path, force="scene"), []
+    for node in sc.graph.nodes_geometry:
+        mat, g = sc.graph[node]
+        g = sc.geometry[g]
+        if len(getattr(g, "faces", ())):
+            m = g.copy().apply_transform(mat)
+            m.merge_vertices()
+            out.append((str(node), m))
+    return out
+
+
+def to_manifold(m):
+    try:
+        import numpy as np
+        from manifold3d import Manifold, Mesh
+    except ImportError:
+        return None
+    if not m.is_watertight:
+        return None
+    r = Manifold(Mesh(vert_properties=np.ascontiguousarray(m.vertices, "f4"), tri_verts=np.ascontiguousarray(m.faces, "u4")))
+    return None if r.is_empty() else r
+
+
+def surface_gap(a, b, n):
+    import numpy as np
+    import trimesh
+    return min(float(trimesh.proximity.closest_point(q, np.vstack([p.vertices, trimesh.sample.sample_surface(p, n, seed=1)[0]]))[1].min())
+               for p, q in ((a, b), (b, a)))
+
+
+def cmd_contacts(a):
+    import numpy as np
+    parts = scene_parts(a.file)
+    if len(parts) < 2:
+        return emit({"ok": False, "error": "need two or more mesh parts, found %d" % len(parts)}, 1)
+    mans, pairs, touch = [to_manifold(m) for _, m in parts], [], set()
+    for i in range(len(parts)):
+        for j in range(i + 1, len(parts)):
+            (na, x), (nb, y) = parts[i], parts[j]
+            row = {"a": na, "b": nb}
+            box = float(np.linalg.norm(np.maximum(0, np.maximum(x.bounds[0] - y.bounds[1], y.bounds[0] - x.bounds[1]))))
+            if box > a.near:  # lower bound
+                row.update(cls="disjoint", min_dist=round(box, 6), bound=True)
+            elif mans[i] and mans[j]:
+                row["overlap_volume"] = round((mans[i] ^ mans[j]).volume(), 6)
+                d = 0.0 if row["overlap_volume"] > a.contact ** 3 else mans[i].min_gap(mans[j], 2 * a.near + 1e-9)
+                row["min_dist"] = round(float(d) if d < 2 * a.near else surface_gap(x, y, a.samples), 6)
+            else:
+                row["min_dist"] = round(surface_gap(x, y, a.samples), 6)
+                row["note"] = "not watertight: overlap unmeasured"
+            if "cls" not in row:
+                d = row["min_dist"]
+                row["cls"] = ("intersecting" if row.get("overlap_volume", 0) > a.contact ** 3 else "contact" if d <= a.contact
+                              else "near-gap" if d <= a.near else "disjoint")
+            if row["cls"] in ("intersecting", "contact"):
+                touch.update((na, nb))
+            pairs.append(row)
+    counts = {}
+    for r in pairs:
+        counts[r["cls"]] = counts.get(r["cls"], 0) + 1
+    res = {"ok": True, "parts": [n for n, _ in parts], "counts": counts, "pairs": pairs,
+           "floating": [n for n, _ in parts if n not in touch]}
+    if res["floating"] or "intersecting" in counts or "near-gap" in counts:
+        res["next"] = "separate or union clashes; close or widen near-gaps"
+    return emit(res)
+
+
+def cmd_compare(a):
+    import numpy as np
+    import trimesh
+    ms = []
+    for path in (a.model, a.ref):
+        try:
+            m = trimesh.load(path, force="mesh")
+        except Exception as e:
+            return emit({"ok": False, "error": "%s: cannot read a mesh (%s)" % (path, e)}, 1)
+        if not hasattr(m, "faces") or len(m.faces) == 0:
+            return emit({"ok": False, "error": "%s: no mesh faces found" % path}, 1)
+        m.merge_vertices()
+        ms.append(m)
+    m, r = ms
+    if a.align == "center":
+        m.apply_translation(r.bounds.mean(axis=0) - m.bounds.mean(axis=0))
+    d1 = trimesh.proximity.closest_point(r, trimesh.sample.sample_surface(m, a.samples, seed=1)[0])[1]
+    d2 = trimesh.proximity.closest_point(m, trimesh.sample.sample_surface(r, a.samples, seed=2)[0])[1]
+    diag = float(np.linalg.norm(r.extents)) or 1.0
+    ch, h99 = 0.5 * (d1.mean() + d2.mean()), float(np.percentile(np.concatenate([d1, d2]), 99))
+    res = {"ok": True, "chamfer": round(float(ch), 6), "hausdorff99": round(h99, 6), "hausdorff_max": round(float(max(d1.max(), d2.max())), 6),
+           "chamfer_rel": round(float(ch) / diag, 6), "hausdorff99_rel": round(h99 / diag, 6),
+           "watertight": {"model": bool(m.is_watertight), "ref": bool(r.is_watertight)}, "iou": None}
+    mm, mr = to_manifold(m), to_manifold(r)
+    if mm and mr:
+        res["iou"] = round((mm ^ mr).volume() / max((mm + mr).volume(), 1e-30), 6)
+        res["volume"] = {"model": round(mm.volume(), 6), "ref": round(mr.volume(), 6)}
+    fails = []
+    if a.max_h99_rel is not None and res["hausdorff99_rel"] > a.max_h99_rel:
+        fails.append("hausdorff99_rel over %s" % a.max_h99_rel)
+    if a.min_iou is not None and (res["iou"] or 0) < a.min_iou:
+        fails.append("iou under %s" % a.min_iou)
+    if fails:
+        res.update(ok=False, fails=fails)
+    return emit(res, 1 if fails else 0)
+
 # -- critique (region diff against references)
 # Idea from a technique harvest of a Reddit post on self-reviewing Blender assets (blender-asset-studio, MIT,
 # new-experement): pair every region as reference -> model -> difference -> fix, and cap the fix rounds while
@@ -4504,6 +4615,20 @@ def main(argv=None):
     p.add_argument("boxes", help="JSON: a list (or {boxes: [...]}) of {name, min, max | center, size, group?, filler?}")
     p.add_argument("--shrink", type=float, default=0.02, help="shrink every box by this much first, so touching is not a clash")
     p.set_defaults(fn=cmd_overlaps)
+    p = sub.add_parser("contacts", help="label part pairs intersecting, contact, near-gap or disjoint (trimesh, manifold3d)")
+    p.add_argument("file")
+    p.add_argument("--contact", type=float, default=0.01, help="gap counted as contact (model units)")
+    p.add_argument("--near", type=float, default=0.5, help="gap counted as a near-gap")
+    p.add_argument("--samples", type=int, default=4000)
+    p.set_defaults(fn=cmd_contacts)
+    p = sub.add_parser("compare", help="model vs reference mesh: Chamfer, Hausdorff-99, volume IoU (trimesh, manifold3d)")
+    p.add_argument("model")
+    p.add_argument("ref")
+    p.add_argument("--samples", type=int, default=20000)
+    p.add_argument("--align", choices=["none", "center"], default="none")
+    p.add_argument("--max-h99-rel", type=float, help="exit 1 above this share of the ref's box diagonal")
+    p.add_argument("--min-iou", type=float, help="exit 1 under this IoU")
+    p.set_defaults(fn=cmd_compare)
     p = sub.add_parser("critique", help="region-by-region diff of a model's renders against reference images, worst regions first, fix rounds capped in a ledger")
     p.add_argument("model", nargs="?", help="the model to render (any file pw.py render reads); optional with --renders")
     p.add_argument("--ref", action="append", default=[], help="VIEW=IMAGE, a reference picture for one view (front, back, right, left, top, bottom, iso, iso_back); repeat per view")

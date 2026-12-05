@@ -4,6 +4,10 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `C-YYYYMMDD-n · date · summary`, then `because:`, `files:` and what changed.
 
+### C-20261204-1 · 2026-12-04 · pw.py contacts and compare
+- because: user request (forma harvest)
+- files: SKILL.md, references/cli.md (long rows condensed for the size budget), scripts/pw.py.
+
 ### C-20261203-1 · 2026-12-03 · exposure gate (escapement harvest, MIT)
 - because: harvest escapement
 - files: scripts/pw.py, references/cli.md

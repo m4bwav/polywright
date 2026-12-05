@@ -61,6 +61,7 @@ than this: drop the inner parts and plug gaps first, then remesh; look at a rend
 ```
 python ../polywright/scripts/pw.py check out/model.stl --target print-fdm      # watertight, one part, fits the bed, thin walls
 python ../polywright/scripts/pw.py render out/model.stl --out renders/print    # look for thin parts and lumps
+python ../polywright/scripts/pw.py contacts out/parts.glb --near 0.5    # clashes, gaps, loose parts
 python ../polywright/scripts/pw.py 3mf out/model.stl [out/roof.stl ...] --out out/model.3mf   # one object per colour
 ```
 
