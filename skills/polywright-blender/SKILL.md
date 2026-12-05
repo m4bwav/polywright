@@ -77,7 +77,7 @@ exports per engine, and a designed prop from a written description (lathe, sweep
 masks, Mist and normals from one render, clay by material override, Line Art, MP4 through Blender's own FFmpeg.
 Physics and rigs: [references/bpy-recipes-physics.md](references/bpy-recipes-physics.md): rigid-body and cloth
 bakes, why a Rigify rig is not a game skeleton, binding to an armature by hand, volume remesh, volumes from numpy (`scripts/vdb_from_numpy.py`). Parenting, F-modifier
-motion, drivers, Array-then-Curve repeats and an edge-wear bake: [references/bpy-recipes-motion.md](references/bpy-recipes-motion.md). Sheets of
+motion, drivers, Array-then-Curve repeats: [references/bpy-recipes-motion.md](references/bpy-recipes-motion.md); edge-wear and hand-painted bakes: [references/bpy-recipes-texture.md](references/bpy-recipes-texture.md). Sheets of
 a model with mirror-image parts: raise the side camera 10 to 15 degrees, or one part hides the other (L-005).
 Previs or blockout from a brief: write the brief as a fact list per shot (who stands where, facing, what moves, camera path),
 assert each fact from scene data in bpy after the build, then check the render fact by fact; a glance at a render is not a check;

@@ -41,16 +41,5 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 ## Findings log
 
-### R-20261201-1 · 2026-12-01 · Tooling: learned remeshers and a scriptable Instant Meshes (harvest of github.com/IgorAherne)
-- TriFlow (ECCV 2026, arXiv 2606.20131; fork IgorAherne/triflow): artist-like triangle topology from a mesh's SDF at a set face count and quad ratio. Licence ADPNCL 1.0, non-commercial: personal work only, never assets that may be sold. The fork fits a 12 GB card by freeing the CUDA cache between phases. Candidate when QuadriFlow refuses an AI mesh. Untested.
-- LATO.2 (arXiv 2607.10623, MIT code; weights 0x4c48/LATO.2, licence unchecked): mesh in, triangle mesh out at a set vertex count (vertex flow then topology flow). Triangles only, so no use for meshes that deform. Untested; first test via the HF Space on one TRELLIS.2 prop against pw.py light at the same budget.
-- instant-meshes-brush (IgorAherne/instant-meshes-py, BSD-3, pip, v0.1.0): Instant Meshes as a numpy-only wheel with a headless Python API, guide strokes (Session.add_stroke), xatlas UVs in the OBJ, glTF/FBX input. Untested; candidate headless quad route next to QuadriFlow.
-
-Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-finish-research.md).
-
-### R-20261128-1 · 2026-11-28 · Tooling: bake lessons from blender-game-skills (MIT, majidmanzarpour)
-- Bake HIGH to LOW per part matched by name prefix, so rays do not land on neighbours (teeth, garments); keep transparent shells (corneas, visors, glass) out of the bake, they catch rays; Cycles has no metallic bake type: route metallic through an emission shader and bake emit.
-- magnitude: minor
-
-### R-20261115-1 · 2026-11-15 · Quiet check
-- archived 2026-12-01: [ai-docs/archive/research-findings-2026-11-15-to-17.md](../../ai-docs/archive/research-findings-2026-11-15-to-17.md)
+### Findings to 2026-12-01
+- archived 2026-12-05: [ai-docs/archive/research-findings-all-skills-to-2026-12-01.md](../../ai-docs/archive/research-findings-all-skills-to-2026-12-01.md)

@@ -40,9 +40,5 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 ## Findings log
 
-### R-20261128-1 · 2026-11-28 · Subject: view-dependent prompting and Perp-Neg (threestudio)
-- summary: view words and Perp-Neg need CFG>1 and embedding access; our CFG-1 stills models and image-to-3D gain nothing. Revisit if a CFG>1 base model becomes the route. Notes: technique-harvest ts-view-prompt.
-- magnitude: 0 · applied: note only
-
-### R-20261115-1 · 2026-11-15 · Quiet check
-- archived 2026-12-01: [ai-docs/archive/research-findings-2026-11-15-to-17.md](../../ai-docs/archive/research-findings-2026-11-15-to-17.md)
+### Findings to 2026-12-01
+- archived 2026-12-05: [ai-docs/archive/research-findings-all-skills-to-2026-12-01.md](../../ai-docs/archive/research-findings-all-skills-to-2026-12-01.md)
