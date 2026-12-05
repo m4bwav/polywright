@@ -24,6 +24,7 @@ POLYWRIGHT_COMFYUI (comma-separated ComfyUI URLs, default http://127.0.0.1:8188)
 # harvestwright: escapement https://github.com/Leonxlnx/escapement tier A 2026-12-03 (exposure)
 # harvestwright: hsl-cover https://github.com/humansensinglab/CoVeR tier - 2026-12-01 (render --views auto:N)
 # harvestwright: ts-mesh-export https://github.com/threestudio-project/threestudio/blob/main/threestudio/models/exporters/mesh_exporter.py tier - 2026-11-28 (uvpad)
+# harvestwright: viz-verified-spec https://github.com/Aaryan1524/Visualize tier A 2026-12-05 (specs)
 import argparse
 import glob
 import hashlib

@@ -7,6 +7,7 @@ harvestwright: louis-e-arnis https://github.com/louis-e/arnis tier A 2026-11-29
 harvestwright: escapement https://github.com/Leonxlnx/escapement tier A 2026-12-03
 harvestwright: forma-contact-graph https://github.com/wrong-nebula/forma tier - 2026-12-04 (contacts, written fresh)
 harvestwright: forma-ref-verify https://github.com/wrong-nebula/forma/tree/main/bench tier - 2026-12-04 (compare, written fresh)
+harvestwright: viz-verified-spec https://github.com/Aaryan1524/Visualize tier A 2026-12-05
 
 Run from the repository root: python tests/test_pw.py
 Pure-Python parts (geometry, file formats, manifest, check, an offline `place`) always run. Tests that need
