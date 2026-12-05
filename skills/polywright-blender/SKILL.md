@@ -72,7 +72,8 @@ Script rules:
 [references/bpy-recipes.md](references/bpy-recipes.md): reference images at scale, modifiers and apply, Boolean
 with the Manifold solver and an EXACT fallback, voxel remesh, QuadriFlow, Smart UV and lightmap UVs, normal and
 AO bake from high to low, materials with 5.x sockets, turntable stills, depth and normal passes for video,
-exports per engine, and a designed prop from a written description (lathe, sweep, mirror; L-003). Scenes:
+exports per engine. A designed prop from a written description (lathe, sweep, mirror; L-003):
+[references/bpy-recipes-props.md](references/bpy-recipes-props.md). Scenes:
 [references/bpy-recipes-scenes.md](references/bpy-recipes-scenes.md): Geometry Nodes scatter, inverse depth,
 masks, Mist and normals from one render, clay by material override, Line Art, MP4 through Blender's own FFmpeg.
 Physics and rigs: [references/bpy-recipes-physics.md](references/bpy-recipes-physics.md): rigid-body and cloth

@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.0.0 · 2026-12-05
+
+- 1.0: the commands, recipes and references are stable, every `# recipe:` block runs in Blender 5.2.1 under `tests/test_recipes.py`, and the size budget is under control. The designed-prop recipe (lathe, sweep, mirror) moved from `bpy-recipes.md` to the new `bpy-recipes-props.md`, so the largest reference is no longer `bpy-recipes.md` (4,100 tokens before the move, now under the 3,500 green line). `bpy-recipes-scenes.md` stays yellow at 3,627.
+
 ## 0.9.2 · 2026-12-05
 
 - The size budget counts only what an agent reads. The installed-folder KB row is now "readable markdown in skills/, KB" (.md and .txt under skills/, evals and fixtures excluded; green 400, yellow 650, 301 KB today). Raw installed size, tracked repository size and the largest file under skills/ are info rows: printed, never yellow, red only past an accident ceiling (installed 5 MB, repository 20 MB, any file under skills/ 1 MB). No skill content changed.
