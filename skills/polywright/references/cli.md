@@ -65,6 +65,7 @@ Options and defaults: `pw.py <command> --help`.
 | `texture` | numpy, Pillow | quick height, normal and roughness maps from a photo; a seamless albedo; `--delight` divides out baked light first (`<name>_albedo.png`) |
 | `exposure` | ffmpeg | per-still luma percentiles, clipping, colourfulness; exit 2 on fail |
 | `contacts` | trimesh, manifold3d | part pairs: intersecting, contact, near-gap or disjoint, with gaps; floating parts |
+| `specs` | none (trimesh or Blender for counts) | size and counts vs brief.md's `## Verified specs` lines (`- name: value [m] [+-N%] \| source`); unsourced spec fails |
 | `compare` | trimesh, manifold3d | model vs reference mesh: Chamfer, Hausdorff-99, volume IoU; optional gates |
 
 ## Reading results

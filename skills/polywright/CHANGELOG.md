@@ -4,6 +4,10 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `C-YYYYMMDD-n · date · summary`, then `because:`, `files:` and what changed.
 
+### C-20261205-1 · 2026-12-05 · pw.py specs (Visualize harvest, MIT)
+- because: harvest viz-verified-spec; `check --real-size-m` tests only the longest side at 10 %
+- files: SKILL.md (Step 4 item 0), references/cli.md, scripts/pw.py.
+
 ### C-20261204-1 · 2026-12-04 · pw.py contacts and compare
 - because: user request (forma harvest)
 - files: SKILL.md, references/cli.md (long rows condensed for the size budget), scripts/pw.py.

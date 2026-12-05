@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.9.0 · 2026-12-05
+
+- Hub: `pw.py specs FILE --specs brief.md [--tol 0.05] [--up z] [--unit-scale N] [--proportions]` checks a model against the 3-5 sourced real specs listed under `## Verified specs` in brief.md (length, width, height, counts such as parts); a spec without a source, an unknown name or a line it cannot read fails. `pw.py new` adds the heading. On 7 held-out 20 ft container boxes (6 wrong): `check --real-size-m` caught 1 of 6, `specs` 6 of 6, the correct box passes. Idea from Visualize by Aaryan1524 (MIT, https://github.com/Aaryan1524/Visualize), its VERIFIED_ARCHITECTURE header, written fresh.
+
 ## 0.8.0 · 2026-12-04
 
 - Hub: `pw.py contacts FILE [--contact D] [--near D]` labels every part pair of a multi-part GLB, glTF, OBJ or 3MF as intersecting (with the overlap volume), contact, near-gap or disjoint, with the smallest gap (manifold3d's `min_gap` for closed parts, surface samples otherwise) and lists floating parts. On a geared assembly it matched forma's own `clearance()` (0.071 mm and 0.400 mm). `pw.py compare MODEL REF [--align center] [--min-iou X] [--max-h99-rel X]` gives Chamfer, Hausdorff-99, volume IoU and watertight for both. Both need trimesh and manifold3d and fail soft without them.
