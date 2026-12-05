@@ -1975,5 +1975,69 @@ class ExposureTest(unittest.TestCase):
         self.assertEqual(code, 2, r)
 
 
+class SpecsTest(unittest.TestCase):
+    """harvestwright: viz-verified-spec https://github.com/Aaryan1524/Visualize tier A 2026-12-05"""
+
+    BRIEF = ("# Hatchback\n\n## Verified specs\n- length: 4.34 m | maker spec sheet\n- width: 1.84 m +-3% | maker spec sheet\n"
+             "- height: 149 cm | maker spec sheet\n- parts: 1 | one shell\n\n## Must have\n- wheels: 4\n")
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, True)
+        self.saved, pw._BACKEND = pw._BACKEND, False  # trimesh or stdlib: fast, no Blender
+        self.addCleanup(setattr, pw, "_BACKEND", self.saved)
+        self.brief = os.path.join(self.d, "brief.md")
+        open(self.brief, "w", encoding="utf-8").write(self.BRIEF)
+
+    def box(self, x, y, z):
+        v = [(a, b, c) for a in (0, x) for b in (0, y) for c in (0, z)]
+        f = [(0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5), (0, 4, 5), (0, 5, 1), (2, 3, 7), (2, 7, 6), (0, 2, 6), (0, 6, 4), (1, 5, 7), (1, 7, 3)]
+        p = os.path.join(self.d, "m%d.stl" % len(os.listdir(self.d)))
+        with open(p, "wb") as fh:
+            fh.write(b"\0" * 80 + struct.pack("<I", len(f)))
+            for t in f:
+                fh.write(struct.pack("<3f", 0, 0, 0) + b"".join(struct.pack("<3f", *v[i]) for i in t) + b"\0\0")
+        return p
+
+    def test_parse_stops_at_next_heading(self):
+        rows = pw.parse_specs(self.brief)
+        self.assertEqual([r["name"] for r in rows], ["length", "width", "height", "parts"])
+        self.assertAlmostEqual(rows[1]["tol"], 0.03)
+        self.assertEqual(rows[2]["unit"], "cm")
+
+    def test_pass_and_fail(self):
+        code, out = run("specs", self.box(4.34, 1.84, 1.49), "--specs", self.brief)
+        self.assertEqual(code, 0, out)
+        code, out = run("specs", self.box(4.34, 1.92, 1.49), "--specs", self.brief)  # 4.3% wide, line allows 3%
+        self.assertEqual(code, 1)
+        self.assertEqual([r["rule"] for r in out["results"] if r["status"] == "fail"], ["width"])
+
+    def test_axis_swap_and_units(self):
+        self.assertEqual(run("specs", self.box(4.34, 1.49, 1.84), "--specs", self.brief)[0], 1)  # on its side
+        self.assertEqual(run("specs", self.box(4340, 1840, 1490), "--specs", self.brief)[0], 1)
+        self.assertEqual(run("specs", self.box(4340, 1840, 1490), "--specs", self.brief, "--unit-scale", "1000")[0], 0)
+        self.assertEqual(run("specs", self.box(4.34, 1.84, 1.49), "--specs", self.brief, "--up", "y")[0], 1)
+
+    def test_proportions_and_sources(self):
+        code, out = run("specs", self.box(43.4, 18.4, 14.9), "--specs", self.brief, "--proportions")
+        self.assertEqual(code, 0, out)
+        self.assertAlmostEqual(out["fitted_scale"], 10, places=3)
+        self.assertEqual(run("specs", self.box(43.4, 18.4, 25), "--specs", self.brief, "--proportions")[0], 1)
+        open(self.brief, "w", encoding="utf-8").write("- height: 1.49 m\n- length: 4.34 m | x\n")
+        code, out = run("specs", self.box(4.34, 1.84, 1.49), "--specs", self.brief)
+        self.assertEqual(code, 1)
+        self.assertEqual({r["rule"]: r["status"] for r in out["results"]}, {"spec_count": "warn", "height": "fail", "length": "pass"})
+
+    def test_no_specs(self):
+        open(self.brief, "w", encoding="utf-8").write("# nothing\n")
+        self.assertEqual(run("specs", self.box(1, 1, 1), "--specs", self.brief)[0], 2)
+
+    def test_unread_and_unknown_lines_fail(self):
+        open(self.brief, "w", encoding="utf-8").write("- length: 4.34 m +/-10% | x\n- lenght: 4.34 m | x\n- height: 1,49 m | x\n")
+        code, out = run("specs", self.box(4.0, 1.84, 1.49), "--specs", self.brief)
+        self.assertEqual(code, 1)
+        self.assertEqual(sum(r["status"] == "fail" for r in out["results"]), 3)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

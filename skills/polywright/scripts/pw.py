@@ -45,7 +45,7 @@ import urllib.request
 import uuid
 import zlib
 
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BPY_SCRIPT = os.path.join(HERE, "pw_bpy.py")
 SCENE_SCRIPT = os.path.join(HERE, "pw_scene.py")
@@ -1467,6 +1467,76 @@ def cmd_check(a):
                 0 if status != "fail" else 1)
 
 
+# -- verified specs (harvestwright: viz-verified-spec https://github.com/Aaryan1524/Visualize tier A 2026-12-05)
+
+SPEC_UNITS = {"m": 1.0, "cm": 0.01, "mm": 0.001}
+SPEC_DIMS = ("length", "width", "height")
+
+
+def parse_specs(path):
+    """Lines `- <name>: <number> [m|cm|mm] [+-N%] | <source>` under a `## Verified specs` heading (or the whole
+    file when it has none). length/width/height are sizes; any other name is a count (parts, objects)."""
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    m = re.search(r"^##\s*Verified specs\s*$(.*?)(?=^##\s|\Z)", text, re.M | re.S | re.I)
+    rows = []
+    for ln in (m.group(1) if m else text).splitlines():
+        g = re.match(r"\s*[-*]\s*([A-Za-z_ ]+?)\s*:\s*([\d.]+)\s*(m|cm|mm)?\s*(?:(?:\+-|±)\s*([\d.]+)\s*%)?\s*(?:\|\s*(.*))?$", ln)
+        if g:
+            rows.append({"name": g.group(1).strip().lower(), "value": float(g.group(2)), "unit": g.group(3) or "m",
+                         "tol": float(g.group(4)) / 100 if g.group(4) else None, "source": (g.group(5) or "").strip()})
+        elif re.match(r"\s*[-*]\s*[^:]+:\s*\S*\d", ln):  # looks like a spec but did not parse: never drop it silently
+            rows.append({"name": ln.strip(), "unread": True, "tol": None, "source": ""})
+    return rows
+
+
+def cmd_specs(a):
+    specs = parse_specs(a.specs)
+    if not specs:
+        return emit({"ok": False, "error": "no spec lines in %s (want '- height: 2.59 m | <source>')" % a.specs}, 2)
+    info = inspect_file(a.file, fast=True)
+    dims = info.get("dims") or info.get("dims_mesh_space")
+    if not info.get("ok", True) or not dims:
+        return emit({"ok": False, "error": info.get("error", "no size read from %s" % a.file)}, 1)
+    up = a.up or ("y" if a.file.lower().endswith((".glb", ".gltf", ".obj")) and info.get("backend") != "blender" else "z")
+    ui = "xyz".index(up)
+    flat = sorted((dims[i] for i in range(3) if i != ui), reverse=True)
+    got = {"length": flat[0], "width": flat[1], "height": dims[ui]}
+    sized = [s for s in specs if s["name"] in SPEC_DIMS and s.get("source")]
+    scale = a.unit_scale
+    if a.proportions and sized:  # scale-free: fit one scale to the sized specs, then compare shape
+        scale = sum(got[s["name"]] for s in sized) / sum(s["value"] * SPEC_UNITS[s["unit"]] for s in sized)
+    results = []
+    if not 3 <= len(specs) <= 5:
+        results.append({"rule": "spec_count", "status": "warn", "detail": "%d specs; check 3 to 5 real numbers before modelling" % len(specs)})
+    for s in specs:
+        tol = s["tol"] if s["tol"] is not None else a.tol
+        if s.get("unread"):
+            results.append({"rule": s["name"], "status": "fail", "detail": "unread spec line; write '- name: 1.5 m +-5% | source'"})
+            continue
+        if s["name"] not in SPEC_DIMS + ("parts", "objects"):
+            results.append({"rule": s["name"], "status": "fail", "detail": "unknown spec name; use length, width, height, parts or objects"})
+            continue
+        if not s["source"]:
+            results.append({"rule": s["name"], "status": "fail", "detail": "no source: every spec names where it was checked"})
+            continue
+        if s["name"] in SPEC_DIMS:
+            want, have = s["value"] * SPEC_UNITS[s["unit"]] * scale, got[s["name"]]
+        else:
+            want, have = s["value"], info.get(s["name"])
+            if have is None:
+                results.append({"rule": s["name"], "status": "unchecked", "detail": "not measured here; count it in the renders | " + s["source"]})
+                continue
+        off = have / want - 1 if want else float("inf")
+        results.append({"rule": s["name"], "status": "pass" if abs(off) <= tol + 1e-9 else "fail",
+                        "detail": "%.4g vs %.4g expected (%+.1f%%, tolerance %.1f%%) | %s" % (have, want, off * 100, tol * 100, s["source"])})
+    bad = any(r["status"] == "fail" for r in results)
+    out = {"ok": not bad, "file": a.file, "up": up, "dims": dims, "results": results}
+    if a.proportions:
+        out["fitted_scale"] = round(scale, 6)
+    return emit(out, 1 if bad else 0)
+
+
 # -- asset folder and manifest
 
 MANIFEST = "manifest.json"
@@ -1498,7 +1568,7 @@ def cmd_new(a):
     bp = os.path.join(d, "brief.md")
     if not os.path.exists(bp):
         with open(bp, "w", encoding="utf-8") as f:
-            f.write("# %s\n\nWhat: %s\nKind: %s\nTargets: %s\nReal size: %s m\n\n## Must have\n\n## Can skip\n\n## References\n\n"
+            f.write("# %s\n\nWhat: %s\nKind: %s\nTargets: %s\nReal size: %s m\n\n## Verified specs\n\n## Must have\n\n## Can skip\n\n## References\n\n"
                     % (a.name, a.brief or "", a.kind, a.targets or "", a.real_size_m or "unknown"))
     return emit({"ok": True, "dir": d, "manifest": mp, "layout": {"refs/": "reference images, blueprints, textures (each listed in sources)",
                  "work/": ".blend and intermediates", "out/": "deliverables, one per target", "renders/": "review sheets"}})
@@ -4402,6 +4472,15 @@ def main(argv=None):
     p.add_argument("--list", action="store_true")
     p.add_argument("--rig", action="store_true", help="game character rules from the glTF alone: pivot_grounded, clip_roles, clip_root_travel")
     p.set_defaults(fn=cmd_check)
+
+    p = sub.add_parser("specs", help="check a model's size and counts against the 3-5 sourced real specs in brief.md")
+    p.add_argument("file")
+    p.add_argument("--specs", required=True, help="brief.md or any file with a '## Verified specs' list")
+    p.add_argument("--tol", type=float, default=0.05, help="relative tolerance when a line gives none (default 0.05)")
+    p.add_argument("--up", choices=("x", "y", "z"), help="vertical axis (default z; y for glTF read without Blender)")
+    p.add_argument("--unit-scale", type=float, default=1.0, help="model units per metre (1000 for a mm print)")
+    p.add_argument("--proportions", action="store_true", help="ignore overall scale, compare shape only")
+    p.set_defaults(fn=cmd_specs)
 
     p = sub.add_parser("normalize", help="scale a .glb to a height and put its pivot at the feet or centre (no Blender)")
     p.add_argument("file")

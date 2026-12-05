@@ -50,6 +50,9 @@ most of an image-to-3D result.
 
 ## Step 4: build, then prove it (every route)
 
+0. **Real specs** (a named real machine or object): write 3-5 checked numbers, each with its source, under
+   `## Verified specs` in brief.md (`- height: 2.591 m | <source>`); `pw.py specs <file> --specs brief.md`
+   checks length, width, height and counts against them (`--proportions` for scaled models).
 1. **Blockout first** at real size: primitives for silhouette and proportion. Fix scale here; it is cheap now.
 2. **Numbers**: `pw.py inspect <file>`: triangles, objects, size, materials, textures, UVs, watertight,
    parts. Read it before and after each destructive step.
