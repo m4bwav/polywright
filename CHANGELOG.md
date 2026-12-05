@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.9.1 · 2026-12-05
+
+- Size budget back from red: hub SKILL.md 3,343 to 2,334 tokens (compose, sprite and scene-illustration steps moved to `references/pictures-from-models.md`); edge-wear and hand-painted bake recipes moved from `bpy-recipes-motion.md` to `bpy-recipes-texture.md` (still run by `tests/test_recipes.py`); the hub MAINTENANCE.md by-hand protocol summary replaced by a link to the published protocol; every skill's RESEARCH.md findings log to 2026-12-01 archived in `ai-docs/archive/`. Installed folder 805 (with 0.9.0) to 800 KB.
+
 ## 0.9.0 · 2026-12-05
 
 - Hub: `pw.py specs FILE --specs brief.md [--tol 0.05] [--up z] [--unit-scale N] [--proportions]` checks a model against the 3-5 sourced real specs listed under `## Verified specs` in brief.md (length, width, height, counts such as parts); a spec without a source, an unknown name or a line it cannot read fails. `pw.py new` adds the heading. On 7 held-out 20 ft container boxes (6 wrong): `check --real-size-m` caught 1 of 6, `specs` 6 of 6, the correct box passes. Idea from Visualize by Aaryan1524 (MIT, https://github.com/Aaryan1524/Visualize), its VERIFIED_ARCHITECTURE header, written fresh.

@@ -44,11 +44,5 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-capture-research.md).
 
-### R-20261201-1 · 2026-12-01 · Accelerated Gaussian rasterizer (hsl-dgr-accel)
-- Precomputed sort plus a CUDA graph speed colour-only refits on fixed geometry 2-4x (README claim); Inria non-commercial licence, so check gsplat/Brush for equivalents before use. Source: https://github.com/humansensinglab/diff-gaussian-rasterization-accelerated. magnitude 0.
-
-### R-20261117-1 · 2026-11-17 · Blender 5.3 released
-- archived 2026-12-01: [ai-docs/archive/research-findings-2026-11-15-to-17.md](../../ai-docs/archive/research-findings-2026-11-15-to-17.md)
-
-### R-20261115-1 · 2026-11-15 · Blender 5.3 and point releases
-- archived 2026-12-01: [ai-docs/archive/research-findings-2026-11-15-to-17.md](../../ai-docs/archive/research-findings-2026-11-15-to-17.md)
+### Findings to 2026-12-01
+- archived 2026-12-05: [ai-docs/archive/research-findings-all-skills-to-2026-12-01.md](../../ai-docs/archive/research-findings-all-skills-to-2026-12-01.md)
