@@ -92,16 +92,7 @@ distilled stage, so crowds keep the depth route; not yet a route.
 
 ## Extending it
 
-- Your own soldier: `--save-blend`, then replace the part meshes in `crowd.blend` with a rigged figure, or build
-  a bank of 6 to 8 animated variants with offset NLA strips and instance them; Quaternius (CC0 animation library)
-  and MPFB (CC0 characters) are the free sources.
-- A real or generated set (terrain from `pw.py place`, a splat, a castle) goes in the `.blend` before rendering;
-  the depth pass then carries the set too.
-- Cavalry, siege engines, arrows: not built in; add them as objects in the saved `.blend`.
-- Debris, a falling wall, banners and cloaks: bake rigid bodies and cloth headless in the saved `.blend`, then
-  render the passes (recipes `rigidbody-bake`, `cloth-bake` in polywright-blender). Birds or a routed crowd: a
-  Boids particle system follows a stack of rules (goal, avoid, separate, flock, follow the leader); the rule
-  names exist in 5.2, the behaviour is untested here.
+See `ai-docs/notes/2026-12-04-crowd-blockouts-open.md` (repository).
 
 ## Two fighters (`pw.py duel`)
 

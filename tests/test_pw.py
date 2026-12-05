@@ -1584,6 +1584,72 @@ class OverlapTests(unittest.TestCase):
         self.assertEqual(pw.box_overlaps(boxes), ([], []))
 
 
+class ContactCompareTests(unittest.TestCase):
+    """pw.py contacts and compare (trimesh + manifold3d; skipped without them)."""
+
+    def setUp(self):
+        try:
+            import trimesh  # noqa: F401
+            import manifold3d  # noqa: F401
+        except ImportError:
+            self.skipTest("trimesh and manifold3d not installed")
+        self.tmp = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_contacts_labels_each_pair(self):
+        import trimesh
+        tr = trimesh.transformations.translation_matrix
+        sc = trimesh.Scene()
+        sc.add_geometry(trimesh.creation.box(extents=[40, 40, 4], transform=tr([0, 0, 2])), node_name="base")
+        sc.add_geometry(trimesh.creation.box(extents=[10, 10, 20], transform=tr([0, 0, 14])), node_name="post")
+        sc.add_geometry(trimesh.creation.box(extents=[20, 20, 3], transform=tr([0, 0, 25.8])), node_name="lid")
+        sc.add_geometry(trimesh.creation.box(extents=[4, 4, 10], transform=tr([10, 10, 5])), node_name="peg")
+        sc.add_geometry(trimesh.creation.box(extents=[5, 5, 1], transform=tr([60, 0, 0.5])), node_name="badge")
+        path = os.path.join(self.tmp, "asm.glb")
+        sc.export(path)
+        code, r = run("contacts", path, "--near", "1")
+        self.assertEqual(code, 0, r)
+        cls = {frozenset((p["a"], p["b"])): p for p in r["pairs"]}
+        self.assertEqual(cls[frozenset(("peg", "base"))]["cls"], "intersecting")
+        self.assertAlmostEqual(cls[frozenset(("peg", "base"))]["overlap_volume"], 64.0, places=3)
+        self.assertEqual(cls[frozenset(("post", "base"))]["cls"], "contact")
+        self.assertEqual(cls[frozenset(("lid", "post"))]["cls"], "near-gap")
+        self.assertAlmostEqual(cls[frozenset(("lid", "post"))]["min_dist"], 0.3, places=4)
+        self.assertEqual(cls[frozenset(("badge", "base"))]["cls"], "disjoint")
+        self.assertEqual(sorted(r["floating"]), ["badge", "lid"])
+
+    def test_contacts_needs_two_parts(self):
+        import trimesh
+        path = os.path.join(self.tmp, "one.stl")
+        trimesh.creation.box(extents=[1, 1, 1]).export(path)
+        code, r = run("contacts", path)
+        self.assertEqual(code, 1)
+        self.assertFalse(r["ok"])
+
+    def test_compare_identity_shift_and_gate(self):
+        import trimesh
+        ref = os.path.join(self.tmp, "ref.stl")
+        mod = os.path.join(self.tmp, "mod.stl")
+        trimesh.creation.box(extents=[4, 2, 1]).export(ref)
+        m = trimesh.creation.box(extents=[4, 2, 1])
+        m.apply_translation([0.1, 0, 0])
+        m.export(mod)
+        code, r = run("compare", ref, ref, "--samples", "4000")
+        self.assertEqual((code, r["chamfer"], r["iou"]), (0, 0.0, 1.0))
+        code, r = run("compare", mod, ref, "--samples", "4000")
+        self.assertAlmostEqual(r["iou"], 3.9 / 4.1, places=4)
+        self.assertLessEqual(r["hausdorff99"], 0.1 + 1e-6)
+        self.assertGreater(r["hausdorff99"], 0.05)
+        self.assertTrue(r["watertight"]["model"] and r["watertight"]["ref"])
+        code, r = run("compare", mod, ref, "--min-iou", "0.99")
+        self.assertEqual(code, 1)
+        self.assertFalse(r["ok"])
+        code, r = run("compare", mod, ref, "--align", "center", "--min-iou", "0.99")
+        self.assertEqual(code, 0, r)
+
+
 
 def figure_png(path, boxes, colour=(60, 60, 60), size=96, bg=200):
     """A flat-grey picture with filled boxes (x0, y0, x1, y1), standing in for a reference or a render."""

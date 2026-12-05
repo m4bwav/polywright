@@ -33,7 +33,7 @@ per target), `renders/` (review sheets), `brief.md`, `manifest.json`. Contract f
 | Situation | Route | Skill |
 |---|---|---|
 | A common object; licence allows reuse | **find**: Poly Haven, Kenney, Quaternius (CC0), Sketchfab and print sites (check each licence) | this skill, [references/routes.md](references/routes.md) |
-| Has dimensions, parts that fit, sharp edges (bracket, case, building, furniture) | **code** (`--route procedural`): bpy, build123d/CadQuery/OpenSCAD | polywright-generate, polywright-blender |
+| Has dimensions, parts that fit, sharp edges (bracket, case, building, furniture) | **code** (`--route procedural`): bpy, build123d/CadQuery/OpenSCAD, forma CLI | polywright-generate, polywright-blender |
 | A real place (park, street, campus, terrain) | **place**: OSM + elevation (`pw.py place`) | polywright-capture |
 | A real object you can photograph or scan | **capture**: photogrammetry, splats, scanner, or model from measurements | polywright-capture |
 | Imagined organic or one-off (statue, creature, prop) | **generate**: reference sheet, then image-to-3D | polywright-references, polywright-generate |
@@ -131,7 +131,7 @@ Video models break on crowds; Blender does not. `pw.py crowd --out work/crowd --
 `sheet.png`, drop `--preview` for the control videos (depth is the main one), repaint clay frame 1 into the
 start still and drive Wan VACE or Fun Control with depth plus that still.
 
-Overlaps in a generated scene: `pw.py overlaps scene.json` (piece bounds, filler marked `filler`, layers sharing a `group`) names struts across doors and props in doorways.
+Part pairs: `pw.py contacts`; vs a reference mesh: `pw.py compare`. Overlaps in a generated scene: `pw.py overlaps scene.json` (piece bounds, filler marked `filler`, layers sharing a `group`) names struts across doors and props in doorways.
 
 Details, untested parts, `pw.py camplan` (timed camera moves, framing PASS/FAIL) and `pw.py duel` (two fighters,
 `examples/duel.json`): [references/crowd-blockouts.md](references/crowd-blockouts.md). Shot planning is cinewright's.

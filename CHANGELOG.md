@@ -2,6 +2,12 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.8.0 · 2026-12-04
+
+- Hub: `pw.py contacts FILE [--contact D] [--near D]` labels every part pair of a multi-part GLB, glTF, OBJ or 3MF as intersecting (with the overlap volume), contact, near-gap or disjoint, with the smallest gap (manifold3d's `min_gap` for closed parts, surface samples otherwise) and lists floating parts. On a geared assembly it matched forma's own `clearance()` (0.071 mm and 0.400 mm). `pw.py compare MODEL REF [--align center] [--min-iou X] [--max-h99-rel X]` gives Chamfer, Hausdorff-99, volume IoU and watertight for both. Both need trimesh and manifold3d and fail soft without them.
+- polywright-generate: the forma CLI (npm `forma-3d`, GPL-3.0, run as a tool) as a code route with its exact command, and solid-modelling habits (long cut tools, small union overlap, round before shell, batched hole cuts, mm and 64 segments for printed bores). polywright-print: `contacts` in the check step.
+- Ideas from a technique harvest of forma by wrong-nebula (GPL-3.0, https://github.com/wrong-nebula/forma); no code taken, everything written fresh.
+
 ## 0.7.0 · 2026-12-03
 
 - Hub: `pw.py exposure <img|frames...> [--day] [--key low|normal] [--json out]`, a per-still exposure gate for renders and frames (ffmpeg decodes at 320x180, videos at 1 fps): p5/p50/p95, clipped %, near-white %, colourfulness, PASS or named FAIL reasons, exit 2 on any fail. Low-key frames (median luma under 0.08, or `--key low`) skip the flat and dull checks; a dead frame (p99 luma under 0.02) fails even when low-key. Idea from escapement by Leonxlnx (MIT, https://github.com/Leonxlnx/escapement), written fresh. Three blown-out stills: 3 of 3 FAIL; escapement's 10 stills: 2 FAIL (5 low-key exempted); held-out banner PASS (clipped 0.00 %), brightened copy FAIL (clipped 5.50 %). polywright-blender points at it.
