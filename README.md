@@ -84,6 +84,8 @@ plugins use (folder layout, `manifest.json`): [contract.md](skills/polywright/re
 
 ## Install
 
+New to this? Start with [Getting started](https://github.com/m4bwav/polywright/wiki/Getting-Started).
+
 The skills install nothing and spend nothing on their own. Blender, ComfyUI and its model weights, hosted
 generators, slicers and MCP servers are yours to install or pay for; `pw.py doctor` says what is missing.
 
@@ -101,9 +103,9 @@ into the agent's skills directory. Keep all seven together, because the siblings
     # macOS / Linux
     for s in polywright/skills/*/; do ln -s "$PWD/$s" ~/.claude/skills/; done
 
-Needs: Python 3.9+ and Blender 4.5 or newer (5.2 LTS tested) for most commands. Optional: trimesh (3MF, and
-`inspect` without Blender), numpy and Pillow (`texture`), a ComfyUI host with 3D models (`gen`).
-`crowd` and `duel` draw poses and contact sheets with Pillow; their videos use ffmpeg on PATH, or Blender's
+Needs: Python 3.9+ ([how to install](https://github.com/m4bwav/polywright/wiki/Install-Python)) and Blender 4.5 or newer (5.2 LTS tested; [how to install](https://github.com/m4bwav/polywright/wiki/Install-Blender)) for most commands. Optional: trimesh (3MF, and
+`inspect` without Blender), numpy and Pillow (`texture`), a ComfyUI host with 3D models (`gen`; [how to install](https://github.com/m4bwav/polywright/wiki/Install-ComfyUI)).
+`crowd` and `duel` draw poses and contact sheets with Pillow; their videos use ffmpeg on PATH ([how to install](https://github.com/m4bwav/polywright/wiki/Install-Ffmpeg)), or Blender's
 own FFmpeg when ffmpeg is absent.
 
 ## Works with
