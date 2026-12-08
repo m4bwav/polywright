@@ -6,6 +6,10 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (ID
 
 Older entries: ai-docs/archive/ in the repository (not installed).
 
+### C-20261207-1 · 2026-12-07 · Add-on parts for a model that exists
+- because: R-20261207-1
+- files: SKILL.md Step 1 table (one row); new references/add-on-parts.md. One mesh per piece from a picture of the real base, with `pw.py critique --renders` as the gate on each piece picture before a mesh job.
+
 ### C-20261204-1 · 2026-12-04 · forma CLI route, solid-modelling habits
 - because: user request (forma harvest)
 - files: SKILL.md route table and Step 3.

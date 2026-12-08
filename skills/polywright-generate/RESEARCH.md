@@ -16,6 +16,7 @@ Topic: Imagined 3D models: open and hosted image-to-3D and text-to-3D generators
 - TRELLIS.2 and Pixal3D at the template's other resolutions on 16 GB (only the template defaults were run)
 - Tripo per-task API prices
 - CSM, Sloyd, Spline, 3D AI Studio and Luma Genie were not researched.
+- Add-on parts (R-20261207-1): the route's image, mesh and fit steps have not been run here end to end, and `pw.py critique` has no interior-line term for the piece gate.
 
 ## Search plan
 
@@ -40,6 +41,11 @@ Testing:
 Best sources: project repositories' releases and READMEs, official docs, dated practitioner posts. Noisy: vendor SEO comparison pages (mark them third party).
 
 ## Findings log
+
+### R-20261207-1 · 2026-12-07 · Practice: add-on parts for an existing model, one mesh per piece (r/ClaudeGameDev post 1yein18)
+- A solo developer's field report (post, 37 s clip and 42 comments read): armour for bought modular bases is drawn onto a capture of the real base, split into pieces on plain grey with the original pixels pasted back, each piece picture scored on silhouette, edge and colour before a paid multi-image mesh job per piece, then fitted headless in Blender and reviewed on a sheet of look, bare base, front and rear. Claims, unverified: one-shot generations come out fused; about 80% of headless fits need no redo; the last of the fit is manual; animation comes from a clip library and stays rough. No code or numbers beyond that. Source: https://www.reddit.com/r/ClaudeGameDev/comments/1yein18/my_claude_concept_to_3d_pipeline/
+- Measured here (synthetic 512 px piece pictures, `pw.py critique --renders --align width`): a faithful redraw scores 0.030 with 0 of 16 regions over `--pass`; outline, proportion and (at `--color-weight 1`) colour drift fail with 10 to 14 regions over; marks moved inside the same outline pass at 0.021. The existing command covers two of the report's three scores.
+- magnitude: minor
 
 ### Findings to 2026-12-01
 - archived 2026-12-05: [ai-docs/archive/research-findings-all-skills-to-2026-12-01.md](../../ai-docs/archive/research-findings-all-skills-to-2026-12-01.md)
