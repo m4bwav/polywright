@@ -18,6 +18,7 @@ fast, approximate, messy topology). Choose by the object, not by habit. Back to 
 | Many variations of one thing (fences, houses, rocks, a forest) | **procedural code** (bpy, Geometry Nodes) from a few hero assets |
 | Organic or sculptural one-off (statue, creature, character, tree trunk, food) | **generator** from a reference image or multi-view set |
 | Character that will animate | generator for the shape, then retopology and a rig (polywright-finish) |
+| An add-on for a model that exists (armour plates, a helmet, clip-on kit) | **generator, one mesh per piece**, drawn onto a render of the real base: [references/add-on-parts.md](references/add-on-parts.md) |
 | A real object you have a photo of | try polywright-capture first; a generator guesses the hidden sides |
 
 Diffusion rounds sharp edges and invents dimensions; code cannot sculpt a lion's face. Many good models are both:

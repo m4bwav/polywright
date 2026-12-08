@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.0.1 · 2026-12-07
+
+- polywright-generate: a route for add-on parts on a model that exists (armour plates, a helmet, clip-on kit) in the new `references/add-on-parts.md`: draw the add-on onto a render of the real base, split it into pieces, gate each piece picture with `pw.py critique --renders <folder> --ref front=<cut> --align width --color-weight 1` before a mesh job, one mesh per piece, fit, and a review sheet of look, bare base, front and rear. On synthetic piece pictures the gate passed a faithful redraw (0.030, 0 of 16 regions) and failed outline, proportion and colour drift (10 to 14 regions); it does not see marks moved inside an unchanged outline (0.021), and the default colour weight lets a colour swap through (0.058). Route from a solo developer's field report on r/ClaudeGameDev (ideas only; their paid image and mesh steps were not rerun).
+
 ## 1.0.0 · 2026-12-05
 
 - 1.0: the commands, recipes and references are stable, every `# recipe:` block runs in Blender 5.2.1 under `tests/test_recipes.py`, and the size budget is under control. The designed-prop recipe (lathe, sweep, mirror) moved from `bpy-recipes.md` to the new `bpy-recipes-props.md`, so the largest reference is no longer `bpy-recipes.md` (4,100 tokens before the move, now under the 3,500 green line). `bpy-recipes-scenes.md` stays yellow at 3,627.
