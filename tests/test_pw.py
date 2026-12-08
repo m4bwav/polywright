@@ -1939,6 +1939,97 @@ class RigCheckTest(unittest.TestCase):
         self.assertEqual((r["after"]["min"], r["scale"]), ([-0.25, 0.0, -0.25], 1.0))
 
 
+def _wheel_glb(path, segs=32, oval=1.0, tilt=0.0, off=(0.0, 0.0), lugs=0, scale=None, extra=()):
+    """A rim (two rings of vertices, radius 0.4, axle along X) on a node named Wheel. oval stretches it along the
+    direction `tilt` degrees from +Y toward +Z, off moves it off the pivot in (y, z), lugs raise every other vertex."""
+    t = math.radians(tilt)
+    pts = []
+    for k in range(segs):
+        a = 2 * math.pi * k / segs
+        r = 0.4 * (1.05 if lugs and k % (segs // lugs) == 0 else 1.0)
+        u = (r * math.cos(a) * math.cos(t) + r * math.sin(a) * math.sin(t)) * oval
+        w = -r * math.cos(a) * math.sin(t) + r * math.sin(a) * math.cos(t)
+        y, z = u * math.cos(t) - w * math.sin(t) + off[0], u * math.sin(t) + w * math.cos(t) + off[1]
+        pts += [(-0.1, y, z), (0.1, y, z)]
+    meshes = [("Wheel", pts, {"scale": scale} if scale else {})] + list(extra)
+    blobs, accs, nodes = [], [], []
+    for name, vs, more in meshes:
+        blobs.append(b"".join(struct.pack("<3f", *v) for v in vs))
+        accs.append({"bufferView": len(accs), "componentType": 5126, "count": len(vs), "type": "VEC3",
+                     "min": [min(v[i] for v in vs) for i in range(3)], "max": [max(v[i] for v in vs) for i in range(3)]})
+        nodes.append(dict({"name": name, "mesh": len(nodes)}, **more))
+    views, o = [], 0
+    for b in blobs:
+        views.append({"buffer": 0, "byteOffset": o, "byteLength": len(b)})
+        o += len(b)
+    js = {"asset": {"version": "2.0"}, "buffers": [{"byteLength": o}], "bufferViews": views, "accessors": accs,
+          "meshes": [{"primitives": [{"attributes": {"POSITION": i}}]} for i in range(len(nodes))], "nodes": nodes,
+          "scenes": [{"nodes": list(range(len(nodes)))}]}
+    pw._glb_write(path, js, b"".join(blobs))
+
+
+class SpinCheckTest(unittest.TestCase):
+    """check --spin: pivot on the rim centre and rim not oval (harvest 1ydut24)."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.f = os.path.join(self.d, "wheel.glb")
+
+    def tearDown(self):
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def spin(self, *more, **wheel):
+        _wheel_glb(self.f, **wheel)
+        code, r = run("check", self.f, "--spin", *more)
+        return {x["rule"]: x["status"] for x in r["results"]}, r, code
+
+    def test_round_wheels_pass_whatever_the_facet_count(self):
+        for segs in (12, 32, 5):  # a regular polygon has no second harmonic: facets are not ovality
+            s, r, code = self.spin(segs=segs)
+            self.assertEqual((s, code), ({"spin_centred": "pass", "spin_round": "pass"}, 0), r)
+            self.assertEqual((r["spin"]["nodes"][0]["axis"], r["spin"]["nodes"][0]["ovality"]), ("x", 0.0))
+            self.assertIsNone(r["spin"]["nodes"][0]["long_axis"])
+
+    def test_oval_turned_45_degrees_warns_though_its_box_is_square(self):
+        s, r, code = self.spin(segs=180, oval=1.03, tilt=45)
+        n = r["spin"]["nodes"][0]
+        self.assertEqual((s, code), ({"spin_centred": "pass", "spin_round": "warn"}, 0), r)
+        self.assertAlmostEqual(n["ovality"], 2 * 0.03 / 2.03, delta=0.0005)  # (long - short) / mean diameter
+        self.assertEqual(n["long_axis"], "45 deg from +y toward +z")
+        lo, hi = pw.gltf_bounds(*pw._glb_read(self.f))
+        self.assertAlmostEqual(hi[1] - lo[1], hi[2] - lo[2], 4)  # the bounding box cannot see this oval
+        self.assertEqual(self.spin("--spin-tol", "0.05", segs=180, oval=1.03, tilt=45)[0]["spin_round"], "pass")
+
+    def test_pivot_off_the_rim_centre_warns(self):
+        s, r, _ = self.spin(off=(0.0, 0.008))
+        n = r["spin"]["nodes"][0]
+        self.assertEqual(s, {"spin_centred": "warn", "spin_round": "pass"}, r)
+        self.assertAlmostEqual(n["offset_ratio"], 0.02, delta=0.0005)
+        self.assertEqual(n["centre"], {"y": 0.0, "z": 0.008})
+
+    def test_lugs_do_not_count_and_node_scale_does(self):
+        self.assertEqual(self.spin(segs=64, lugs=8)[0], {"spin_centred": "pass", "spin_round": "pass"})
+        s, r, _ = self.spin(scale=[1, 1, 1.03])
+        self.assertEqual(s["spin_round"], "warn", r)
+        self.assertEqual(r["spin"]["nodes"][0]["long_axis"], "90 deg from +y toward +z")
+
+    def test_node_filter_axis_and_unreadable_input(self):
+        body = ("Body", [(x, y, z) for x in (-1, 1) for y in (0, 0.2) for z in (-0.5, 0.5)], {})
+        s, r, _ = self.spin(extra=[body])
+        self.assertEqual((len(r["spin"]["nodes"]), s["spin_round"]), (2, "warn"))  # a 2 by 1 body is no wheel
+        s, r, _ = self.spin("--spin-node", "wheel", extra=[body])
+        self.assertEqual(([n["node"] for n in r["spin"]["nodes"]], s["spin_round"]), (["Wheel"], "pass"))
+        self.assertEqual(self.spin("--spin", "y")[1]["spin"]["nodes"][0]["axis"], "y")
+        s, r, _ = self.spin("--spin-node", "nothing")
+        self.assertEqual(s, {"spin_centred": "unchecked", "spin_round": "unchecked"})
+        obj = os.path.join(self.d, "wheel.obj")
+        with open(obj, "w") as fh:
+            fh.write("v 0 0 0")
+        code, r = run("check", obj, "--spin")
+        self.assertEqual((code, r["ok"]), (1, False))
+        self.assertIn("--spin reads .glb", r["error"])
+
+
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not found")
 class ExposureTest(unittest.TestCase):
     def setUp(self):

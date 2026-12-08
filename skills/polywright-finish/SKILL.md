@@ -26,6 +26,8 @@ Hardpoints (mounts, sockets) read off a render: `pw.py snap FILE --points pts.js
 - Real size in metres: `pw.py convert in out --size-m X --ground --center` (longest side to X; use a known
   dimension for odd shapes). A door is 2.0 to 2.1 m, a chair seat 0.45 m, a table 0.75 m, a person 1.7 to 1.8 m.
 - Pivot at the bottom centre for props, at the hinge for doors, the axle for wheels, the grip for weapons.
+  A wheel, gear or other round part that turns: `pw.py check FILE.glb --spin` measures the pivot against the rim
+  centre and the rim's ovality (a pivot off centre hops once a turn, an oval rim wobbles twice; R-20261208-1).
 - Axes: Blender +Z up and the front faces -Y; glTF +Y up and the front faces +Z; Unreal +Z up in centimetres;
   Unity +Y up left-handed; Roblox +Y up, 1 stud = 0.28 m. Test an export with a 1 m cube and a facing arrow
   when in doubt.

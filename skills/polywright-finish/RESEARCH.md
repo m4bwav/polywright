@@ -41,5 +41,10 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 ## Findings log
 
+### R-20261208-1 · 2026-12-08 · Practice: generated round parts come out of round; check before rigging (r/TopologyAI post 1ydut24)
+- A 3D modeller's field report of a driveable buggy built part by part with an agent (post and 142 comments read): the generated tyre was slightly oval and carried a second shell inside, so the tyre and rim were rebuilt from profiles with the surface detail baked to a texture, about 48,000 to 4,800 triangles by the author's count. Claims, unverified: no mesh, no numbers for the ovality. `pw.py inspect --interior` already counts the shell; nothing measured roundness or the pivot of a part that turns.
+- Measured here (synthetic tyres, radius 0.39 m, axle along X): `pw.py inspect` shows a 3% oval lying along an axis as a 2.96% difference between the two box sizes across the axle, and the same oval turned 45 degrees as 0.00%. `pw.py check FILE.glb --spin` reads 2.96% for both, 0.00% for a round tyre of 200, 48 or 12 sides, and a pivot 2% of the radius off centre as 2.00%. Held-out tyre (20 lugs, 2% oval at 30 degrees, pivot 1.5% of the bare rim off centre): box difference 0.99%, check 1.98% oval at 30 degrees and 1.43% of the lugged radius off centre. The 1% default is the facet error of a wheel of about 22 sides (1 - cos(180/n degrees)), not a published limit.
+- magnitude: minor
+
 ### Findings to 2026-12-01
 - archived 2026-12-05: [ai-docs/archive/research-findings-all-skills-to-2026-12-01.md](../../ai-docs/archive/research-findings-all-skills-to-2026-12-01.md)

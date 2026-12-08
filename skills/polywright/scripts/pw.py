@@ -25,6 +25,7 @@ POLYWRIGHT_COMFYUI (comma-separated ComfyUI URLs, default http://127.0.0.1:8188)
 # harvestwright: hsl-cover https://github.com/humansensinglab/CoVeR tier - 2026-12-01 (render --views auto:N)
 # harvestwright: ts-mesh-export https://github.com/threestudio-project/threestudio/blob/main/threestudio/models/exporters/mesh_exporter.py tier - 2026-11-28 (uvpad)
 # harvestwright: viz-verified-spec https://github.com/Aaryan1524/Visualize tier A 2026-12-05 (specs)
+# harvestwright: 1ydut24 https://old.reddit.com/r/TopologyAI/comments/1ydut24/the_barrier_to_making_games_is_insanely_low_now_i/ tier - 2026-12-08 (check --spin, written fresh)
 import argparse
 import glob
 import hashlib
@@ -1381,17 +1382,122 @@ def rig_report(path, travel_ratio=0.1, ground_tol=0.01, centre_tol=0.05):
                  "missing_roles": missing, "unmatched_clips": unmatched, "root_travel": travel}
 
 
-def emit_rig(path, results, extra):
-    rules, rig = rig_report(path)
-    for name, passed, detail, sev in rules:
-        results.append({"rule": name, "status": "pass" if passed is True else (passed or sev), "detail": detail})
+# -- spinning parts (harvestwright: 1ydut24, header above)
+
+def _hull2(pts):
+    """Convex hull of 2D points (monotone chain), counter-clockwise."""
+    pts = sorted(set(pts))
+    if len(pts) < 3:
+        return pts
+
+    def half(seq):
+        out = []
+        for p in seq:
+            while len(out) > 1 and ((out[-1][0] - out[-2][0]) * (p[1] - out[-2][1])
+                                    - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0])) <= 0:
+                out.pop()
+            out.append(p)
+        return out[:-1]
+    return half(pts) + half(reversed(pts))
+
+
+def spin_measure(uv, dirs=180):
+    """Runout of a part seen along its spin axis, about its pivot (the origin of uv). The outline's support
+    function h(t) = max of p . (cos t, sin t) is read in `dirs` directions: its mean is the rim radius, its
+    first harmonic the rim centre, its second the ovality. Facets, treads and lugs repeat three or more times
+    a turn, so they fall in higher harmonics and do not count."""
+    hull = _hull2([(float(u), float(v)) for u, v in uv])
+    if len(hull) < 3:
+        return None
+    c0 = cu = cv = a2 = b2 = 0.0
+    for k in range(dirs):
+        t = 2 * math.pi * k / dirs
+        ct, st = math.cos(t), math.sin(t)
+        h = max(u * ct + v * st for u, v in hull)
+        c0, cu, cv = c0 + h, cu + h * ct, cv + h * st
+        a2, b2 = a2 + h * math.cos(2 * t), b2 + h * math.sin(2 * t)
+    r, cu, cv, a2, b2 = c0 / dirs, 2 * cu / dirs, 2 * cv / dirs, 2 * a2 / dirs, 2 * b2 / dirs
+    if r <= 0:
+        return None
+    return {"radius": r, "centre": (cu, cv), "offset": math.hypot(cu, cv), "offset_ratio": math.hypot(cu, cv) / r,
+            "ovality": 2 * math.hypot(a2, b2) / r, "long_axis_deg": round(math.degrees(math.atan2(b2, a2)) / 2) % 180}
+
+
+def spin_report(path, axis="auto", name=None, tol=0.01):
+    """check --spin rules for wheels, gears and other round parts that turn, from the glTF alone: the node's
+    origin (its pivot) on the rim centre, and the rim round. Each mesh node is measured in its own space with
+    its own scale applied, which is the shape the engine turns."""
+    try:
+        js, bin_ = _glb_read(path)
+    except (OSError, ValueError, KeyError) as e:
+        raise ValueError("--spin reads .glb or .gltf (pw.py convert makes one): %s" % e)
+    rows, skipped = [], []
+    for n in js.get("nodes", []):
+        label = n.get("name") or "mesh%s" % n.get("mesh")
+        if "mesh" not in n or (name and name.lower() not in label.lower()):
+            continue
+        if "skin" in n:
+            skipped.append("%s (skinned: it moves with its bones)" % label)
+            continue
+        m = _node_matrix(n)
+        sc = [math.sqrt(sum(m[i][j] ** 2 for i in range(3))) for j in range(3)]
+        pts = []
+        for prim in js["meshes"][n["mesh"]].get("primitives", []):
+            pos = prim.get("attributes", {}).get("POSITION")
+            if pos is not None:
+                pts += [(p[0] * sc[0], p[1] * sc[1], p[2] * sc[2]) for p in _glb_accessor(js, bin_, pos)]
+        if len(pts) < 3:
+            skipped.append("%s (no readable positions; decompress with pw.py convert)" % label)
+            continue
+        dims = [max(p[k] for p in pts) - min(p[k] for p in pts) for k in range(3)]
+        ax = "xyz".index(axis) if axis in ("x", "y", "z") else dims.index(min(dims))
+        i, j = [(1, 2), (2, 0), (0, 1)][ax]
+        got = spin_measure([(p[i], p[j]) for p in pts])
+        if not got:
+            skipped.append("%s (flat along %s)" % (label, "xyz"[ax]))
+            continue
+        rows.append({"node": label, "axis": "xyz"[ax], "radius": round(got["radius"], 5),
+                     "centre": {"xyz"[i]: round(got["centre"][0], 5) + 0.0, "xyz"[j]: round(got["centre"][1], 5) + 0.0},
+                     "offset_ratio": round(got["offset_ratio"], 4), "ovality": round(got["ovality"], 4),
+                     "long_axis": "%d deg from +%s toward +%s" % (got["long_axis_deg"], "xyz"[i], "xyz"[j])
+                     if got["ovality"] >= 0.001 else None, "verts": len(pts)})
+    out = []
+    if not rows:
+        why = "no mesh node to measure" + ("; skipped " + ", ".join(skipped) if skipped else "")
+        out += [("spin_centred", "unchecked", why, "info"), ("spin_round", "unchecked", why, "info")]
+    else:
+        w = max(rows, key=lambda r: r["offset_ratio"])
+        ok = w["offset_ratio"] <= tol
+        out.append(("spin_centred", ok, "worst %s: pivot %.2f%% of the rim radius off the rim centre (centre %s in node "
+                    "units, radius %.4g, limit %g%%)%s" % (w["node"], 100 * w["offset_ratio"], json.dumps(w["centre"]),
+                                                          w["radius"], 100 * tol, "" if ok else "; it hops once a "
+                                                          "turn: move the origin to the centre"), "warn"))
+        w = max(rows, key=lambda r: r["ovality"])
+        ok = w["ovality"] <= tol
+        out.append(("spin_round", ok, "worst %s: longest diameter %.2f%% over the shortest (limit %g%%)%s"
+                    % (w["node"], 100 * w["ovality"], 100 * tol, "" if ok else "; long axis %s; it wobbles twice a "
+                       "turn: rebuild the rim from a profile (lathe) and bake the detail" % w["long_axis"]), "warn"))
+    return out, {"axis": axis, "tolerance": tol, "nodes": rows, "skipped": skipped}
+
+
+def emit_rig(a, results, extra):
+    """Finish a check that asked for --rig or --spin rows: add them, set the status, emit."""
+    reports = {}
+    if a.rig:
+        reports["rig"] = rig_report(a.file)
+    if a.spin:
+        reports["spin"] = spin_report(a.file, a.spin, a.spin_node, a.spin_tol)
+    for rules, _ in reports.values():
+        for name, passed, detail, sev in rules:
+            results.append({"rule": name, "status": "pass" if passed is True else (passed or sev), "detail": detail})
     status = "fail" if any(r["status"] == "fail" for r in results) else "warn" if any(r["status"] == "warn" for r in results) else "pass"
-    return emit(dict(extra, ok=status != "fail", status=status, results=results, rig=rig), 0 if status != "fail" else 1)
+    return emit(dict(extra, ok=status != "fail", status=status, results=results, **{k: v[1] for k, v in reports.items()}),
+                0 if status != "fail" else 1)
 
 
 def cmd_check(a):
-    if a.rig and a.file and not a.target and not a.list:
-        return emit_rig(a.file, [], {})
+    if (a.rig or a.spin) and a.file and not a.target and not a.list:
+        return emit_rig(a, [], {})
     targets = load_targets()
     if a.list or not a.target:
         return emit({"targets": {k: v.get("about", "") for k, v in targets["targets"].items()}, "checked": targets.get("checked")})
@@ -1460,8 +1566,8 @@ def cmd_check(a):
         want = a.real_size_m * (1000.0 if unit == "mm" else 1.0)
         ratio = longest / want if want else 0
         rule("real_scale", 0.9 <= ratio <= 1.1, "longest side %.4g %s vs expected %.4g %s (x%.3g)" % (longest, unit, want, unit, ratio))
-    if a.rig:
-        return emit_rig(a.file, results, {"target": a.target, "advice": t.get("advice", [])})
+    if a.rig or a.spin:
+        return emit_rig(a, results, {"target": a.target, "advice": t.get("advice", [])})
     status = "fail" if any(r["status"] == "fail" for r in results) else "warn" if any(r["status"] == "warn" for r in results) else "pass"
     return emit({"ok": status != "fail", "target": a.target, "status": status, "results": results, "advice": t.get("advice", []),
                  "inspect": {k: info.get(k) for k in ("tris", "objects", "dims", "watertight", "parts", "materials", "max_image_px", "backend", "blender", "thickness", "topology") if k in info}},
@@ -4472,6 +4578,11 @@ def main(argv=None):
     p.add_argument("--no-thickness", action="store_true", help="skip the wall-thickness pass")
     p.add_argument("--list", action="store_true")
     p.add_argument("--rig", action="store_true", help="game character rules from the glTF alone: pivot_grounded, clip_roles, clip_root_travel")
+    p.add_argument("--spin", nargs="?", const="auto", choices=("auto", "x", "y", "z"),
+                   help="wheel, gear or other round turning part, from the glTF alone: spin_centred (pivot on the rim centre), "
+                        "spin_round (rim not oval); the axis in node space, auto = the node's shortest side")
+    p.add_argument("--spin-node", help="only mesh nodes whose name contains this (a wheel inside an assembly)")
+    p.add_argument("--spin-tol", type=float, default=0.01, help="pivot offset and ovality allowed, as a share of the rim (default 0.01)")
     p.set_defaults(fn=cmd_check)
 
     p = sub.add_parser("specs", help="check a model's size and counts against the 3-5 sourced real specs in brief.md")

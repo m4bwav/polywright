@@ -50,6 +50,7 @@ Options and defaults: `pw.py <command> --help`.
 | `printable` | Blender | any mesh to one watertight solid: drop parts, scale, thicken shells, voxel remesh, largest part, fill hollows, flat base, decimate |
 | `union` | Blender 4.5+ | boolean-union the closed shells of a file; falls back to EXACT when Manifold silently drops operands |
 | `check --target / --list` | as inspect | rules from [targets.json](targets.json): tris, materials, textures, UVs, watertight, parts, bed size, units, walls; face-quality warnings for game, web and AR (Blender) |
+| `check --spin [x\|y\|z]` | nothing | glTF wheels, gears and other round parts that turn: `spin_centred` (pivot on the rim centre), `spin_round` (longest against shortest diameter), both within 1% (`--spin-tol`); facets, treads and lugs do not count; `--spin-node NAME` picks the wheels in an assembly |
 | `check --rig` | nothing | glTF characters: `pivot_grounded`, `clip_roles` (idle, walk, run, jump, attack, hurt, death by name), `clip_root_travel` (root motion over 0.1 x height) |
 | `normalize` | nothing | one new root node scales to M metres and moves the feet to y=0, x/z centred (or the box centre to 0); reruns compose; `before`/`after` bounds |
 | `turnaround` | Blender | eye-level views of a textured model on mid-grey, Cycles CPU, `sheet.png`: a video model's reference pictures ([figures-for-video.md](figures-for-video.md)) |
