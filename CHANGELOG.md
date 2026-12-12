@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.1.0 · 2026-12-12
+
+- polywright-blender: `scripts/toon_light.py` builds a light-driven toon material with Blender 5.3's Material Lighting nodes, headless (`blender -b --python toon_light.py -- --demo|--object NAME [--bands 2] [--threshold 0.5] [--rim 0.6] --render out.png`): flat bands per light on the light's colour and a rim on lights whose custom property `rim` is 1. On the demo sphere 95 % of the object's pixels sit on 4 flat levels against 24 % for a Principled BSDF, and moving the sun moves the band edge. The test skips below Blender 5.3. Idea from a Reddit post on 5.3 lighting nodes; written fresh.
+
 ## 1.0.1 · 2026-12-07
 
 - polywright-generate: a route for add-on parts on a model that exists (armour plates, a helmet, clip-on kit) in the new `references/add-on-parts.md`: draw the add-on onto a render of the real base, split it into pieces, gate each piece picture with `pw.py critique --renders <folder> --ref front=<cut> --align width --color-weight 1` before a mesh job, one mesh per piece, fit, and a review sheet of look, bare base, front and rear. On synthetic piece pictures the gate passed a faithful redraw (0.030, 0 of 16 regions) and failed outline, proportion and colour drift (10 to 14 regions); it does not see marks moved inside an unchanged outline (0.021), and the default colour weight lets a colour swap through (0.058). Route from a solo developer's field report on r/ClaudeGameDev (ideas only; their paid image and mesh steps were not rerun).

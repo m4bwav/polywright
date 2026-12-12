@@ -8,6 +8,10 @@ Entry shape: `### C-20261205-1 · 2026-12-05 · texture recipes split out
 
 ### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261212-1 · 2026-12-12 · toon_light.py (5.3 Material Lighting nodes)
+- because: R-20261212-1 (harvest rd-blender-lighting-nodes)
+- files: scripts/toon_light.py (new), SKILL.md (scenes line), tests/test_toon_light.py (repo root)
+
 ### C-20261203-1 · 2026-12-03 · point at pw.py exposure
 - because: harvest escapement (MIT)
 - files: SKILL.md (previs)

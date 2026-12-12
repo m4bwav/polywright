@@ -76,6 +76,8 @@ exports per engine. A designed prop from a written description (lathe, sweep, mi
 [references/bpy-recipes-props.md](references/bpy-recipes-props.md). Scenes:
 [references/bpy-recipes-scenes.md](references/bpy-recipes-scenes.md): Geometry Nodes scatter, inverse depth,
 masks, Mist and normals from one render, clay by material override, Line Art, MP4 through Blender's own FFmpeg.
+Toon shading in EEVEE (Blender 5.3+ Material Lighting nodes): `scripts/toon_light.py` builds one light-driven material
+(flat bands per light, light-coloured, a rim gated per light by a custom property `rim`); only the lights change the look.
 Physics and rigs: [references/bpy-recipes-physics.md](references/bpy-recipes-physics.md): rigid-body and cloth
 bakes, why a Rigify rig is not a game skeleton, binding to an armature by hand, volume remesh, volumes from numpy (`scripts/vdb_from_numpy.py`). Parenting, F-modifier
 motion, drivers, Array-then-Curve repeats: [references/bpy-recipes-motion.md](references/bpy-recipes-motion.md); edge-wear and hand-painted bakes: [references/bpy-recipes-texture.md](references/bpy-recipes-texture.md). Sheets of
