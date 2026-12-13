@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.2.0 (2026-12-13)
+
+- polywright-generate: code-modeling.md gains "Mechanical limbs that move" (housing and rod split for telescoping parts, origins at joints, joint stops). From a harvest of The Wandering House on patch.gg, method only.
+
 ## 1.1.1 · 2026-12-13
 
 - polywright-generate: code-modeling reference covers vehicles players ride (train cars with door openings; doors and floor left to the engine as moving parts; shared door constants). From the moving trains in gm_penn_modern 0.7.0.

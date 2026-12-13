@@ -67,6 +67,10 @@ Add these to the checks of any building, station or interior script. Every fligh
 
 When players ride the vehicle in an engine, the model is only the skin. Cut real openings in the shell for each door: jambs, head and sill as solid strips, about as deep as the wall, with the sill at platform height. Keep the doors and the floor out of the mesh. The engine builds them as separate moving parts (Source: `func_door` brushes parented to a `func_tracktrain`). Store the door centres and opening sizes as constants in one place and have the level script read them, so the openings and the door parts line up. A moving model must be dynamic (Source: no `$staticprop`). Check in a shot from inside the car that each opening sits over its door and the sill meets the platform edge. Worked example: `pmcar()` in `tools/pm_models.py` of m4bwav/penn-modern-gmod (0.7.0).
 
+## Mechanical limbs that move (walkers, cranes, pistons)
+
+Build a limb that will be animated as separate named parts, each with its origin at the joint it turns on, so a rotation in the engine needs no offset. Split a telescoping part in two: a housing (bearing, drum, rings, bolts) that never scales, and a rod that stretches along its own axis from the joint. Stretching one combined mesh squashes the bolts and rings and reads as rubber. Give each joint its mechanical stops (the angle range the real part allows) in the brief, and check renders at both stops. In a web or game target, merge the many small trim parts of a rigid piece into one mesh per material, keeping the moving pieces separate. [The Wandering House by blendi, patch.gg, read 2026-12-13; one model, method only] <!-- harvestwright: patch-wandering-house https://patch.gg/blendi/the-wandering-house tier B 2026-12-13 -->
+
 ## Procedural (variations)
 
 Geometry Nodes or plain bpy loops for fences, buildings, scattered rocks and trees. Seeded randomness, so the same
