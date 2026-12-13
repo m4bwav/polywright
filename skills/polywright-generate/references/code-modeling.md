@@ -59,6 +59,10 @@ Rules: model at real size in millimetres; chamfer bed-facing edges; 0.3 mm clear
 move; walls at least 1.2 mm; export STEP for CAD users and STL or 3MF for slicers; check the STL with
 `pw.py check --target print-fdm`.
 
+## Stairs and rails (architecture checks)
+
+Add these to the checks of any building, station or interior script. Every flight has clear floor in front of its foot (at least the flight width deep, facing the space it serves) and a landing at its head; a foot or head against a wall is a modelling error, not a style. Risers about 7 in (178 mm), treads about 11 in (280 mm) or more, a landing every 12 ft (3.7 m) of rise. Guards 42 in (1.07 m) high; handrails 34-38 in (0.86-0.97 m). Glass balustrades get an opaque top rail or handrail cap: real ones have it, and clear glass alone vanishes in renders and game engines. Check it in the contact sheet: if you cannot see the rail, neither can the viewer.
+
 ## Procedural (variations)
 
 Geometry Nodes or plain bpy loops for fences, buildings, scattered rocks and trees. Seeded randomness, so the same
