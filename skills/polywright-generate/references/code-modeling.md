@@ -63,6 +63,10 @@ move; walls at least 1.2 mm; export STEP for CAD users and STL or 3MF for slicer
 
 Add these to the checks of any building, station or interior script. Every flight has clear floor in front of its foot (at least the flight width deep, facing the space it serves) and a landing at its head; a foot or head against a wall is a modelling error, not a style. Risers about 7 in (178 mm), treads about 11 in (280 mm) or more, a landing every 12 ft (3.7 m) of rise. Guards 42 in (1.07 m) high; handrails 34-38 in (0.86-0.97 m). Glass balustrades usually get a top rail or handrail cap. Most real ones have one, above all in public buildings, because people must see that a drop is guarded. Frameless glass with no cap exists but is rare: model it only when the reference shows it, and give the glass a visible edge, tint or base shoe. Check it in the contact sheet: if you cannot see the rail, neither can the viewer.
 
+## Vehicles with doors (train cars, buses, lifts)
+
+When players ride the vehicle in an engine, the model is only the skin. Cut real openings in the shell for each door: jambs, head and sill as solid strips, about as deep as the wall, with the sill at platform height. Keep the doors and the floor out of the mesh. The engine builds them as separate moving parts (Source: `func_door` brushes parented to a `func_tracktrain`). Store the door centres and opening sizes as constants in one place and have the level script read them, so the openings and the door parts line up. A moving model must be dynamic (Source: no `$staticprop`). Check in a shot from inside the car that each opening sits over its door and the sill meets the platform edge. Worked example: `pmcar()` in `tools/pm_models.py` of m4bwav/penn-modern-gmod (0.7.0).
+
 ## Procedural (variations)
 
 Geometry Nodes or plain bpy loops for fences, buildings, scattered rocks and trees. Seeded randomness, so the same

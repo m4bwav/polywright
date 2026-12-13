@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.1.1 · 2026-12-13
+
+- polywright-generate: code-modeling reference covers vehicles players ride (train cars with door openings; doors and floor left to the engine as moving parts; shared door constants). From the moving trains in gm_penn_modern 0.7.0.
+
 ## 1.1.0 · 2026-12-12
 
 - polywright-blender: `scripts/toon_light.py` builds a light-driven toon material with Blender 5.3's Material Lighting nodes, headless (`blender -b --python toon_light.py -- --demo|--object NAME [--bands 2] [--threshold 0.5] [--rim 0.6] --render out.png`): flat bands per light on the light's colour and a rim on lights whose custom property `rim` is 1. On the demo sphere 95 % of the object's pixels sit on 4 flat levels against 24 % for a Principled BSDF, and moving the sun moves the band edge. The test skips below Blender 5.3. Idea from a Reddit post on 5.3 lighting nodes; written fresh.
