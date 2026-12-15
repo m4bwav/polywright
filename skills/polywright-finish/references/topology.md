@@ -73,3 +73,16 @@ FBX export with `use_armature_deform_only` still came back with 278 (the deform 
 along; verified on Blender 5.2.1). Unity Humanoid and Roblox want a deform-only hierarchy: build one from the DEF
 bones, or rig with the plain metarig, Mixamo or AccuRIG. Recipe `rigify-export` in
 [../../polywright-blender/references/bpy-recipes-physics.md](../../polywright-blender/references/bpy-recipes-physics.md).
+
+Twist joints (NVIDIA's SOMA-X body rig, R-20261214-1): four helpers along each upper arm, forearm, thigh and shin
+carry the twist so the limb does not candy-wrap. The animator never keys them: forearm and shin twist are
+computed from the hand's and foot's twist about the bone axis (swing-twist split); upper arm and thigh helpers
+twist in reverse from the segment start. A game skeleton without such drivers drops them: `pw.py skin-fix --drop 'Twist'`
+hands each helper's weight to its nearest kept ancestor (107 to 75 joints on the SOMA body, no vertex left
+unweighted; zeroing the weights instead left 574 of 4,505 with none). That costs the twist spread: up to
+1.5% of body height at a 70 degree wrist twist, nothing while the helpers follow their parent.
+
+LODs of a rigged body: keep one skeleton for all levels. SOMA-X's second level is a strict vertex subset of the
+first (about 1 in 4), so per-vertex data carries over by index; its smallest (612 vertices) is not, and gets
+shape by barycentric transfer from the full mesh, while the skeleton is still fitted on the 1-in-4 level
+because the smallest is too sparse at the limbs to place joints.

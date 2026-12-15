@@ -52,6 +52,7 @@ Options and defaults: `pw.py <command> --help`.
 | `check --target / --list` | as inspect | rules from [targets.json](targets.json): tris, materials, textures, UVs, watertight, parts, bed size, units, walls; face-quality warnings for game, web and AR (Blender) |
 | `check --spin [x\|y\|z]` | nothing | glTF wheels, gears and other round parts that turn: `spin_centred` (pivot on the rim centre), `spin_round` (longest against shortest diameter), both within 1% (`--spin-tol`); facets, treads and lugs do not count; `--spin-node NAME` picks the wheels in an assembly |
 | `check --rig` | nothing | glTF characters: `pivot_grounded`, `clip_roles` (idle, walk, run, jump, attack, hurt, death by name), `clip_root_travel` (root motion over 0.1 x height) |
+| `skin-fix` | nothing | glTF skins: keeps the strongest `--max-influences` bones per vertex (default 4) and renormalizes to 1; `--drop REGEX` removes helper joints (twist, non-deform) from the skin and hands their weight to the nearest kept ancestor; reports `check` as `inspect --skin` |
 | `normalize` | nothing | one new root node scales to M metres and moves the feet to y=0, x/z centred (or the box centre to 0); reruns compose; `before`/`after` bounds |
 | `turnaround` | Blender | eye-level views of a textured model on mid-grey, Cycles CPU, `sheet.png`: a video model's reference pictures ([figures-for-video.md](figures-for-video.md)) |
 | `mark` | Blender (numpy) | fix a generated figure: base colour to measured photo values, a smeared marking erased, a clean one added as a text mesh, real size |

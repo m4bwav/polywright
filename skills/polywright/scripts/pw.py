@@ -7,6 +7,7 @@ harvestwright: vast-unirig https://github.com/VAST-AI-Research/UniRig tier - 202
 harvestwright: louis-e-arnis https://github.com/louis-e/arnis tier A 2026-11-29
 harvestwright: tripo-blender-bridge https://github.com/Tripo-Developer/tripo-3d-for-blender tier - 2026-12-01 (normalize)
 harvestwright: tripo-game-asset https://github.com/Tripo-Developer/tripo-hermes-plugin tier - 2026-12-01 (check --rig)
+harvestwright: nvlabs-soma-x https://github.com/NVlabs/SOMA-X tier - 2026-12-14 (skin-fix, written fresh)
 harvestwright: forma-contact-graph https://github.com/wrong-nebula/forma tier - 2026-12-04 (contacts, written fresh)
 harvestwright: forma-ref-verify https://github.com/wrong-nebula/forma/tree/main/bench tier - 2026-12-04 (compare, written fresh)
 
@@ -15,7 +16,7 @@ commands that need it say so in the JSON when Blender is missing instead of cras
 
 Commands (python pw.py CMD --help; options and outputs: references/cli.md):
   doctor, inspect, render, light, snap, spritecam, sprite, framecam, scene, match, convert, lods, printable,
-  union, 3mf, check, normalize, new, manifest, turnaround, mark, lineup, bpy, gen, place, crowd, duel,
+  union, 3mf, check, normalize, skin-fix, new, manifest, turnaround, mark, lineup, bpy, gen, place, crowd, duel,
   camplan, overlaps, contacts, compare, critique, texture, uvpad, exposure
 
 Environment: POLYWRIGHT_BLENDER (path to blender), POLYWRIGHT_BPY_PYTHON (a Python with the bpy module),
@@ -884,6 +885,164 @@ def cmd_inspect(a):
         res = skin_report(a.file, a.max_influences)
         return emit(res, 0 if res.get("ok") else 1)
     res = inspect_file(a.file, a.fast, topology=a.topology, interior=a.interior, interior_grid=a.interior_grid)
+    return emit(res, 0 if res.get("ok") else 1)
+
+
+def _glb_put(js, bin_, idx, rows):
+    """Write rows back into accessor idx in place (same count or fewer, same component type)."""
+    acc = js["accessors"][idx]
+    bv = js["bufferViews"][acc["bufferView"]]
+    fmt, size = SKIN_COMP[acc["componentType"]]
+    n = SKIN_NCOMP[acc["type"]]
+    stride = bv.get("byteStride") or size * n
+    base = bv.get("byteOffset", 0) + acc.get("byteOffset", 0)
+    for i, v in enumerate(rows):
+        struct.pack_into("<%d%s" % (n, fmt), bin_, base + i * stride, *v)
+
+
+def _skin_quantize(w, fmt):
+    """Weights to a normalized integer type, the largest absorbing rounding so the sum is exact."""
+    scale = {"B": 255, "H": 65535}.get(fmt)
+    if not scale:
+        return list(w)
+    q = [int(round(x * scale)) for x in w]
+    if any(q):
+        q[q.index(max(q))] += scale - sum(q)
+    return q
+
+
+def skin_fix(path, out, max_influences=4, drop=None):
+    """Limit bones per vertex and renormalize a .glb skin with no Blender (harvest nvlabs-soma-x).
+
+    drop: a regex of joint names (twist helpers, non-deform bones) removed from every skin; each one's weight goes
+    to its nearest kept ancestor, the way SOMA-X derives its public rig from its twist-joint template (zeroing
+    them instead left 574 of 4,505 SOMA body verts with no weight). Over the limit the weakest influences are cut,
+    then the weights are renormalized to sum to 1."""
+    try:
+        js, data = _glb_read(path)
+    except (OSError, ValueError, KeyError) as e:
+        return {"ok": False, "error": "cannot read glTF: %s" % e}
+    if len(js.get("buffers") or []) > 1:
+        return {"ok": False, "error": "more than one buffer; repack with pw.py convert first"}
+    if max_influences < 1:
+        return {"ok": False, "error": "--max-influences must be at least 1"}
+    if any("sparse" in acc for acc in js.get("accessors", [])):
+        return {"ok": False, "error": "sparse accessors are not supported; repack with pw.py convert first"}
+    skins, nodes = js.get("skins") or [], js.get("nodes", [])
+    if not skins:
+        return {"ok": False, "error": "no skin: the file carries no armature weights"}
+    bin_ = bytearray(data)
+    parent = {c: i for i, n in enumerate(nodes) for c in n.get("children", [])}
+    pat = re.compile(drop) if drop else None
+    plans, dropped = [], []
+    for s in skins:
+        joints = s.get("joints", [])
+        gone = {j for j in joints if pat and pat.search(nodes[j].get("name", ""))}
+        kept = [j for j in joints if j not in gone]
+        if not kept:
+            return {"ok": False, "error": "--drop matches every joint of a skin"}
+        new = {j: k for k, j in enumerate(kept)}
+        remap = []
+        for j in joints:
+            a = j
+            while a is not None and a not in new:
+                a = parent.get(a)
+            if a is None:
+                return {"ok": False, "error": "joint %r has no kept ancestor to take its weight"
+                        % nodes[j].get("name", j)}
+            remap.append(new[a])
+        plans.append((remap, kept, {k for k, j in enumerate(joints) if j in gone}))
+        dropped += [nodes[j].get("name", str(j)) for j in joints if j in gone]
+    mesh_skin = {}
+    for n in nodes:
+        if "mesh" in n and "skin" in n:
+            if mesh_skin.setdefault(n["mesh"], n["skin"]) != n["skin"]:
+                return {"ok": False, "error": "mesh %d is bound to two skins" % n["mesh"]}
+    sets_needed = -(-max_influences // 4)
+    done, stats = set(), {"verts": 0, "changed": 0, "over_before": 0, "moved_max": 0.0}
+    for mi, mesh in enumerate(js.get("meshes", [])):
+        if mi not in mesh_skin:
+            continue
+        remap, _, lost = plans[mesh_skin[mi]]
+        for prim in mesh.get("primitives", []):
+            at = prim.get("attributes", {})
+            k = 0
+            while "JOINTS_%d" % k in at and "WEIGHTS_%d" % k in at:
+                k += 1
+            if not k:
+                continue
+            keys = tuple(at["%s_%d" % (p, i)] for i in range(k) for p in ("JOINTS", "WEIGHTS"))
+            keep_sets = min(k, sets_needed)
+            if keys not in done:
+                done.add(keys)
+                limit = min(max_influences, 4 * keep_sets)
+                jcols = [_glb_accessor(js, bin_, at["JOINTS_%d" % i]) for i in range(k)]
+                wcols = [_glb_accessor(js, bin_, at["WEIGHTS_%d" % i]) for i in range(k)]
+                wfmt = SKIN_COMP[js["accessors"][at["WEIGHTS_0"]]["componentType"]][0]
+                jout = [[] for _ in range(keep_sets)]
+                wout = [[] for _ in range(keep_sets)]
+                for jrow, wrow in zip(zip(*jcols), zip(*wcols)):
+                    js_ = [int(x) for part in jrow for x in part]
+                    ws_ = [x for part in wrow for x in part]
+                    acc_w, merged = {}, False
+                    for j, w in zip(js_, ws_):
+                        if w > 1e-6:
+                            merged |= j in lost
+                            acc_w[remap[j]] = acc_w.get(remap[j], 0.0) + w
+                    base = dict(acc_w)
+                    order = sorted(acc_w, key=lambda j: -acc_w[j])
+                    stats["over_before"] += len(order) > max_influences
+                    keep, cut = order[:limit], order[limit:]
+                    total = sum(acc_w[j] for j in keep)
+                    ws = [acc_w[j] / total for j in keep] if total > 0 else [0.0] * len(keep)
+                    jj = keep + [0] * (4 * keep_sets - len(keep))
+                    ww = _skin_quantize(ws + [0.0] * (4 * keep_sets - len(ws)), wfmt)
+                    new_w = dict(zip(keep, ws))
+                    stats["verts"] += 1
+                    if cut or merged or abs(sum(ws_) - 1.0) > 1e-4:
+                        stats["changed"] += 1
+                    if base:
+                        stats["moved_max"] = max(stats["moved_max"],
+                                                 max(abs(new_w.get(j, 0.0) - w) for j, w in base.items()))
+                    for i in range(keep_sets):
+                        jout[i].append(jj[4 * i:4 * i + 4])
+                        wout[i].append(ww[4 * i:4 * i + 4])
+                for i in range(keep_sets):
+                    _glb_put(js, bin_, at["JOINTS_%d" % i], jout[i])
+                    _glb_put(js, bin_, at["WEIGHTS_%d" % i], wout[i])
+            for i in range(keep_sets, k):
+                at.pop("JOINTS_%d" % i, None)
+                at.pop("WEIGHTS_%d" % i, None)
+    for s, (_, kept, _) in zip(skins, plans):
+        if len(kept) == len(s.get("joints", [])):
+            continue
+        ib = s.get("inverseBindMatrices")
+        if ib is not None:
+            if sum(1 for t in skins if t.get("inverseBindMatrices") == ib) > 1:
+                return {"ok": False, "error": "two skins share inverse bind matrices; cannot drop joints"}
+            mats = _glb_accessor(js, bin_, ib)
+            keep_rows = [mats[k] for k, j in enumerate(s["joints"]) if j in set(kept)]
+            _glb_put(js, bin_, ib, keep_rows)
+            acc = js["accessors"][ib]
+            acc["count"] = len(keep_rows)
+            acc.pop("min", None)
+            acc.pop("max", None)
+        s["joints"] = kept
+    _glb_write(out, js, bytes(bin_))
+    check = skin_report(out, max_influences)
+    res = {"ok": check.get("ok", False), "file": path, "out": out, "max_influences": max_influences,
+           "joints_before": sum(len(p[0]) for p in plans), "joints_after": sum(len(p[1]) for p in plans),
+           "dropped": dropped[:40], "verts": stats["verts"], "verts_changed": stats["changed"],
+           "verts_over_limit_before": stats["over_before"], "weight_moved_max": round(stats["moved_max"], 4),
+           "check": {k: check.get(k) for k in ("over_limit", "unweighted", "bad_sum", "max_influences_seen",
+                                               "problems")}}
+    res["next"] = "pw.py render posed views or play a clip in the engine beside the source" + (
+        "; unweighted verts need weight paint" if check.get("unweighted") else "")
+    return res
+
+
+def cmd_skin_fix(a):
+    res = skin_fix(a.file, a.out, a.max_influences, a.drop)
     return emit(res, 0 if res.get("ok") else 1)
 
 
@@ -4400,6 +4559,13 @@ def main(argv=None):
     p.add_argument("--skin", action="store_true", help="check an auto-rig's skin weights in a .glb/.gltf (no Blender)")
     p.add_argument("--max-influences", type=int, default=4, help="bones allowed per vertex for --skin (Roblox, Unity mobile: 4)")
     p.set_defaults(fn=cmd_inspect)
+
+    p = sub.add_parser("skin-fix", help="limit bones per vertex, drop helper joints, renormalize a .glb skin (no Blender)")
+    p.add_argument("file")
+    p.add_argument("--out", required=True)
+    p.add_argument("--max-influences", type=int, default=4, help="bones kept per vertex (Roblox, Unity mobile, three.js: 4)")
+    p.add_argument("--drop", help="regex of joint names to remove (e.g. Twist|_end$); weight goes to the nearest kept ancestor")
+    p.set_defaults(fn=cmd_skin_fix)
 
     p = sub.add_parser("render", help="orthographic views and a contact sheet")
     p.add_argument("file")
