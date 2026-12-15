@@ -8,6 +8,7 @@ harvestwright: escapement https://github.com/Leonxlnx/escapement tier A 2026-12-
 harvestwright: forma-contact-graph https://github.com/wrong-nebula/forma tier - 2026-12-04 (contacts, written fresh)
 harvestwright: forma-ref-verify https://github.com/wrong-nebula/forma/tree/main/bench tier - 2026-12-04 (compare, written fresh)
 harvestwright: viz-verified-spec https://github.com/Aaryan1524/Visualize tier A 2026-12-05
+harvestwright: nvlabs-soma-x https://github.com/NVlabs/SOMA-X tier - 2026-12-14 (skin-fix, written fresh)
 
 Run from the repository root: python tests/test_pw.py
 Pure-Python parts (geometry, file formats, manifest, check, an offline `place`) always run. Tests that need
@@ -1860,6 +1861,132 @@ class SkinTest(unittest.TestCase):
         f = os.path.join(self.d, "four.glb")
         _skin_glb(f, [(.25, .25, .25, .25)])
         self.assertFalse(pw.skin_report(f, max_influences=2)["ok"])
+
+
+def _chain_glb(path, rows, wtype=5126):
+    """A skinned GLB on a chain root > arm > arm_twist > hand: rows of (joints, weights), 8 slots each,
+    JOINTS_0/1 as unsigned bytes, WEIGHTS_0/1 as floats (or normalized unsigned bytes with wtype 5121)."""
+    n = len(rows)
+    wfmt, wscale = ("<4f", 1.0) if wtype == 5126 else ("<4B", 255.0)
+    blobs = [b"".join(struct.pack("<3f", i, 0, 0) for i in range(n))]
+    accs = [{"bufferView": 0, "componentType": 5126, "count": n, "type": "VEC3", "min": [0, 0, 0], "max": [n - 1, 0, 0]}]
+    attrs = {"POSITION": 0}
+    for k in range(2):
+        blobs.append(b"".join(struct.pack("<4B", *(list(j) + [0] * 8)[4 * k:4 * k + 4]) for j, _ in rows))
+        accs.append({"bufferView": len(blobs) - 1, "componentType": 5121, "count": n, "type": "VEC4"})
+        attrs["JOINTS_%d" % k] = len(accs) - 1
+        packed = [[x if wtype == 5126 else int(round(x * wscale)) for x in (list(w) + [0] * 8)[4 * k:4 * k + 4]]
+                  for _, w in rows]
+        blobs.append(b"".join(struct.pack(wfmt, *r) for r in packed))
+        accs.append({"bufferView": len(blobs) - 1, "componentType": wtype, "count": n, "type": "VEC4",
+                     "normalized": wtype != 5126})
+        attrs["WEIGHTS_%d" % k] = len(accs) - 1
+    ibm = [[1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -x, 0, 0, 1] for x in (0, 0, 1, 2)]
+    blobs.append(b"".join(struct.pack("<16f", *m) for m in ibm))
+    accs.append({"bufferView": len(blobs) - 1, "componentType": 5126, "count": 4, "type": "MAT4"})
+    views, off = [], 0
+    for b in blobs:
+        views.append({"buffer": 0, "byteOffset": off, "byteLength": len(b)})
+        off += len(b) + (-len(b) % 4)
+    binc = b"".join(b + bytes(-len(b) % 4) for b in blobs)
+    js = {"asset": {"version": "2.0"}, "buffers": [{"byteLength": len(binc)}], "bufferViews": views, "accessors": accs,
+          "meshes": [{"primitives": [{"attributes": attrs}]}],
+          "nodes": [{"mesh": 0, "skin": 0}, {"name": "root", "children": [2]},
+                    {"name": "arm", "children": [3]}, {"name": "arm_twist", "translation": [1, 0, 0], "children": [4]},
+                    {"name": "hand", "translation": [1, 0, 0]}],
+          "skins": [{"joints": [1, 2, 3, 4], "inverseBindMatrices": len(accs) - 1, "skeleton": 1}],
+          "scenes": [{"nodes": [0, 1]}]}
+    jb = json.dumps(js).encode()
+    jb += b" " * (-len(jb) % 4)
+    data = struct.pack("<II", len(jb), 0x4E4F534A) + jb + struct.pack("<II", len(binc), 0x004E4942) + binc
+    with open(path, "wb") as fh:
+        fh.write(struct.pack("<4sII", b"glTF", 2, 12 + len(data)) + data)
+
+
+def _skin_rows(path):
+    js, b = pw._glb_read(path)
+    at = js["meshes"][0]["primitives"][0]["attributes"]
+    sets = sorted(k[8:] for k in at if k.startswith("WEIGHTS_"))
+    jc = [pw._glb_accessor(js, b, at["JOINTS_" + s]) for s in sets]
+    wc = [pw._glb_accessor(js, b, at["WEIGHTS_" + s]) for s in sets]
+    rows = []
+    for jr, wr in zip(zip(*jc), zip(*wc)):
+        rows.append({j: w for j, w in zip([x for p in jr for x in p], [x for p in wr for x in p]) if w > 1e-6})
+    return js, b, rows
+
+
+class SkinFixTest(unittest.TestCase):
+    """skin-fix (harvest nvlabs-soma-x): limit bones per vertex, drop helper joints into their kept ancestor."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.src = os.path.join(self.d, "in.glb")
+        self.out = os.path.join(self.d, "out.glb")
+
+    def tearDown(self):
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def test_limit_keeps_strongest_and_renormalizes(self):
+        _chain_glb(self.src, [((0, 1, 2, 3, 1, 2), (.05, .4, .3, .15, .06, .04)), ((1, 2), (.5, .5))])
+        self.assertFalse(pw.skin_report(self.src)["ok"])
+        r = pw.skin_fix(self.src, self.out)
+        self.assertTrue(r["ok"], r)
+        self.assertEqual((r["verts"], r["verts_over_limit_before"], r["check"]["over_limit"]), (2, 0, 0))
+        js, _, rows = _skin_rows(self.out)
+        self.assertEqual(sorted(k for k in js["meshes"][0]["primitives"][0]["attributes"] if "_" in k),
+                         ["JOINTS_0", "WEIGHTS_0"])
+        self.assertEqual(sorted(rows[0]), [0, 1, 2, 3])  # repeated joints summed: arm .46, twist .34
+        self.assertAlmostEqual(sum(rows[0].values()), 1.0, places=5)
+        self.assertAlmostEqual(rows[0][1], .46 / 1.0, places=5)
+        self.assertEqual(rows[1], {1: .5, 2: .5})
+
+    def test_over_limit_cut(self):
+        _chain_glb(self.src, [((0, 1, 2, 3), (.1, .2, .3, .4))])
+        r = pw.skin_fix(self.src, self.out, max_influences=2)
+        self.assertTrue(r["ok"], r)
+        _, _, rows = _skin_rows(self.out)
+        self.assertEqual(set(rows[0]), {2, 3})
+        self.assertAlmostEqual(rows[0][3], .4 / .7, places=5)
+
+    def test_drop_hands_weight_to_kept_ancestor(self):
+        _chain_glb(self.src, [((2,), (1.0,)), ((1, 2, 3), (.2, .5, .3))])
+        r = pw.skin_fix(self.src, self.out, drop="twist")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual((r["joints_before"], r["joints_after"], r["dropped"]), (4, 3, ["arm_twist"]))
+        js, b, rows = _skin_rows(self.out)
+        self.assertEqual(js["skins"][0]["joints"], [1, 2, 4])
+        self.assertEqual(rows[0], {1: 1.0})  # all-twist vertex goes to arm, never left unweighted
+        self.assertAlmostEqual(rows[1][1], .7, places=5)
+        self.assertAlmostEqual(rows[1][2], .3, places=5)  # hand is new index 2
+        ibm = pw._glb_accessor(js, b, js["skins"][0]["inverseBindMatrices"])
+        self.assertEqual([m[12] for m in ibm], [0, 0, -2])
+
+    def test_normalized_byte_weights_sum_exactly(self):
+        _chain_glb(self.src, [((1, 2, 3, 0, 1), (.3, .3, .2, .1, .1))], wtype=5121)
+        r = pw.skin_fix(self.src, self.out, max_influences=3)
+        self.assertTrue(r["ok"], r)
+        js, b, _ = _skin_rows(self.out)
+        raw = js["accessors"][js["meshes"][0]["primitives"][0]["attributes"]["WEIGHTS_0"]]
+        self.assertEqual(raw["componentType"], 5121)
+        w = pw._glb_accessor(js, b, js["meshes"][0]["primitives"][0]["attributes"]["WEIGHTS_0"])[0]
+        self.assertAlmostEqual(sum(w), 1.0, places=6)
+
+    def test_refusals(self):
+        _chain_glb(self.src, [((1,), (1.0,))])
+        self.assertFalse(pw.skin_fix(self.src, self.out, drop=".")["ok"])
+        self.assertFalse(pw.skin_fix(self.src, self.out, max_influences=0)["ok"])
+        _skin_glb(self.src, [(1, 0, 0, 0)])
+        js, b = pw._glb_read(self.src)
+        js.pop("skins")
+        pw._glb_write(self.src, js, b)
+        self.assertFalse(pw.skin_fix(self.src, self.out)["ok"])
+
+    def test_cli(self):
+        _chain_glb(self.src, [((0, 1, 2, 3, 1), (.2, .2, .2, .2, .2))])
+        code, r = run("skin-fix", self.src, "--out", self.out, "--drop", "twist$", "--max-influences", "4")
+        self.assertEqual(code, 0, r)
+        self.assertEqual(r["joints_after"], 3)
+        self.assertEqual(run("inspect", self.out, "--skin")[0], 0)
 
 
 def _rig_glb(path, y0=0.0, clips=(("Walk", 0.0),), root_scale=None):

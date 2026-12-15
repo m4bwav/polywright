@@ -67,7 +67,9 @@ skins your own skeleton), successor to UniRig (MIT, VRAM not stated, fragile fla
 humanoid weights), Mixamo (humanoid, best retarget docs). A 2026 comparison found Meshy's hip pivot 5 to 15 cm
 off (feet slide) and AccuRIG importing once at 0.01 scale: check scale and pivot after rigging. Roblox: at most
 4 bone influences per vertex, root at the origin. Run `pw.py inspect FILE.glb --skin` on every auto-rig
-output: it counts verts over the influence limit, unweighted verts and weight sums off 1 (no Blender); `pw.py check FILE.glb --rig` reports pivot at the feet, clips by role (idle, walk, run, jump, attack) and root travel per clip, and `pw.py normalize --height M --origin bottom` fixes size and pivot. A Rigify rig exports far more bones than its deform set (278 of
+output: it counts verts over the influence limit, unweighted verts and weight sums off 1 (no Blender), and
+`pw.py skin-fix FILE.glb --out OUT.glb` fixes the first and last (keeps the strongest 4, renormalizes; `--drop
+'Twist'` folds helper joints into their nearest kept ancestor, exact while the helpers follow their parent, R-20261214-1); `pw.py check FILE.glb --rig` reports pivot at the feet, clips by role (idle, walk, run, jump, attack) and root travel per clip, and `pw.py normalize --height M --origin bottom` fixes size and pivot. A Rigify rig exports far more bones than its deform set (278 of
 706 with deform-only on): for games build a deform-only skeleton or use the routes above.
 
 Animation clips: start and end each clip on one of a few shared core poses so clips chain without a blend; a loop's
