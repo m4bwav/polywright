@@ -49,3 +49,10 @@ Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-r
 
 ### Findings to 2026-12-01
 - archived 2026-12-05: [ai-docs/archive/research-findings-all-skills-to-2026-12-01.md](../../ai-docs/archive/research-findings-all-skills-to-2026-12-01.md)
+
+### R-20261217-1 · 2026-12-17 · QUADify: quad-dominant meshes with pixel-level detail from images
+- Summary: Differentiable re-meshing gives editable quad meshes plus displacement and materials from posed images. Watch: would replace a retopology step in the capture route.
+- Track: subject
+- Sources: https://arxiv.org/abs/2612.00535
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-keepers.json)
