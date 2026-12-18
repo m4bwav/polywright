@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.2.2 (2026-12-17)
+
+- polywright-generate: the TRELLIS.2/Pixal3D ComfyUI template loads a DINOv3 encoder under Meta's DINOv3 License (commercial use allowed; no military or weapons use; a "Built with DINOv3" notice when redistributing the weights). Rerun of both models on four images: Pixal3D faster and lighter, TRELLIS.2 stays the default.
+
 ## 1.2.1 (2026-12-17)
 
 - polywright-references: step 4 names Comfy Tatami (Apache-2.0) for normal, height and AO from a texture photo, measured against `pw.py texture` on CC0 materials; roughness stays with `pw.py`.
