@@ -89,6 +89,21 @@ Paid submits: send a client idempotency key with each; on a timeout with no task
   | TRELLIS.2 (template, `--set 316.value=true`) | 377 s | upright, one part, 699k triangles, 4096 px PBR, 610 non-manifold edges; the sharpest lion head of the three |
   | Pixal3D (template default) | 329 s | 700k triangles, 4096 px PBR, 55 MB, 515 non-manifold edges; in the camera's frame, leaning by the camera's elevation: `pw.py convert --level` stood it up (17.7 degrees, 9 s) |
   | Hunyuan3D-2 (built in) | 99 s | shape only, 405k triangles, 3,048 non-manifold edges |
+- Rerun 2026-12-17, ComfyUI 0.48.2, same template and card, four images (robot photo, isometric house, isometric well,
+  held-out fountain), wall time per job, peak VRAM from nvidia-smi (desktop included):
+
+  | Image | Pixal3D s / GB | TRELLIS.2 s / GB | Watertight (Pixal3D, TRELLIS.2) |
+  |---|---|---|---|
+  | robot | 159 / 12.8 | 287 / 14.3 | no (1 non-manifold edge, 2 parts), no (2, 5 parts) |
+  | house | 420 / 13.7 | 564 / 14.4 | yes, no (4) |
+  | well | 459 / 13.9 | 744 / 15.3 | no (1), yes |
+  | fountain (held out) | 148 / 12.8 | 500 / 15.1 | yes, no (1) |
+
+  Both about 700k triangles. Pixal3D: 1.3-3.4x faster and 0.7-2.3 GB less VRAM, its front view the closest to the
+  picture, but always tilted by the camera's elevation (level it) and weaker on hidden sides (the house's back
+  wall and floor and the well's back came out dark or open). TRELLIS.2: upright, symmetric, cleaner backs; it
+  stays the default, Pixal3D for a fast draft or when the front must match the picture. Renders looked at for all
+  eight meshes.
 - `pw.py gen` checks every node class in the workflow against each host's `/object_info` and uses the first host
   that has them all.
 
@@ -98,3 +113,13 @@ Back and underside are guesses; thin parts melt or fuse; extra or missing limbs 
 surfaces; soft edges; textures with baked light. Multi-view input fixes most back-side errors; a repainted
 blockout (polywright-references Step 3) fixes view disagreement. What to fix in the picture before a run:
 [images-for-3d.md](../../polywright-references/references/images-for-3d.md).
+
+## Licences of the files a template loads
+
+ComfyUI's TRELLIS.2/Pixal3D template feeds both models through `dino_v3_L_naf_fp32`, which is DINOv3 ViT-L under
+Meta's DINOv3 License plus the Apache-2.0 NAF upsampler (Comfy-Org/Pixal3D card, licence read 2026-12-17). The
+generators themselves are MIT. The DINOv3 License allows commercial use with no revenue or user cap and claims no
+outputs, but bars military, weapons and ITAR end uses, and anyone who redistributes the weights or a derivative
+must ship the licence text and show "Built with DINOv3". A game that ships only the meshes owes nothing by the
+text; a product that bundles the pipeline does. Read the licence of every file a workflow loads (encoders, VAEs,
+background removal), not only the generator's card.

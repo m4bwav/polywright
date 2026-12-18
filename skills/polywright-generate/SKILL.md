@@ -81,7 +81,7 @@ and FIBO 2.0 Edit are non-commercial, MOSS Image is Apache-2.0), or plain materi
 
 ## Licences (record per run)
 
-TRELLIS.2, Pixal3D, TripoSG, PartCrafter: MIT. Hunyuan3D open weights: Tencent community licence (not licensed
+TRELLIS.2, Pixal3D, TripoSG, PartCrafter: MIT (the ComfyUI template's DINOv3 image encoder is under Meta's DINOv3 License: references/generators.md, Licences of the files a template loads). Hunyuan3D open weights: Tencent community licence (not licensed
 in the EU, UK or South Korea; 1M MAU cap; outputs may not train other models). SF3D and SPAR3D: Stability
 community licence (free under USD 1M revenue). Hosted: the plan's terms. Research-only weights (PartPacker, Lyra,
 CHORD) stay out of anything shipped. Stores require AI disclosure (polywright routes reference).

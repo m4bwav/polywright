@@ -4,6 +4,10 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261217-1 · 2026-12-17 · DINOv3 licence on the TRELLIS.2/Pixal3D template; 2026-12 rerun (1.2.2)
+- because: L-004; harvest of Comfy-Org/Pixal3D
+- files: references/generators.md (rerun table, new section Licences of the files a template loads), SKILL.md Licences line, LEARNINGS.md L-004.
+
 ### C-20261213-2 · 2026-12-13 · Mechanical limbs: housing and rod split, origins at joints (1.2.0)
 - because: user request (technique harvest patch-wandering-house)
 - files: references/code-modeling.md, new section Mechanical limbs that move.
