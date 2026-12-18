@@ -56,3 +56,10 @@ Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-r
 - Sources: https://arxiv.org/abs/2612.00535
 - Magnitude: minor
 - Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-keepers.json)
+
+### R-20261218-1 · 2026-12-18 · 3D-DefectBench: A Controlled Factorial Study of Vision-Language Model Evaluation Pipelines for Fine-Grained 3D Asset Defects
+- Summary: Varying VLM, camera protocol, visual input and prompt schema over 84 judge designs, model choice dominated agreement with human defect labels; a compact six-view RGB render matched denser views and depth/normal channels, but the best of 12 VLMs still trailed trained humans and texture defects were judged worst. For polywright: default VLM mesh QA to six RGB views, ask for named binary defects (holes, texture seams, prompt mismatch), and keep a human look for texture problems.
+- Track: subject
+- Sources: https://arxiv.org/abs/2607.10826
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b1-keepers.json)
