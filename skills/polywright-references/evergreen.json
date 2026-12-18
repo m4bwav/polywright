@@ -14,14 +14,14 @@
   "topic": "Reference images, multi-view sets, turnarounds, textures and blockouts that 3D models are built from",
   "tier": "fast",
   "interval_days": 17.5,
-  "last_checked": "2026-11-15",
-  "next_due": "2026-12-03",
+  "last_checked": "2026-12-18",
+  "next_due": "2027-01-04",
   "verify_at_use": false,
   "volatile_claims": [],
   "contradiction": null,
   "events": [],
   "streak": {
-    "quiet": 1,
+    "quiet": 0,
     "pinned_min": 0,
     "pinned_max": 0,
     "vau_quiet": 0
@@ -44,12 +44,18 @@
       "m": 0.0,
       "interval_after": 17.5,
       "note": "Blender 5.3 / OrcaSlicer 2.5.1 sweep; cost: searches 1 · fetches 0 · tool calls 2 (shared 6/1/8 across 7)"
+    },
+    {
+      "date": "2026-12-18",
+      "m": 0.05,
+      "interval_after": 17.5,
+      "note": "quiet, no new multi-angle adapter; cost: searches 1 · fetches 0 · tool calls 1"
     }
   ],
   "counts": {
     "learnings": 1,
     "changes": 2,
-    "research": 4,
+    "research": 5,
     "tests": 6
   },
   "consolidate_every": 25,

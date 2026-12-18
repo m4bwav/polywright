@@ -38,5 +38,12 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 ## Findings log
 
+### R-20261218-1 · 2026-12-18 · Bambu Studio 2.9.1 to 2.9.2.65
+- summary: 2.9.1 (2026-11-03) went stable with the 2.8.3/2.8.4 beta features (monotonic sub-top default, conformal infill). 2.9.2 (2026-11-24) adds P3C and H2D mixed nozzle diameters and accepts decimal sparse infill density; 2.9.2.65 (2026-12-08) fixes a slicing crash after AMS filament sync and Windows 11 blocking the signature. Nothing in either notes the CLI. P1 firmware V01.10.00.15 public beta needs bridge firmware 01.09.01.00 first (lead, not confirmed here). Tooling: nothing new.
+- track: subject
+- sources: https://github.com/bambulab/BambuStudio/releases/tag/v02.09.02.62 ; https://github.com/bambulab/BambuStudio/releases/tag/v02.09.02.65
+- magnitude: 0.15
+- applied: none
+
 ### Findings to 2026-12-01
 - archived 2026-12-05: [ai-docs/archive/research-findings-all-skills-to-2026-12-01.md](../../ai-docs/archive/research-findings-all-skills-to-2026-12-01.md)

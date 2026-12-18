@@ -44,5 +44,12 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-capture-research.md).
 
+### R-20261218-1 · 2026-12-18 · Refresh check: quiet; AgentReconArena
+- summary: No RealityScan release after 2.1.1 (2026-04) or new COLMAP release found since 2026-11-15. Testing: AgentReconArena (arXiv 2612.15179) benchmarks VLM agents on 3D reconstruction inside Blender over MCP; a candidate harness for checking capture-route output, not adopted. Tooling: nothing new.
+- track: subject, testing
+- sources: https://dev.epicgames.com/documentation/en-us/realityscan/release-notes ; https://github.com/colmap/colmap/releases ; https://arxiv.org/abs/2612.15179
+- magnitude: 0.1
+- applied: none
+
 ### Findings to 2026-12-01
 - archived 2026-12-05: [ai-docs/archive/research-findings-all-skills-to-2026-12-01.md](../../ai-docs/archive/research-findings-all-skills-to-2026-12-01.md)
