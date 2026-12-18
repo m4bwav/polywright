@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.2.1 (2026-12-17)
+
+- polywright-references: step 4 names Comfy Tatami (Apache-2.0) for normal, height and AO from a texture photo, measured against `pw.py texture` on CC0 materials; roughness stays with `pw.py`.
+
 ## 1.2.0 (2026-12-13)
 
 - polywright-generate: code-modeling.md gains "Mechanical limbs that move" (housing and rod split for telescoping parts, origins at joints, joint stops). From a harvest of The Wandering House on patch.gg, method only.

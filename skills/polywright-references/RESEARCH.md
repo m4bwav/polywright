@@ -40,5 +40,11 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 ## Findings log
 
+### R-20261217-1 · 2026-12-17 · Comfy Tatami: PBR maps from a texture photo (measured)
+<!-- harvestwright: comfy-org-comfy-tatami https://huggingface.co/Comfy-Org/Comfy-Tatami tier A 2026-12-17 -->
+- Source: https://huggingface.co/Comfy-Org/Comfy-Tatami (Apache-2.0, Comfy Org): five LoRAs on Qwen-Image-Edit-2509, fine-tuned from Marigold v2, each using the conditioning and VAE of its base task (albedo, normals, depth log-stage2).
+- Measured by a harvest on shaded renders of CC0 materials with known maps (four ambientCG tuning materials, one held-out Poly Haven rock). Held-out: normal error 19.9 deg vs 24.0 for `pw.py texture`, height r 0.46 vs 0.24, AO r 0.61 (pw makes none), roughness r -0.59 vs 0.89. One tuning material (pitted ground) came out with height inverted (r -0.80).
+- Changed: SKILL.md step 4.
+
 ### Findings to 2026-12-01
 - archived 2026-12-05: [ai-docs/archive/research-findings-all-skills-to-2026-12-01.md](../../ai-docs/archive/research-findings-all-skills-to-2026-12-01.md)
