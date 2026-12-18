@@ -14,8 +14,8 @@
   "topic": "Imagined 3D models: open and hosted image-to-3D and text-to-3D generators, code and procedural modelling, AI texturing, licences",
   "tier": "fast",
   "interval_days": 7.0,
-  "last_checked": "2026-12-01",
-  "next_due": "2026-12-07",
+  "last_checked": "2026-12-18",
+  "next_due": "2026-12-24",
   "verify_at_use": false,
   "volatile_claims": [],
   "contradiction": null,
@@ -50,12 +50,18 @@
       "m": 0.3,
       "interval_after": 7.0,
       "note": "Rodin Gen-2.5 default creative + low-poly API; Hunyuan 3.6 hosted; cost: searches 3 (shared)"
+    },
+    {
+      "date": "2026-12-18",
+      "m": 0.05,
+      "interval_after": 7.0,
+      "note": "quiet; cost: searches 1 · fetches 0 · tool calls 1"
     }
   ],
   "counts": {
     "learnings": 1,
     "changes": 2,
-    "research": 5,
+    "research": 6,
     "tests": 6
   },
   "consolidate_every": 25,

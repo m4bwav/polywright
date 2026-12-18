@@ -47,6 +47,13 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-research.md).
 
+### R-20261218-2 · 2026-12-18 · Refresh check: quiet on routing; new agent benchmarks
+- summary: New Blender-agent benchmarks since 2026-12-01: AgentReconArena (arXiv 2612.15179, VLM agents reconstruct 3D in a sandboxed Blender driven over MCP), BlenderFaceBench (2611.36353), BlenderWorld (2610.23986, agents lean on 2D shortcuts). All back the existing claim that shape needs measurements plus visual critique; none changes routing. Blender MCP landscape: mcp-for-blender now ships on PyPI as blender-mcp 2.0.0; more third-party servers (dcc-mcp-blender, blender-studio-mcp, 220+ tools), none adopted. Blender 5.3: no remesh/Solidify/STL export change found; 5.2 LTS stays the target. Tooling: nothing to adopt.
+- track: testing, tooling
+- sources: https://arxiv.org/abs/2612.15179 ; https://arxiv.org/abs/2610.23986 ; https://pypi.org/project/blender-mcp/
+- magnitude: 0.15
+- applied: none (note)
+
 ### Findings to 2026-12-01
 - archived 2026-12-05: [ai-docs/archive/research-findings-all-skills-to-2026-12-01.md](../../ai-docs/archive/research-findings-all-skills-to-2026-12-01.md)
 

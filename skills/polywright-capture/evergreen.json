@@ -14,8 +14,8 @@
   "topic": "Real things and places into 3D: OSM and elevation places, photogrammetry, splats, scanners, measurements, scan cleanup",
   "tier": "moderate",
   "interval_days": 20.0,
-  "last_checked": "2026-11-15",
-  "next_due": "2026-12-03",
+  "last_checked": "2026-12-18",
+  "next_due": "2027-01-06",
   "verify_at_use": false,
   "volatile_claims": [],
   "contradiction": null,
@@ -38,12 +38,18 @@
       "m": 0.4,
       "interval_after": 20.0,
       "note": "Blender 5.3 / OrcaSlicer 2.5.1 sweep; cost: searches 1 · fetches 0 · tool calls 2 (shared 6/1/8 across 7)"
+    },
+    {
+      "date": "2026-12-18",
+      "m": 0.1,
+      "interval_after": 20.0,
+      "note": "quiet; AgentReconArena noted; cost: searches 1 · fetches 0 · tool calls 1"
     }
   ],
   "counts": {
     "learnings": 2,
     "changes": 2,
-    "research": 4,
+    "research": 5,
     "tests": 6
   },
   "consolidate_every": 25,

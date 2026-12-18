@@ -14,8 +14,8 @@
   "topic": "Making models printable: watertight solids, DfAM for FDM and resin, splitting, multi-colour 3MF, terrain and miniatures, slicer CLIs",
   "tier": "moderate",
   "interval_days": 20.0,
-  "last_checked": "2026-11-15",
-  "next_due": "2026-12-07",
+  "last_checked": "2026-12-18",
+  "next_due": "2027-01-05",
   "verify_at_use": false,
   "volatile_claims": [],
   "contradiction": null,
@@ -38,12 +38,18 @@
       "m": 0.3,
       "interval_after": 20.0,
       "note": "Blender 5.3 / OrcaSlicer 2.5.1 sweep; cost: searches 1 · fetches 0 · tool calls 2 (shared 6/1/8 across 7)"
+    },
+    {
+      "date": "2026-12-18",
+      "m": 0.15,
+      "interval_after": 20.0,
+      "note": "Bambu Studio 2.9.2/2.9.2.65 noted, no CLI change; cost: searches 2 · fetches 0 · tool calls 3"
     }
   ],
   "counts": {
     "learnings": 1,
     "changes": 3,
-    "research": 3,
+    "research": 4,
     "tests": 6
   },
   "consolidate_every": 25,

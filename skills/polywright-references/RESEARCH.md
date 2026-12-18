@@ -40,6 +40,13 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 ## Findings log
 
+### R-20261218-1 · 2026-12-18 · Refresh check: quiet
+- summary: No new multi-angle adapter since the last pass; Qwen-Image-Edit-2511 Multiple Angles LoRA (fal, 96 camera positions, trained on 3,000+ splat renders) and dx8152's 2509 LoRA (about 152k downloads a month) remain the references. Tooling: nothing new. Testing: nothing new.
+- track: subject, tooling
+- sources: https://huggingface.co/fal/Qwen-Image-Edit-2511-Multiple-Angles-LoRA ; https://huggingface.co/dx8152/qwen-edit-2509-multiple-angles
+- magnitude: 0.05
+- applied: none
+
 ### R-20261217-1 · 2026-12-17 · Comfy Tatami: PBR maps from a texture photo (measured)
 <!-- harvestwright: comfy-org-comfy-tatami https://huggingface.co/Comfy-Org/Comfy-Tatami tier A 2026-12-17 -->
 - Source: https://huggingface.co/Comfy-Org/Comfy-Tatami (Apache-2.0, Comfy Org): five LoRAs on Qwen-Image-Edit-2509, fine-tuned from Marigold v2, each using the conditioning and VAE of its base task (albedo, normals, depth log-stage2).

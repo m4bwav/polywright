@@ -14,14 +14,14 @@
   "topic": "Routing 3D model work for agents: brief, route choice (find, code, place, capture, generate), the asset contract and manifest, the inspect-render-check loop, pw.py",
   "tier": "fast",
   "interval_days": 14.0,
-  "last_checked": "2026-12-01",
-  "next_due": "2026-12-15",
+  "last_checked": "2026-12-18",
+  "next_due": "2026-12-31",
   "verify_at_use": false,
   "volatile_claims": [],
   "contradiction": null,
   "events": [],
   "streak": {
-    "quiet": 1,
+    "quiet": 0,
     "pinned_min": 0,
     "pinned_max": 0,
     "vau_quiet": 0
@@ -50,12 +50,18 @@
       "m": 0.0,
       "interval_after": 14.0,
       "note": "quiet; cost: searches 3 (shared) · fetches 0"
+    },
+    {
+      "date": "2026-12-18",
+      "m": 0.15,
+      "interval_after": 14.0,
+      "note": "new Blender-agent benchmarks, MCP landscape; no routing change; cost: searches 2 · fetches 0 · tool calls 3 (shared pass)"
     }
   ],
   "counts": {
     "learnings": 2,
     "changes": 2,
-    "research": 6,
+    "research": 7,
     "tests": 6
   },
   "consolidate_every": 25,
