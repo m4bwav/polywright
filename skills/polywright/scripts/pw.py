@@ -48,7 +48,7 @@ import urllib.request
 import uuid
 import zlib
 
-VERSION = "1.2.1"
+VERSION = "1.2.2"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BPY_SCRIPT = os.path.join(HERE, "pw_bpy.py")
 SCENE_SCRIPT = os.path.join(HERE, "pw_scene.py")
