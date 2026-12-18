@@ -77,6 +77,11 @@ To paint from a blockout's depth pass instead, MOSS-Image depth control in Comfy
 - Quick maps from a photo or albedo: `pw.py texture <img> --out refs/tex [--convention opengl|directx]`
   writes height, normal and roughness derived from luminance. Fine for props and terrain, wrong for measured
   materials. Normal maps: OpenGL (Y+) for Blender, Unity, Godot, glTF, three.js, Roblox; DirectX (Y-) for Unreal.
+- Better maps from a photo, with ComfyUI on a 16 GB card: Comfy Tatami (Comfy-Org/Comfy-Tatami on Hugging Face,
+  Apache-2.0; template "Comfy Tatami: Image to Material") writes base colour, normal, height, roughness and AO.
+  On a held-out CC0 rock it beat the luminance maps on normal (19.9 vs 24.0 deg) and height (r 0.46 vs 0.24) and
+  adds AO; its roughness lost (r -0.59 vs 0.89), so keep `pw.py texture` roughness. Check height against the
+  photo: pits can come out as bumps (R-20261217-1).
 - Baked light in a photo becomes baked light in the albedo: fix upstream with flat light, or add `--delight`
   (divides out broad gradients; sharp cast shadows stay, paint those out). Normal maps change shading only:
   silhouettes stay flat and big forms break at grazing angles, so model large forms and map only small detail.
