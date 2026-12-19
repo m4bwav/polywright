@@ -70,3 +70,17 @@ Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-r
 - Sources: https://arxiv.org/abs/2607.10826
 - Magnitude: minor
 - Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b1-keepers.json)
+
+### R-20261219-1 · 2026-12-19 · Sprint3D: Accelerating End-to-End 3D Asset Generation through Pipeline Optimization
+- Summary: Profiling a public image-to-3D pipeline: most latency is mesh post-processing after the networks, which can be cut heavily without retraining. For polywright: profile and speed up post-processing before chasing faster samplers.
+- Track: subject
+- Sources: https://arxiv.org/abs/2611.16701
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b2-keepers.json)
+
+### R-20261219-2 · 2026-12-19 · SimSure: Towards Behavior Guarantees for Interactive 3D Assets
+- Summary: Tests generated assets in physics simulation against a behaviour spec (doors stay shut, cabinet does not tip) and refines failures. For polywright: add a simulation check for interactive assets.
+- Track: subject
+- Sources: https://arxiv.org/abs/2612.04156
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b2-keepers.json)
