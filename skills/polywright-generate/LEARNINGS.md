@@ -21,12 +21,6 @@ Write an entry the moment a real signal happens: a user correction, the same err
 - Evidence: references/generators.md, Licences of the files a template loads; harvest notes technique-harvest comfy-org-pixal3d; bench 2026-12-17 (Pixal3D 148-459 s vs TRELLIS.2 287-744 s)
 - Scope: skill
 
-### L-003 · 2026-10-16 · TRELLIS.2 shapes small figures well but smears their painted markings and shifts their colour
-- archived 2026-12-01: [ai-docs/archive/learnings-2026-10-all-skills.md](../../ai-docs/archive/learnings-2026-10-all-skills.md)
-
-### L-002 · 2026-10-11 · Run templates as saved; Pixal3D output leans with the camera
-- archived 2026-12-01: [ai-docs/archive/learnings-2026-10-all-skills.md](../../ai-docs/archive/learnings-2026-10-all-skills.md)
-
-### L-001 · 2026-10-11 · ComfyUI has the TRELLIS.2 nodes but not their weights
-- archived 2026-12-01: [ai-docs/archive/learnings-2026-10-all-skills.md](../../ai-docs/archive/learnings-2026-10-all-skills.md)
-
+- L-003 · 2026-10-16 · TRELLIS.2 shapes small figures well but smears their painted markings and shifts their colour: [archived 2026-12-01](../../ai-docs/archive/learnings-2026-10-all-skills.md)
+- L-002 · 2026-10-11 · Run templates as saved; Pixal3D output leans with the camera: [archived 2026-12-01](../../ai-docs/archive/learnings-2026-10-all-skills.md)
+- L-001 · 2026-10-11 · ComfyUI has the TRELLIS.2 nodes but not their weights: [archived 2026-12-01](../../ai-docs/archive/learnings-2026-10-all-skills.md)

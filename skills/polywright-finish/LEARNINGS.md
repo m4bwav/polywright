@@ -6,9 +6,6 @@ Write an entry the moment a real signal happens: a user correction, the same err
 
 ## Active
 
-### L-001 · 2026-10-11 · Generated meshes have no UVs: Roblox check fails until unwrapped
-- archived 2026-12-01: [ai-docs/archive/learnings-2026-10-all-skills.md](../../ai-docs/archive/learnings-2026-10-all-skills.md)
-
-### L-002 · 2026-10-22 · A tiny broken fixture can be fixed by hand, so it tests the outcome, not the skill
-- archived 2026-12-01: [ai-docs/archive/learnings-2026-10-all-skills.md](../../ai-docs/archive/learnings-2026-10-all-skills.md)
+- L-001 · 2026-10-11 · Generated meshes have no UVs: Roblox check fails until unwrapped: [archived 2026-12-01](../../ai-docs/archive/learnings-2026-10-all-skills.md)
+- L-002 · 2026-10-22 · A tiny broken fixture can be fixed by hand, so it tests the outcome, not the skill: [archived 2026-12-01](../../ai-docs/archive/learnings-2026-10-all-skills.md)
 
