@@ -9,6 +9,7 @@ harvestwright: forma-contact-graph https://github.com/wrong-nebula/forma tier - 
 harvestwright: forma-ref-verify https://github.com/wrong-nebula/forma/tree/main/bench tier - 2026-12-04 (compare, written fresh)
 harvestwright: viz-verified-spec https://github.com/Aaryan1524/Visualize tier A 2026-12-05
 harvestwright: nvlabs-soma-x https://github.com/NVlabs/SOMA-X tier - 2026-12-14 (skin-fix, written fresh)
+harvestwright: geomeshy https://github.com/LucasLuchetta/GeoMeshy tier - 2026-12-22 (partdiff, written fresh)
 
 Run from the repository root: python tests/test_pw.py
 Pure-Python parts (geometry, file formats, manifest, check, an offline `place`) always run. Tests that need
@@ -2305,6 +2306,95 @@ class GenTest(unittest.TestCase):
         code, r = run("gen", "--image", self.image, "--workflow", graph, "--host", s.url, "--out", self.out)
         self.assertEqual(code, 1)
         self.assertIn("node 9 (SaveGLB): Required input is missing mesh", r["error"])
+
+
+class PartDiff(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp(prefix="pwtest_pd_")
+        self.addCleanup(shutil.rmtree, self.d, True)
+        self.old = self.glb("old.glb")
+
+    def glb(self, name, move=(), drop=(), extra=(), colour=(1, 0, 0), rename=None, edit=None):
+        meshes = []
+        for n, x in (("seat", 0), ("leg_a", 3), ("leg_b", 6)) + tuple(extra):
+            if n in drop:
+                continue
+            m = pw.Mesh((rename or {}).get(n, n), colour if n == "seat" else (0, 1, 0))
+            m.v, m.f = pw.prism([(x, 0), (x + 1, 0), (x + 1, 1), (x, 1)], 0, 1)
+            m.v = [(a, b, c + dict(move).get(n, 0)) for a, b, c in m.v]
+            if edit and n in edit:
+                edit[n](m)
+            meshes.append(m)
+        path = os.path.join(self.d, name)
+        pw.write_glb(path, meshes)
+        return path
+
+    def diff(self, new, *args):
+        code, r = run("partdiff", self.old, new, *args)
+        return code, [(e["part"], e["code"]) for e in r.get("errors", [])], r
+
+    def test_edit_inside_and_outside_its_scope(self):
+        new = self.glb("n.glb", move={"leg_a": .01})
+        code, errors, r = self.diff(new, "--allow-change", "leg_*")
+        self.assertEqual((code, errors, r["unchanged"]), (0, [], 2))
+        self.assertEqual([(c["part"], c["what"]) for c in r["changed"]], [("leg_a", ["geometry"])])
+        code, errors, r = self.diff(new, "--allow-change", "seat")
+        self.assertEqual((code, errors), (1, [("leg_a", "outside_scope")]))
+        self.assertEqual(r["warnings"], [{"part": "seat", "code": "allowed_but_unchanged"}])
+        self.assertEqual(self.diff(new)[0], 0)
+
+    def test_removed_added_renamed(self):
+        gone = self.glb("n.glb", drop=("leg_b",))
+        self.assertEqual(self.diff(gone)[:2], (1, [("leg_b", "removed")]))
+        self.assertEqual(self.diff(gone, "--allow-remove", "leg_b")[0], 0)
+        more = self.glb("n.glb", extra=(("lamp", 9),))
+        self.assertEqual(self.diff(more)[0], 0)
+        self.assertEqual(self.diff(more, "--allow-change", "seat")[1], [("lamp", "added")])
+        self.assertEqual(self.diff(more, "--allow-change", "lamp")[0], 0)
+        r = self.diff(self.glb("n.glb", rename={"leg_b": "leg_b.001"}))[2]
+        self.assertEqual(r["errors"], [{"part": "leg_b", "code": "removed", "same_mesh_as": "leg_b.001"}])
+
+    def test_order_and_rounding_are_no_change_but_winding_is(self):
+        def shuffled(m):
+            n = len(m.v)
+            m.v = [tuple(c + 1e-7 for c in p) for p in m.v[::-1]]
+            m.f = [tuple(n - 1 - i for i in f[1:] + f[:1]) for f in m.f[::-1]]
+
+        def flipped(m):
+            m.f[0] = m.f[0][::-1]
+        self.assertEqual(self.diff(self.glb("n.glb", edit={"seat": shuffled}))[2]["unchanged"], 3)
+        self.assertEqual(self.diff(self.glb("n.glb", edit={"seat": flipped}), "--allow-change", "leg_a")[1], [("seat", "outside_scope")])
+
+    def test_material_and_holes(self):
+        r = self.diff(self.glb("n.glb", colour=(1, 0, .5)))[2]
+        self.assertEqual([(c["part"], c["what"]) for c in r["changed"]], [("seat", ["material"])])
+        code, _, r = self.diff(self.glb("n.glb", edit={"seat": lambda m: m.f.__delitem__(slice(0, 6))}))
+        self.assertEqual((code, {w["code"] for w in r["warnings"]} >= {"triangle_loss", "open_edges_up"}), (0, True), r)
+
+    def test_node_transform_and_baked_transform_are_the_same_part(self):
+        js, bin_ = pw._glb_read(self.old)
+        js["nodes"][1]["translation"] = [0, 5, 0]
+        node, baked = os.path.join(self.d, "node.glb"), self.glb("baked.glb", move={"leg_a": 5})
+        pw._glb_write(node, js, bin_)
+        code, r = run("partdiff", node, baked)
+        self.assertEqual((code, r["unchanged"]), (0, 3), r)
+
+    def test_bad_input(self):
+        nan = self.glb("n.glb", move={"seat": float("nan")})
+        for args in ((nan,), (os.path.join(self.d, "none.glb"),), (self.old, "--tol", "0"), (self.old, "--tol", "nan")):
+            code, _, r = self.diff(*args)
+            self.assertTrue(code and r["error"], args)
+        with open(os.path.join(self.d, "cut.glb"), "wb") as f:
+            f.write(open(self.old, "rb").read()[:200])
+        self.assertEqual(self.diff(f.name)[0], 1)
+        self.assertEqual(self.diff(self.old, "--allow-change", "sead")[2]["warnings"], [{"pattern": "sead", "code": "matches_no_part"}])
+
+    @unittest.skipUnless(pw.backend(), "Blender not found")
+    def test_blender_round_trip_is_unchanged(self):
+        again = os.path.join(self.d, "again.blend")
+        self.assertEqual(run("convert", self.old, again)[0], 0)
+        code, _, r = self.diff(again, "--allow-change", "none")
+        self.assertEqual((code, r["read_with"], r["unchanged"]), (0, "blender", 3), r)
 
 
 if __name__ == "__main__":

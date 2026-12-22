@@ -17,7 +17,7 @@ commands that need it say so in the JSON when Blender is missing instead of cras
 Commands (python pw.py CMD --help; options and outputs: references/cli.md):
   doctor, inspect, render, light, snap, spritecam, sprite, framecam, scene, match, convert, lods, printable,
   union, 3mf, check, normalize, skin-fix, new, manifest, turnaround, mark, lineup, bpy, gen, place, crowd, duel,
-  camplan, overlaps, contacts, compare, critique, texture, uvpad, exposure
+  camplan, overlaps, contacts, compare, partdiff, critique, texture, uvpad, exposure
 
 Environment: POLYWRIGHT_BLENDER (path to blender), POLYWRIGHT_BPY_PYTHON (a Python with the bpy module),
 POLYWRIGHT_COMFYUI (comma-separated ComfyUI URLs, default http://127.0.0.1:8188).
@@ -27,9 +27,13 @@ POLYWRIGHT_COMFYUI (comma-separated ComfyUI URLs, default http://127.0.0.1:8188)
 # harvestwright: ts-mesh-export https://github.com/threestudio-project/threestudio/blob/main/threestudio/models/exporters/mesh_exporter.py tier - 2026-11-28 (uvpad)
 # harvestwright: viz-verified-spec https://github.com/Aaryan1524/Visualize tier A 2026-12-05 (specs)
 # harvestwright: 1ydut24 https://old.reddit.com/r/TopologyAI/comments/1ydut24/the_barrier_to_making_games_is_insanely_low_now_i/ tier - 2026-12-08 (check --spin, written fresh)
+# harvestwright: geomeshy https://github.com/LucasLuchetta/GeoMeshy tier - 2026-12-22 (partdiff, written fresh)
 import argparse
+import collections
+import fnmatch
 import glob
 import hashlib
+import itertools
 import json
 import math
 import os
@@ -3998,6 +4002,249 @@ def cmd_compare(a):
         res.update(ok=False, fails=fails)
     return emit(res, 1 if fails else 0)
 
+# -- partdiff (did an edit stay inside the parts it named?)
+# harvestwright: geomeshy https://github.com/LucasLuchetta/GeoMeshy tier - 2026-12-22 (ideas only, written fresh)
+
+PART_TOL = {"uv": 1e-4, "vertex colour": 0.004, "normals": 0.02}
+
+
+class Welder:
+    """Ids for points, equal when closer than tol. Neighbour cells are searched, so a value on a rounding edge
+    does not split the way it does with rounded coordinates."""
+    def __init__(self, tol):
+        self.tol, self.cells, self.pts, self.seen = tol, {}, [], {}
+
+    def id(self, p):
+        if p is None:
+            return -1
+        if p in self.seen:
+            return self.seen[p]
+        cell, tol = 4 * self.tol, self.tol
+        c = [math.floor(x / cell) for x in p]
+        near = [[k + d for d in (-1, 0, 1) if not d or (x - k * cell <= tol if d < 0 else (k + 1) * cell - x <= tol)] for x, k in zip(p, c)]
+        best = None
+        for key in itertools.product(*near):
+            for i in self.cells.get(key, ()):
+                d = math.dist(p, self.pts[i])
+                if d <= tol and (best is None or d < best[0]):
+                    best = (d, i)
+        if best is None:
+            best = (0, len(self.pts))
+            self.pts.append(p)
+            self.cells.setdefault(tuple(c), []).append(best[1])
+        self.seen[p] = best[1]
+        return best[1]
+
+
+def part_material(js, bin_, idx):
+    """What a glTF material looks like: factors with the spec's defaults filled in and a digest per texture."""
+    m = js["materials"][idx] if idx is not None else {}
+    pbr, ext = m.get("pbrMetallicRoughness", {}), m.get("extensions", {})
+    glow = ext.get("KHR_materials_emissive_strength", {}).get("emissiveStrength", 1.0)
+    look = {"base": pbr.get("baseColorFactor", [1, 1, 1, 1]), "metallic": pbr.get("metallicFactor", 1), "roughness": pbr.get("roughnessFactor", 1),
+            "emissive": [c * glow for c in m.get("emissiveFactor", [0, 0, 0])]}
+    look = {k: [round(float(x), 3) for x in v] if isinstance(v, list) else round(float(v), 3) for k, v in look.items()}
+    look["alpha"], look["double_sided"] = m.get("alphaMode", "OPAQUE"), bool(m.get("doubleSided"))
+    for slot, ref in (("base_map", pbr.get("baseColorTexture")), ("rough_map", pbr.get("metallicRoughnessTexture")),
+                      ("normal_map", m.get("normalTexture")), ("ao_map", m.get("occlusionTexture")), ("glow_map", m.get("emissiveTexture"))):
+        if not ref:
+            continue
+        t = js["textures"][ref["index"]]
+        src = t.get("source", next((e["source"] for e in t.get("extensions", {}).values() if "source" in e), None))
+        img = js["images"][src] if src is not None else {}
+        if "bufferView" in img:
+            bv = js["bufferViews"][img["bufferView"]]
+            o = bv.get("byteOffset", 0)
+            look[slot] = hashlib.sha256(bin_[o:o + bv["byteLength"]]).hexdigest()[:12]
+        else:
+            look[slot] = hashlib.sha256(str(img.get("uri")).encode()).hexdigest()[:12]
+    return look
+
+
+def gltf_parts(js, bin_):
+    """{part name: triangles in world space}. A part is a mesh node of the default scene; nodes that share a name
+    are one part. Each triangle is (corners, material index); a corner is (position, uv, colour, normal)."""
+    nodes, parts = js.get("nodes", []), {}
+    world, _ = _world_matrices(js)
+    eye = [[1.0 if i == j else 0.0 for j in range(4)] for i in range(4)]
+    for i in sorted(world):
+        n = nodes[i]
+        if "mesh" not in n:
+            continue
+        mesh, m = js["meshes"][n["mesh"]], eye if "skin" in n else world[i]
+        out = parts.setdefault(n.get("name") or mesh.get("name") or "node %d" % i, [])
+        a, b, c = [[m[r][k] for r in range(3)] for k in range(3)]
+        cof = [[u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]] for u, v in ((b, c), (c, a), (a, b))]
+        mirrored = sum(x * y for x, y in zip(a, cof[0])) < 0
+        for prim in mesh.get("primitives", []):
+            at = prim.get("attributes", {})
+            if prim.get("mode", 4) < 4 or "POSITION" not in at:
+                continue  # points and lines
+            pos = [tuple(_m_apply(m, p)) for p in _glb_accessor(js, bin_, at["POSITION"])]
+            cols = [_glb_accessor(js, bin_, at[k]) if k in at else [None] * len(pos) for k in ("TEXCOORD_0", "COLOR_0", "NORMAL")]
+            if "NORMAL" in at:
+                nn = [[sum(cof[k][r] * v[k] for k in range(3)) * (-1 if mirrored else 1) for r in range(3)] for v in cols[2]]
+                cols[2] = [tuple(x / (math.hypot(*v) or 1.0) for x in v) for v in nn]
+            cols[1] = [v and tuple(v[:3]) for v in cols[1]]
+            corners = list(zip(pos, *cols))
+            idx = [r[0] for r in _glb_accessor(js, bin_, prim["indices"])] if prim.get("indices") is not None else range(len(pos))
+            for t in range(0, len(idx) - 2, 3):
+                tri = [corners[idx[t + k]] for k in range(3)]
+                out.append((tri[::-1] if mirrored else tri, prim.get("material")))
+    return {k: v for k, v in parts.items() if v}
+
+
+def part_index(tris, weld):
+    """{triangle: [(material, corners)]}, whatever the vertex and face order: a triangle is its three point ids,
+    turned so the smallest comes first, which keeps the winding."""
+    out = {}
+    for tri, look in tris:
+        ids = [weld.id(c[0]) for c in tri]
+        s = min(range(3), key=lambda k: ids[k:] + ids[:k])
+        out.setdefault(tuple(ids[s:] + ids[:s]), []).append((look, tri[s:] + tri[:s]))
+    return out
+
+
+def part_changes(old, new):
+    """What differs between two indexed parts. Looks hang on the triangles, so moved triangles hide them."""
+    if {k: len(v) for k, v in old.items()} != {k: len(v) for k, v in new.items()}:
+        return ["geometry"]
+
+    def differs(x, y):
+        return ({"material"} if x[0] != y[0] else set()) | {w for k, (w, tol) in enumerate(PART_TOL.items(), 1) for c, d in zip(x[1], y[1])
+                                                if (c[k] is None) != (d[k] is None) or c[k] and math.dist(c[k], d[k]) > tol}
+    out = set()
+    for ids, rows in old.items():
+        if len(set(ids)) < 3:
+            continue  # no area, so its look is never seen, and exporters write any normal there
+        left = list(new[ids])
+        for x in rows:  # more than one row only for doubled faces: take the closest twin
+            best = min(range(len(left)), key=lambda i: len(differs(x, left[i])))
+            out |= differs(x, left.pop(best))
+    return sorted(out)
+
+
+def part_facts(tris, index):
+    edges, up = collections.Counter(), {}
+
+    def find(x):
+        while up.setdefault(x, x) != x:
+            up[x] = x = up[up[x]]
+        return x
+    for (a, b, c), rows in index.items():
+        for e in ((a, b), (b, c), (c, a)):
+            if e[0] != e[1]:
+                edges[min(e), max(e)] += len(rows)
+        up[find(a)] = find(b)
+        up[find(b)] = find(c)
+    axes = list(zip(*(c[0] for tri, _ in tris for c in tri)))
+    return {"tris": len(tris), "open_edges": sum(1 for n in edges.values() if n == 1), "nonmanifold_edges": sum(1 for n in edges.values() if n > 2),
+            "shells": len({find(x) for x in list(up)}), "min": [round(min(v), 4) for v in axes], "max": [round(max(v), 4) for v in axes]}
+
+
+def load_parts(paths, tmp):
+    """Both files as (json, binary). When either is not a plain glTF (.blend, .fbx, .obj, Draco, meshopt, strips),
+    Blender re-exports both, so an exporter's own habits never count as a change."""
+    out = []
+    try:
+        for p in paths:
+            js, bin_ = _glb_read(p) if os.path.splitext(p)[1].lower() in (".glb", ".gltf") else (None, b"")
+            packed = js and {"KHR_draco_mesh_compression", "EXT_meshopt_compression"} & set(js.get("extensionsUsed", []))
+            odd = js and (len(js.get("buffers", [])) > 1 or any("sparse" in x for x in js.get("accessors", [])) or
+                          any(pr.get("mode", 4) > 4 for m in js.get("meshes", []) for pr in m.get("primitives", [])))
+            if not js or packed or odd:
+                break
+            out.append((js, bin_))
+        else:
+            return out, "stdlib"
+    except (ValueError, KeyError, IndexError, struct.error) as e:
+        raise ValueError("cannot read %s: %s" % (p, e))
+    if not backend():
+        raise ValueError("%s needs Blender to read (pw.py doctor); without it partdiff takes plain .glb and .gltf" % p)
+    out = []
+    for i, p in enumerate(paths):
+        g = os.path.join(tmp, "%d.glb" % i)
+        res = bpy_action("convert", {"file": os.path.abspath(p), "out": g})
+        if not res.get("ok"):
+            raise ValueError("%s: %s" % (p, res.get("error")))
+        out.append(_glb_read(g))
+    return out, "blender"
+
+
+def cmd_partdiff(a):
+    for p in (a.before, a.after):
+        if not os.path.isfile(p):
+            return emit({"ok": False, "error": "file not found: %s" % p}, 1)
+    if a.tol is not None and not 0 < a.tol < math.inf:
+        return emit({"ok": False, "error": "--tol must be a positive number"}, 2)
+    tmp = tempfile.mkdtemp(prefix="pw_partdiff_")
+    try:
+        files, how = load_parts([a.before, a.after], tmp)
+        old, new = [gltf_parts(*f) for f in files]
+    except (ValueError, KeyError, IndexError, struct.error, OSError) as e:
+        return emit({"ok": False, "error": str(e) or type(e).__name__}, 1)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    for path, parts in ((a.before, old), (a.after, new)):
+        if not parts:
+            return emit({"ok": False, "error": "%s: no mesh parts found" % path}, 1)
+    for path, parts in ((a.before, old), (a.after, new)):
+        bad = [n for n, tris in parts.items() if not all(math.isfinite(x) for tri, _ in tris for c in tri for v in c if v for x in v)]
+        if bad:
+            return emit({"ok": False, "error": "%s: NaN or infinite vertex values in %s" % (path, ", ".join(bad))}, 1)
+    span = max(abs(x) for parts in (old, new) for tris in parts.values() for tri, _ in tris for c in tri for x in c[0])
+    tol = a.tol or max(4e-6 * span, 1e-12)
+    weld = Welder(tol)
+    for (js, bin_), parts in zip(files, (old, new)):
+        looks = {i: json.dumps(part_material(js, bin_, i), sort_keys=True) for i in {m for tris in parts.values() for _, m in tris}}
+        for tris in parts.values():
+            tris[:] = [(tri, looks[m]) for tri, m in tris]
+    same = {n for n in old if old[n] == new.get(n)}  # an untouched part is usually equal number for number
+    ko, kn = [{n: None if n in same else part_index(tris, weld) for n, tris in parts.items()} for parts in (old, new)]
+
+    def listed(name, patterns):
+        return any(name == p or fnmatch.fnmatchcase(name, p) for p in patterns)
+    scoped = bool(a.allow_change)
+    changed, errors, warnings = [], [], []
+    gone, added = sorted(set(ko) - set(kn)), sorted(set(kn) - set(ko))
+    for n in gone:
+        twin = next((x for x in added if part_changes(ko[n], kn[x]) != ["geometry"]), None)
+        if not listed(n, a.allow_remove):
+            errors.append(dict({"part": n, "code": "removed"}, **({"same_mesh_as": twin} if twin else {})))
+    for n in added:
+        if scoped and not listed(n, a.allow_change):
+            errors.append({"part": n, "code": "added"})
+    for n in sorted(set(ko) & set(kn)):
+        what = [] if n in same else part_changes(ko[n], kn[n])
+        if not what:
+            if scoped and listed(n, a.allow_change):
+                warnings.append({"part": n, "code": "allowed_but_unchanged"})
+            continue
+        row = {"part": n, "what": what}
+        if "geometry" in what:
+            fo, fn = part_facts(old[n], ko[n]), part_facts(new[n], kn[n])
+            row.update({k: [fo[k], fn[k]] for k in fo if fo[k] != fn[k]})
+            if fn["tris"] < fo["tris"] * a.min_tris_ratio:
+                warnings.append({"part": n, "code": "triangle_loss", "before": fo["tris"], "after": fn["tris"]})
+            warnings += [{"part": n, "code": k + "_up", "before": fo[k], "after": fn[k]}
+                         for k in ("open_edges", "nonmanifold_edges", "shells") if fn[k] > fo[k]]
+        changed.append(row)
+        if scoped and not listed(n, a.allow_change):
+            errors.append({"part": n, "code": "outside_scope", "what": what})
+    warnings += [{"pattern": p, "code": "matches_no_part"} for p in a.allow_change + a.allow_remove
+                 if not any(listed(n, [p]) for n in set(ko) | set(kn))]
+    res = {"ok": not errors, "read_with": how, "tol": tol, "scope": a.allow_change or "any part may change", "parts": [len(ko), len(kn)],
+           "unchanged": len(set(ko) & set(kn)) - len(changed), "changed": changed, "added": added, "removed": gone,
+           "errors": errors, "warnings": warnings}
+    skipped = sorted({w for js, _ in files for k, w in (("skins", "skin weights and joints"), ("animations", "animation")) if js.get(k)} |
+                     {"morph targets" for js, _ in files for m in js.get("meshes", []) for p in m.get("primitives", []) if p.get("targets")})
+    if skipped:
+        res["not_compared"] = skipped
+    if errors:
+        res["next"] = "restore the listed parts from the previous version, or name them with --allow-change / --allow-remove if the change was meant"
+    return emit(res, 1 if errors else 0)
+
+
 # -- critique (region diff against references)
 # Idea from a technique harvest of a Reddit post on self-reviewing Blender assets (blender-asset-studio, MIT,
 # new-experement): pair every region as reference -> model -> difference -> fix, and cap the fix rounds while
@@ -4963,6 +5210,14 @@ def main(argv=None):
     p.add_argument("--max-h99-rel", type=float, help="exit 1 above this share of the ref's box diagonal")
     p.add_argument("--min-iou", type=float, help="exit 1 under this IoU")
     p.set_defaults(fn=cmd_compare)
+    p = sub.add_parser("partdiff", help="two versions of one model, part by part: what changed, and exit 1 when a part outside --allow-change did (no Blender for .glb)")
+    p.add_argument("before")
+    p.add_argument("after")
+    p.add_argument("--allow-change", action="append", default=[], metavar="PART", help="a part this edit may change or add; exact name or a pattern (leg_*); repeat. Without it any part may change")
+    p.add_argument("--allow-remove", action="append", default=[], metavar="PART", help="a part this edit may remove; a removal always fails otherwise")
+    p.add_argument("--tol", type=float, help="how far two points may differ and still be the same, in model units (default 4e-6 of the largest coordinate: 7 microns on a 1.8 m bench)")
+    p.add_argument("--min-tris-ratio", type=float, default=0.6, help="warn when a changed part keeps less than this share of its triangles")
+    p.set_defaults(fn=cmd_partdiff)
     p = sub.add_parser("critique", help="region-by-region diff of a model's renders against reference images, worst regions first, fix rounds capped in a ledger")
     p.add_argument("model", nargs="?", help="the model to render (any file pw.py render reads); optional with --renders")
     p.add_argument("--ref", action="append", default=[], help="VIEW=IMAGE, a reference picture for one view (front, back, right, left, top, bottom, iso, iso_back); repeat per view")

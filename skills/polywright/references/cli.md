@@ -26,6 +26,7 @@ each object, so it can miss a single flipped face. Use `--topology` for `winding
 | `POLYWRIGHT_BPY_PYTHON` | a Python that can `import bpy` (the PyPI `bpy` wheel needs exactly the Python Blender bundles: 3.13 for 5.2) |
 | `POLYWRIGHT_COMFYUI` | comma-separated ComfyUI URLs for `gen`; default `http://127.0.0.1:8188` |
 
+<!-- harvestwright: geomeshy https://github.com/LucasLuchetta/GeoMeshy tier - 2026-12-22 (partdiff) -->
 ## Commands
 
 Fuller rows: ai-docs/notes/2026-12-04-cli-long-rows.md (repository).
@@ -69,8 +70,17 @@ Options and defaults: `pw.py <command> --help`.
 | `contacts` | trimesh, manifold3d | part pairs: intersecting, contact, near-gap or disjoint, with gaps; floating parts |
 | `specs` | none (trimesh or Blender for counts) | size and counts vs brief.md's `## Verified specs` lines (`- name: value [m] [+-N%] \| source`); unsourced spec fails |
 | `compare` | trimesh, manifold3d | model vs reference mesh: Chamfer, Hausdorff-99, volume IoU; optional gates |
+| `partdiff OLD NEW` | nothing for .glb and .gltf, else Blender | what an edit changed, part by part; `--allow-change PART` (name or `leg_*`, repeat) and `--allow-remove PART` make any other change exit 1; vertex order, seams and re-exports do not count |
 
 ## Reading results
+
+- `partdiff` names a part by its glTF node (Blender object). `changed[].what`: `geometry` (triangles, sizes, open edges as
+  `[before, after]`), or on unmoved triangles `material`, `uv`, `vertex colour`, `normals`. A part whose triangles moved
+  gets only `geometry`: look at its material yourself. `errors` (exit 1): `outside_scope`, `added`, `removed`
+  (`same_mesh_as` means renamed). `warnings` never fail: `allowed_but_unchanged` (the edit did nothing), `triangle_loss`,
+  `open_edges_up`, `matches_no_part` (a mistyped name).
+  Trust it for "did this part change". It cannot judge whether a change is good, and it skips what `not_compared`
+  lists (skin weights, animation, morph targets) and texture files beside a `.gltf`, which compare by name.
 
 - `ok: false` always carries `error`; Blender failures add `log` or `traceback` (condensed).
 - `inspect` sizes are Blender units: metres unless the source used other units. An STL in millimetres reads
