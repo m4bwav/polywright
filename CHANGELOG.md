@@ -2,6 +2,11 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.2.3 (2026-12-22)
+
+- `pw.py gen` copes with a busy ComfyUI. One unanswered request no longer ends the run: it is asked again, and no graph is queued twice. `--timeout` counts from the start of the job, so time behind other jobs no longer uses it up.
+- A job that failed is reported with the node and its message, and a server that stopped or was restarted within a minute. The round trip is in the new `scripts/comfy_queue.py`, with its own tests.
+
 ## 1.2.2 (2026-12-17)
 
 - polywright-generate: the TRELLIS.2/Pixal3D ComfyUI template loads a DINOv3 encoder under Meta's DINOv3 License (commercial use allowed; no military or weapons use; a "Built with DINOv3" notice when redistributing the weights). Rerun of both models on four images: Pixal3D faster and lighter, TRELLIS.2 stays the default.

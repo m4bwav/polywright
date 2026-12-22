@@ -4,6 +4,10 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `C-YYYYMMDD-n · date · summary`, then `because:`, `files:` and what changed.
 
+### C-20261222-1 · 2026-12-22 · `gen` waits for a busy ComfyUI (1.2.3)
+- because: L-005 in [polywright-generate](../polywright-generate/LEARNINGS.md)
+- files: scripts/pw.py (`comfy_run`, `comfy_upload`, `comfy_fetch`), scripts/comfy_queue.py (new), tests/test_pw.py, tests/test_comfy_queue.py (new). No skill text changed.
+
 ### C-20261205-1 · 2026-12-05 · size budget
 - because: user request (installed folder red)
 - files: SKILL.md, references/pictures-from-models.md (new), MAINTENANCE.md.
