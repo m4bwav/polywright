@@ -25,6 +25,8 @@ jobs:
         run: python tests/check_skills.py
       - name: pw.py tests (Blender parts skip without Blender)
         run: python tests/test_pw.py
+      - name: the wait for a busy ComfyUI, against a stand-in server
+        run: python tests/test_comfy_queue.py
   blender:
     runs-on: ubuntu-24.04
     steps:

@@ -2,15 +2,15 @@
 
 Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with the reason. Reasons cite findings in [RESEARCH.md](RESEARCH.md) (`R-`), lessons in [LEARNINGS.md](LEARNINGS.md) (`L-`), and test runs in [TESTS.md](TESTS.md) (`T-`). State in `evergreen.json`. Protocol: MAINTENANCE.md.
 
-Entry shape: `### C-20261205-1 · 2026-12-05 · texture recipes split out
-- because: user request (size budget)
-- files: SKILL.md, references/bpy-recipes-texture.md (new), references/bpy-recipes-motion.md.
-
-### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
+Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
 ### C-20261212-1 · 2026-12-12 · toon_light.py (5.3 Material Lighting nodes)
 - because: R-20261212-1 (harvest rd-blender-lighting-nodes)
 - files: scripts/toon_light.py (new), SKILL.md (scenes line), tests/test_toon_light.py (repo root)
+
+### C-20261205-1 · 2026-12-05 · texture recipes split out
+- because: user request (size budget)
+- files: SKILL.md, references/bpy-recipes-texture.md (new), references/bpy-recipes-motion.md.
 
 ### C-20261203-1 · 2026-12-03 · point at pw.py exposure
 - because: harvest escapement (MIT)

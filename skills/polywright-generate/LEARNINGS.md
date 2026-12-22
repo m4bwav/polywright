@@ -6,6 +6,14 @@ Write an entry the moment a real signal happens: a user correction, the same err
 
 ## Active
 
+### L-005 · 2026-12-22 · Read a job's status and its place in the queue, not only its outputs
+- Trigger: `pw.py gen` polled ComfyUI's `/history` with a plain request in a loop. One poll that a loading server did not answer ended a run of up to an hour, while the job went on, and time behind another program's job used up `--timeout`. Sibling plugins had the same loop with other gaps.
+- Hypothesis: such a loop looks finished after the first good run, and every copy learns the busy cases separately
+- Rule: queue, wait, upload and download only through `../polywright/scripts/comfy_queue.py`. Its copies in the sibling plugins are kept equal, and so is its test file
+- Evidence: tests/test_comfy_queue.py; tried on a real server behind another render: 97 seconds in the queue with a 60 second limit, and the file came back
+- Scope: skill
+- Status: active · helpful 0 · harmful 0 · last_confirmed 2026-12-22
+
 ### L-004 · 2026-12-17 · An MIT model card does not cover the encoder the workflow loads
 - Trigger: harvest of Comfy-Org/Pixal3D: the card says MIT, but its `dino_v3_L_naf_fp32` file is Meta DINOv3 and the TRELLIS.2 branch of the same template loads it too
 - Hypothesis: repackaged ComfyUI bundles merge third-party encoders whose licence differs from the headline one

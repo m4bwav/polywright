@@ -42,13 +42,12 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
 import zlib
 
-VERSION = "1.2.2"
+VERSION = "1.2.3"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BPY_SCRIPT = os.path.join(HERE, "pw_bpy.py")
 SCENE_SCRIPT = os.path.join(HERE, "pw_scene.py")
@@ -1996,13 +1995,16 @@ HY_MV = ["hunyuan3d-dit-v2-mv.safetensors", "hunyuan3d-dit-v2-mv-turbo.safetenso
 
 
 def comfy_upload(host, path):
-    name = "pw_%s_%s" % (uuid.uuid4().hex[:8], os.path.basename(path))
-    boundary = uuid.uuid4().hex
-    data = open(path, "rb").read()
-    body = ("--%s\r\nContent-Disposition: form-data; name=\"image\"; filename=\"%s\"\r\nContent-Type: image/png\r\n\r\n" % (boundary, name)).encode() \
-        + data + ("\r\n--%s--\r\n" % boundary).encode()
-    return http_json(host + "/upload/image", data=body, timeout=120,
-                     headers={"Content-Type": "multipart/form-data; boundary=%s" % boundary})["name"]
+    import comfy_queue as cq
+    with open(path, "rb") as f:
+        return cq.upload(host, "pw_%s_%s" % (uuid.uuid4().hex[:8], os.path.basename(path)), f.read())
+
+
+def comfy_fetch(host, file, dest):
+    import comfy_queue as cq
+    data = cq.fetch(host, file, timeout=300)
+    with open(dest, "wb") as f:
+        f.write(data)
 
 
 def hunyuan_graph(ckpt, views, seed, steps, octree, prefix, cfg=5.0):
@@ -2054,30 +2056,9 @@ def prep_image(path, tmpdir):
 
 
 def comfy_run(host, graph, timeout):
-    try:
-        res = http_json(host + "/prompt", data=json.dumps({"prompt": graph, "client_id": "polywright"}).encode(), timeout=60,
-                        headers={"Content-Type": "application/json"})
-    except urllib.error.HTTPError as e:  # ComfyUI explains a rejected graph in the body
-        body = e.read().decode("utf-8", "replace")
-        try:
-            body = json.loads(body)
-            body = {"error": body.get("error"), "node_errors": body.get("node_errors")}
-        except ValueError:
-            pass
-        raise RuntimeError("graph rejected (HTTP %d): %s" % (e.code, json.dumps(body)[:1500]))
-    if res.get("node_errors"):
-        raise RuntimeError("graph rejected: %s" % json.dumps(res["node_errors"])[:600])
-    pid = res["prompt_id"]
-    t0 = time.time()
-    while time.time() - t0 < timeout:
-        h = http_json("%s/history/%s" % (host, pid), timeout=30)
-        if pid in h:
-            st = h[pid].get("status", {})
-            if st.get("status_str") == "error":
-                raise RuntimeError("ComfyUI error: %s" % json.dumps(st.get("messages", []))[-800:])
-            return h[pid]["outputs"]
-        time.sleep(3)
-    raise RuntimeError("timed out after %ds waiting for ComfyUI" % timeout)
+    """The outputs of a finished job, by node. The timeout runs from the job's start, not from its place in the queue."""
+    import comfy_queue as cq
+    return cq.run(host, graph, timeout, "polywright")["outputs"]
 
 
 def apply_sets(graph, sets, uploaded):
@@ -2183,7 +2164,8 @@ def ui_to_api(ui, info, drop_previews=True):
 def run_workflow(a):
     """Any ComfyUI workflow: API format (Workflow > Export (API)) or the editor's own format (a template, a saved
     workflow), converted with ui_to_api. The image goes into every LoadImage node unless --set says otherwise."""
-    graph = json.load(open(a.workflow, encoding="utf-8"))
+    with open(a.workflow, encoding="utf-8") as f:
+        graph = json.load(f)
     ui = graph if ("nodes" in graph and "links" in graph) else None
     host, tried = None, []
     for h in comfy_hosts(a.host):
@@ -2230,10 +2212,8 @@ def run_workflow(a):
     os.makedirs(out_dir, exist_ok=True)
     saved = []
     for i, f0 in enumerate(files):
-        url = "%s/view?%s" % (host, urllib.parse.urlencode({"filename": f0["filename"], "subfolder": f0.get("subfolder", ""), "type": f0.get("type", "output")}))
         dest = os.path.abspath(a.out) if i == 0 else os.path.join(out_dir, "%s_%d%s" % (os.path.splitext(os.path.basename(a.out))[0], i, os.path.splitext(f0["filename"])[1]))
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=300) as r:
-            open(dest, "wb").write(r.read())
+        comfy_fetch(host, f0, dest)
         saved.append(dest)
     res = {"ok": True, "out": saved[0], "all_outputs": saved, "host": host, "workflow": os.path.abspath(a.workflow), "sets": sets,
            "seconds": round(time.time() - t0, 1), "next": "inspect and render; record the model and its licence with pw.py manifest"}
@@ -2286,11 +2266,8 @@ def cmd_gen(a):
     files = [f for o in outputs.values() for v in o.values() if isinstance(v, list) for f in v if isinstance(f, dict) and str(f.get("filename", "")).endswith(".glb")]
     if not files:
         return emit({"ok": False, "error": "no .glb in the outputs", "outputs": str(outputs)[:400]}, 1)
-    f0 = files[0]
-    url = "%s/view?%s" % (host, urllib.parse.urlencode({"filename": f0["filename"], "subfolder": f0.get("subfolder", ""), "type": f0.get("type", "output")}))
     os.makedirs(os.path.dirname(os.path.abspath(a.out)) or ".", exist_ok=True)
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=300) as r:
-        open(a.out, "wb").write(r.read())
+    comfy_fetch(host, files[0], a.out)
     shutil.rmtree(tmp, ignore_errors=True)
     res = {"ok": True, "out": os.path.abspath(a.out), "host": host, "checkpoint": ckpt, "mode": "multi-view" if multi else "single-view",
            "views": list(views), "prep": notes, "seed": seed, "steps": steps, "octree": a.octree, "seconds": round(time.time() - t0, 1),
@@ -4872,7 +4849,7 @@ def main(argv=None):
     p.add_argument("--octree", type=int, default=256)
     p.add_argument("--seed", type=int)
     p.add_argument("--no-prep", action="store_true")
-    p.add_argument("--timeout", type=int, default=3600)
+    p.add_argument("--timeout", type=int, default=3600, help="seconds from the start of the job; time behind other jobs is not counted")
     p.add_argument("--workflow", help="any ComfyUI workflow in API format (TRELLIS.2, Pixal3D, ...) instead of the built-in Hunyuan3D-2 graph")
     p.add_argument("--save-api", help="also write the graph as sent (API format), e.g. after converting a UI workflow")
     p.add_argument("--set", action="append", help="NODE.input=VALUE (node id or class_type; @file uploads an image); repeatable")

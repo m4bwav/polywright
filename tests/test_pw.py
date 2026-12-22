@@ -27,8 +27,9 @@ import unittest
 import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "skills", "polywright", "scripts"))
+sys.path[:0] = [os.path.join(ROOT, "skills", "polywright", "scripts"), os.path.join(ROOT, "tests")]
 import pw  # noqa: E402
+from test_comfy_queue import Server, done, failed  # noqa: E402
 
 FIX = os.path.join(ROOT, "tests", "fixtures")
 
@@ -2257,6 +2258,53 @@ class SpecsTest(unittest.TestCase):
         code, out = run("specs", self.box(4.0, 1.84, 1.49), "--specs", self.brief)
         self.assertEqual(code, 1)
         self.assertEqual(sum(r["status"] == "fail" for r in out["results"]), 3)
+
+
+class GenTest(unittest.TestCase):
+    """`gen` against a stand-in ComfyUI; the waiting itself is tested in test_comfy_queue.py."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d, True)
+        self.image = os.path.join(self.d, "cup.png")
+        self.out = os.path.join(self.d, "made", "cup.glb")
+        with open(self.image, "wb") as f:
+            f.write(b"pixels")
+
+    def serve(self, **settings):
+        s = Server(**settings)
+        self.addCleanup(s.close)
+        return s
+
+    def test_gen_saves_the_model(self):
+        s = self.serve(pages={"models/checkpoints": pw.HY_SINGLE}, entry=done("gen_1.glb", kind="3d"), files={"gen_1.glb": b"glTF"})
+        code, r = run("gen", "--image", self.image, "--no-prep", "--seed", "4", "--host", s.url, "--out", self.out)
+        self.assertEqual(code, 0, r)
+        with open(self.out, "rb") as f:
+            self.assertEqual(f.read(), b"glTF")
+        sent = [n["inputs"]["image"] for n in s.graphs[0].values() if n["class_type"] == "LoadImage"]
+        self.assertEqual([s.files[name] for name in sent], [b"pixels"])
+        self.assertEqual((r["seed"], r["checkpoint"]), (4, pw.HY_SINGLE[0]))
+
+    def test_gen_passes_on_why_a_job_failed(self):
+        s = self.serve(pages={"models/checkpoints": pw.HY_SINGLE}, entry=failed(node_type="VAEDecodeHunyuan3D", exception_message="Allocation on device"))
+        code, r = run("gen", "--image", self.image, "--no-prep", "--host", s.url, "--out", self.out)
+        self.assertEqual((code, r["ok"]), (1, False))
+        self.assertIn("VAEDecodeHunyuan3D: Allocation on device", r["error"])
+
+    def test_a_workflow_keeps_every_model_file(self):
+        graph = os.path.join(self.d, "wf.json")
+        with open(graph, "w", encoding="utf-8") as f:
+            json.dump({"1": {"class_type": "LoadImage", "inputs": {"image": "x"}}, "9": {"class_type": "SaveGLB", "inputs": {"mesh": ["1", 0]}}}, f)
+        entry = dict(done(), outputs={"9": {"3d": [{"filename": "a.glb"}, {"filename": "b.ply"}], "images": [{"filename": "a.png"}]}})
+        s = self.serve(pages={"object_info": {"LoadImage": {}, "SaveGLB": {}}}, entry=entry, files={"a.glb": b"one", "b.ply": b"two"})
+        code, r = run("gen", "--image", self.image, "--workflow", graph, "--host", s.url, "--out", self.out)
+        self.assertEqual(code, 0, r)
+        self.assertEqual([os.path.basename(p) for p in r["all_outputs"]], ["cup.glb", "cup_1.ply"])
+        s.node_errors = {"9": {"class_type": "SaveGLB", "errors": [{"message": "Required input is missing", "details": "mesh"}]}}
+        code, r = run("gen", "--image", self.image, "--workflow", graph, "--host", s.url, "--out", self.out)
+        self.assertEqual(code, 1)
+        self.assertIn("node 9 (SaveGLB): Required input is missing mesh", r["error"])
 
 
 if __name__ == "__main__":
