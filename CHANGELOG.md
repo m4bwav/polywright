@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.3.1 (2026-12-23)
+
+- `pw.py printable` keeps the height you ask for. The flat base came off it: a 28 mm figure was printed 27.4 mm high, and 26 mm with `--base-cut-mm 2`. Width and depth were right.
+
 ## 1.3.0 (2026-12-23)
 
 - `pw.py partdiff OLD NEW --allow-change PART` lists what changed between two versions of a model, part by part, and exits 1 when anything outside the named parts moved, was added or is gone. For the case that an agent fixes one part by rerunning its build script. `.glb` and `.gltf` need no Blender (#132).

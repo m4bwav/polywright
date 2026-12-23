@@ -25,7 +25,7 @@ python ../polywright/scripts/pw.py printable in.glb out/model.stl --size-mm 120 
     [--wall-mm 1.0] [--voxel-mm 0.2] [--base-cut-mm 0.6] [--drop interior,glass_inner] [--blend work/print.blend]
 ```
 
-What it does: drops named parts, flattens the hierarchy, scales to `--size-mm`, gives open shells a wall
+What it does: drops named parts, flattens the hierarchy, scales to `--size-mm` (the printed size, flat base included), gives open shells a wall
 (inward, even offset off: even offset makes spikes), voxel-remeshes everything into one closed surface, keeps
 the largest part, fills a hollow shell's inside (below), clamps a flat base, decimates, cleans. Voxel size defaults to size/500; smaller keeps
 detail and costs memory as (size/voxel)^3. Tested 2026-10-11: a generated 405k-triangle fountain with 3,048

@@ -52,7 +52,7 @@ import urllib.request
 import uuid
 import zlib
 
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BPY_SCRIPT = os.path.join(HERE, "pw_bpy.py")
 SCENE_SCRIPT = os.path.join(HERE, "pw_scene.py")
@@ -5095,11 +5095,11 @@ def main(argv=None):
     p = sub.add_parser("printable", help="any mesh to one watertight solid in mm")
     p.add_argument("input")
     p.add_argument("output")
-    p.add_argument("--size-mm", type=float, default=100.0)
+    p.add_argument("--size-mm", type=float, default=100.0, help="the printed size along --size-axis, flat base included (default 100)")
     p.add_argument("--size-axis", choices=["longest", "height", "width", "depth"], default="longest")
     p.add_argument("--wall-mm", type=float, default=1.0, help="thickness given to open surfaces before remeshing")
     p.add_argument("--voxel-mm", type=float, help="remesh voxel; default size/500")
-    p.add_argument("--base-cut-mm", type=float, default=0.6)
+    p.add_argument("--base-cut-mm", type=float, default=0.6, help="how much of the underside is cut to a flat base (default 0.6); a height asked for stays")
     p.add_argument("--max-tris", type=int, default=400000)
     p.add_argument("--drop", help="comma-separated name or material substrings to delete first")
     p.add_argument("--up", choices=["z", "y"], default="z", help="y: source is Y-up and was not rotated on import")
