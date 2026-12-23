@@ -45,7 +45,7 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-blender-research.md).
 
 ### R-20261218-1 · 2026-12-18 · Blender 5.3 and MCP bridges
-- summary: Blender 5.3 is out (about 2026-11-11): Vulkan is now the default backend on Windows (not ARM) and Linux, plus the new gpu.capabilities.ray_query_support_get(); no change to remesh, Solidify or STL export was found, so 5.2 LTS stays the tested target and the recipes stand. mcp-for-blender is now published on PyPI as blender-mcp 2.0.0 (renamed); dcc-mcp-blender (in-Blender Streamable HTTP) and blender-studio-mcp are new third-party options, none adopted. Practice/testing: BlenderWorld and AgentReconArena benchmarks (see polywright R-20261218-2).
+- summary: Blender 5.3 is out (about 2026-11-11): Vulkan is now the default backend on Windows (not ARM) and Linux, plus the new gpu.capabilities.ray_query_support_get(); no change to remesh, Solidify or STL export was found, so 5.2 LTS stays the tested target and the recipes stand. mcp-for-blender is now published on PyPI as blender-mcp 2.0.0 (renamed); dcc-mcp-blender (in-Blender Streamable HTTP) and blender-studio-mcp are new third-party options, none adopted. Practice/testing: BlenderWorld and AgentReconArena benchmarks (see polywright:R-20261218-2).
 - track: subject, tooling
 - sources: https://developer.blender.org/docs/release_notes/5.3/eevee/ ; https://pypi.org/project/blender-mcp/ ; https://pypi.org/project/dcc-mcp-blender/
 - magnitude: 0.2
