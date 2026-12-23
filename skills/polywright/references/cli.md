@@ -65,7 +65,7 @@ Options and defaults: `pw.py <command> --help`.
 | `gen --image` | ComfyUI with Hunyuan3D-2 checkpoints | built-in Hunyuan3D-2 single or multi-view graph to a .glb; background cut out when rembg is installed (`prep` names the model), padding; `X.gen.json` with host, model, seed, licence |
 | `gen --workflow` | ComfyUI with the workflow's nodes | any workflow, API format or as saved by the editor (one with subgraphs is refused: export it); `--set`, `--unset NODE.input`; `--seed` goes into every seed input; picks a host with every node, else names `missing_nodes`; prints node_errors on rejection; exit 1 when no file of the kind of `--out` was made; `X.gen.json` with models, seeds, steps, sets, warnings |
 | `place` | network (Overpass, elevation) | `scene.glb` (terrain, buildings, roads, water, trees), `place.json` with credits, a print tile; prefer state LoD2 and 1 m DGM where published |
-| `critique` | Blender (stdlib with `--renders`) | scores grid regions of renders against `--ref VIEW=IMG` pictures; diffs, rounds in `--ledger`; `--align world` adds IoU for a scaled reference. Silhouette only |
+| `critique` | Blender (stdlib with `--renders`) | scores grid regions of renders against `--ref VIEW=IMG` pictures; diffs, rounds in `--ledger` (one per model: other reference pictures are refused); `--align world` adds IoU for a scaled reference. Silhouette only |
 | `texture` | numpy, Pillow | quick height, normal and roughness maps from a photo; a seamless albedo; `--delight` divides out baked light first (`<name>_albedo.png`) |
 | `exposure` | ffmpeg | per-still luma percentiles, clipping, colourfulness; exit 2 on fail |
 | `contacts` | trimesh, manifold3d | part pairs: intersecting, contact, near-gap or disjoint, with gaps; floating parts |

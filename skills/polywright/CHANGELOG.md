@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `C-YYYYMMDD-n · date · summary`, then `because:`, `files:` and what changed.
 
+### C-20261223-3 · 2026-12-23 · critique's rounds belong to their reference pictures (1.3.2)
+- because: with a shared `--out` the second model hit the first one's cap, and the reply said to deliver the first model's file
+- files: scripts/pw.py (`cmd_critique`: the ledger holds the sha256 of each view's picture), references/cli.md, tests/test_pw.py
+- One picture in common is enough, so a view can be added between rounds. A ledger of 1.3.1 or older has no pictures yet and takes those of the next round.
+
 ### C-20261223-2 · 2026-12-23 · A failed answer never ends with exit code 0
 - because: references/cli.md promises 1 on a failed check or error. `overlaps` with clashing boxes and `lods` with a level that was refused (`--verify` too, whose help names exit 1) answered `ok: false` and ended with 0. `crowd`, `duel` and `lineup --frames` answered `ok: true` when ffmpeg refused a video, as a build without libx264 does. An export that was cancelled, which raises nothing in Blender ([finding](../../ai-docs/research/2026-10-11-blender-and-tooling.md)), was `bytes: null` with 0
 - files: scripts/pw.py (`emit`, `emit_videos`), scripts/pw_bpy.py (`export`), references/cli.md (what `skipped` means), tests/test_pw.py
