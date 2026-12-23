@@ -6,12 +6,7 @@ Write an entry the moment a real signal happens: a user correction, the same err
 
 ## Active
 
-### L-003 · 2026-10-16 · An edit model follows a colour word over the picture
-- archived 2026-12-01: [ai-docs/archive/learnings-2026-10-all-skills.md](../../ai-docs/archive/learnings-2026-10-all-skills.md)
-
-### L-001 · 2026-10-11 · A no-shadow prompt still produced a cast shadow
-- archived 2026-12-01: [ai-docs/archive/learnings-2026-10-all-skills.md](../../ai-docs/archive/learnings-2026-10-all-skills.md)
-
-### L-002 · 2026-10-12 · A designed prop's reference sheet comes from a model, not from prompts
-- archived 2026-12-01: [ai-docs/archive/learnings-2026-10-all-skills.md](../../ai-docs/archive/learnings-2026-10-all-skills.md)
+- L-003 · 2026-10-16 · An edit model follows a colour word over the picture: [archived 2026-12-01](../../ai-docs/archive/learnings-2026-10-all-skills.md)
+- L-001 · 2026-10-11 · A no-shadow prompt still produced a cast shadow: [archived 2026-12-01](../../ai-docs/archive/learnings-2026-10-all-skills.md)
+- L-002 · 2026-10-12 · A designed prop's reference sheet comes from a model, not from prompts: [archived 2026-12-01](../../ai-docs/archive/learnings-2026-10-all-skills.md)
 

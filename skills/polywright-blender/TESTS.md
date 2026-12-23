@@ -10,6 +10,8 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ### T-20261114-1 · 2026-11-14 · tests/test_recipes.py · Windows 11, Blender 5.2.1 · 26/26
 - archived 2026-12-01: [ai-docs/archive/companions-2026-11-02-to-21.md](../../ai-docs/archive/companions-2026-11-02-to-21.md)
+- led to: none
 
 ### T-20261102-1 · 2026-11-02 · tests/test_recipes.py · Windows 11, Blender 5.2.1 · 24/24
 - archived 2026-12-01: [ai-docs/archive/companions-2026-11-02-to-21.md](../../ai-docs/archive/companions-2026-11-02-to-21.md)
+- led to: none

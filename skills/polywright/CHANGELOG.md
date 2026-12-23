@@ -8,7 +8,7 @@ Entry shape: `C-YYYYMMDD-n · date · summary`, then `because:`, `files:` and wh
 - because: L-005 in [polywright-generate](../polywright-generate/LEARNINGS.md)
 - files: scripts/pw.py (`comfy_run`, `comfy_upload`, `comfy_fetch`), scripts/comfy_queue.py (new), tests/test_pw.py, tests/test_comfy_queue.py (new). No skill text changed.
 
-### C-20261205-1 · 2026-12-05 · size budget
+### C-20261205-2 · 2026-12-05 · size budget
 - because: user request (installed folder red)
 - files: SKILL.md, references/pictures-from-models.md (new), MAINTENANCE.md.
 ### C-20261205-1 · 2026-12-05 · pw.py specs (Visualize harvest, MIT)

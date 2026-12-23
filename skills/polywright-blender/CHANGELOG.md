@@ -12,7 +12,7 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (ID
 - because: user request (size budget)
 - files: SKILL.md, references/bpy-recipes-texture.md (new), references/bpy-recipes-motion.md.
 
-### C-20261203-1 · 2026-12-03 · point at pw.py exposure
+### C-20261203-2 · 2026-12-03 · point at pw.py exposure
 - because: harvest escapement (MIT)
 - files: SKILL.md (previs)
 
