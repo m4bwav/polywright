@@ -1,6 +1,6 @@
 # Long Cycles prints by seeded batches, checkpoints and regional exposures (five-scenes-in-code harvest, 2026-12-04)
 
-Source: https://github.com/Leonxlnx/five-scenes-in-code (code MIT, prints CC BY 4.0; methods restated here, no code copied), harvest notes in technique-harvest `ai-docs/sources/repo/five-scenes-in-code.md`. Verdict: note. Not measured here; a full print runs two hours or more per scene.
+Source: https://github.com/Leonxlnx/five-scenes-in-code (code MIT, prints CC BY 4.0; methods restated here, no code copied), harvest notes kept outside this repository. Verdict: note. Not measured here; a full print runs two hours or more per scene.
 
 Parked here because the installed skills folder sits at the 800 KB budget limit. Candidates for `skills/polywright-blender/references/bpy-recipes-scenes.md` once there is room:
 

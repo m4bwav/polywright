@@ -1,6 +1,6 @@
 # Blender 5.2 sky types and EEVEE shadow cost (castle-cinematic harvest, 2026-12-03)
 
-Source: https://github.com/Leonxlnx/castle-cinematic (MIT), harvest notes in technique-harvest `ai-docs/sources/repo/castle-cinematic.md`. Verdict: note. The film pipeline itself repeats what polywright-blender already has.
+Source: https://github.com/Leonxlnx/castle-cinematic (MIT), harvest notes kept outside this repository. Verdict: note. The film pipeline itself repeats what polywright-blender already has.
 
 Two facts for `skills/polywright-blender/references/bpy-api-traps.md`, parked here because the installed skills folder sits at the 800 KB budget limit (see askwright set leonxlnx-b-2026-12, q1-polywright-budget). Move them into the traps file once the budget has room:
 

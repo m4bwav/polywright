@@ -62,28 +62,28 @@ Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-r
 - Track: subject
 - Sources: https://arxiv.org/abs/2612.00535
 - Magnitude: minor
-- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-keepers.json)
+- Applied: none (note from the institutions backfill)
 
 ### R-20261218-1 · 2026-12-18 · 3D-DefectBench: A Controlled Factorial Study of Vision-Language Model Evaluation Pipelines for Fine-Grained 3D Asset Defects
 - Summary: Varying VLM, camera protocol, visual input and prompt schema over 84 judge designs, model choice dominated agreement with human defect labels; a compact six-view RGB render matched denser views and depth/normal channels, but the best of 12 VLMs still trailed trained humans and texture defects were judged worst. For polywright: default VLM mesh QA to six RGB views, ask for named binary defects (holes, texture seams, prompt mismatch), and keep a human look for texture problems.
 - Track: subject
 - Sources: https://arxiv.org/abs/2607.10826
 - Magnitude: minor
-- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b1-keepers.json)
+- Applied: none (note from the institutions backfill)
 
 ### R-20261219-1 · 2026-12-19 · Sprint3D: Accelerating End-to-End 3D Asset Generation through Pipeline Optimization
 - Summary: Profiling a public image-to-3D pipeline: most latency is mesh post-processing after the networks, which can be cut heavily without retraining. For polywright: profile and speed up post-processing before chasing faster samplers.
 - Track: subject
 - Sources: https://arxiv.org/abs/2611.16701
 - Magnitude: minor
-- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b2-keepers.json)
+- Applied: none (note from the institutions backfill)
 
 ### R-20261219-2 · 2026-12-19 · SimSure: Towards Behavior Guarantees for Interactive 3D Assets
 - Summary: Tests generated assets in physics simulation against a behaviour spec (doors stay shut, cabinet does not tip) and refines failures. For polywright: add a simulation check for interactive assets.
 - Track: subject
 - Sources: https://arxiv.org/abs/2612.04156
 - Magnitude: minor
-- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b2-keepers.json)
+- Applied: none (note from the institutions backfill)
 
 ### R-20261222-1 · 2026-12-22 · GeoMeshy: an edit is checked against the parts it was allowed to touch
 - Summary: Rust geometry engine that agents drive with scripts (MIT, 15 stars). Its review loop hashes every named part and compares two builds: a change, addition or removal outside the parts the edit named rejects the candidate; topology growth and triangle loss only warn. polywright compared a model with a reference (`compare`, `critique`) but never with its own last version, so `partdiff` was written, matching points within a tolerance instead of hashing rounded coordinates: on its own 113-part guardian example, moved 3 units away and back in single precision, rounding to 1e-5 called 70 parts changed and the tolerance none. Not taken: its own modelling language, SDF bodies and faces (Blender covers the job), and its silhouette critic (`critique` does more).

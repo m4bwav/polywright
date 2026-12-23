@@ -161,13 +161,13 @@ A run that turned four photographed toy figures and five accessories into TRELLI
 
 ## 2026-11-11: Works with section
 
-Added a README "Works with" section and a wiki Works-with page covering artwright, threewright, cinewright, historywright, grindwright, taken from the real handoffs in both plugins' skills (askwright and tokenwright added where they fit). Part of a cross-plugin pass on Mark's request that each pairing be described from both sides.
+Added a README "Works with" section and a wiki Works-with page covering artwright, threewright, cinewright, historywright, grindwright, taken from the real handoffs in both plugins' skills (askwright and tokenwright added where they fit). Part of a cross-plugin pass on the owner's request that each pairing be described from both sides.
 
 ## [2026-11-14] update | README Works with: fractalwright (new public plugin), mirroring its own section
 
 ## [2026-11-15] refresh | evergreen upkeep of 7 skills: Blender 5.3 (2026-11-10) and OrcaSlicer 2.5.1 logged; 5.3 test re-run owed, 5.2 LTS stays default; no SKILL changes
 
-## [2026-11-17] build | Hand-painted texturing: 11 candidates tested headless on 5.2.1 and scored; recipe handpaint-base + finish route line in 0.6.9. Ucupaint 3.0.2 operators look headless-capable from source, untested (install waits on Mark). Installed size at the 800 KB yellow limit.
+## [2026-11-17] build | Hand-painted texturing: 11 candidates tested headless on 5.2.1 and scored; recipe handpaint-base + finish route line in 0.6.9. Ucupaint 3.0.2 operators look headless-capable from source, untested (install waits on the owner). Installed size at the 800 KB yellow limit.
 ## [2026-11-17] ask | Ucupaint install question put on askwright set ask/handpaint-ucupaint (one question, guess: throwaway config folder). Nothing else left in the hand-painted work until he answers.
 ## [2026-11-17] build | Ucupaint 3.0.2 installed (owner's answer: normal profile; online access is off, so installed from the GitHub release zip with `extension install-file -r user_default -e`). Bakes need a VIEW_3D context override in --background; y_bake_channels is deregistered in 3.x, use bake targets. Recipe handpaint-ucupaint shipped in 0.6.10 (PR #66). Hand-painted track closed.
 ## [2026-11-20] build | `pw.py critique` (0.6.16): per-region silhouette diff against reference views, worst regions ranked, fix rounds capped in a ledger. Technique-harvest verdict #14 (post 1x9z82z). `--align bbox` hides a missing top part as a proportion change; use `--align width` (or height) to locate it.
