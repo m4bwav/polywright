@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.3.2 (2026-12-23)
+
+- `pw.py critique` keeps its rounds per set of reference pictures. Two models that shared an `--out` folder shared one round cap: the second stopped early and was told to deliver the first one's file. Such a run is refused now and names the ledger.
+
 ## 1.3.1 (2026-12-23)
 
 - `pw.py printable` keeps the height you ask for. The flat base came off it: a 28 mm figure was printed 27.4 mm high, and 26 mm with `--base-cut-mm 2`. Width and depth were right.

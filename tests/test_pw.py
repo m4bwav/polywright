@@ -1894,6 +1894,24 @@ class Critique(unittest.TestCase):
         with open(os.path.join(out, "critique.json"), encoding="utf-8") as f:
             self.assertEqual(len(json.load(f)["rounds"]), 2)
 
+    def test_rounds_of_another_model_are_not_counted_on(self):
+        out, other = os.path.join(self.tmp, "o"), os.path.join(self.tmp, "other.png")
+        with open(self.ref, "rb") as f, open(other, "wb") as g:
+            g.write(f.read() + b"0")  # the same picture for a reader, another file
+        book, same = os.path.join(out, "critique.json"), ["--renders", self.renders("same", TOWER), "--out", out]
+        self.assertEqual(run("critique", "tower.blend", "--ref", "front=" + self.ref, *same)[0], 0)
+        code, res = run("critique", "chair.blend", "--ref", "front=" + other, *same)
+        self.assertEqual(code, 1, res)
+        self.assertIn("tower.blend", res["error"])
+        with open(book, encoding="utf-8") as f:
+            ledger = json.load(f)
+        self.assertEqual((len(ledger["rounds"]), list(ledger["refs"])), (1, ["front"]))
+        del ledger["refs"]  # a ledger of 1.3.1 or older
+        with open(book, "w", encoding="utf-8") as f:
+            json.dump(ledger, f)
+        code, res = run("critique", "tower.blend", "--ref", "front=" + self.ref, *same)
+        self.assertEqual((code, res["round"]), (0, 2), res)
+
     def test_world_mode_scores_iou_and_bands_without_stretching(self):
         out = os.path.join(self.tmp, "w")
         code, res = run("critique", "--ref", "front=" + self.ref, "--renders", self.renders("base", BASE), "--out", out,

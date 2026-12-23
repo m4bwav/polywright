@@ -52,7 +52,7 @@ import urllib.request
 import uuid
 import zlib
 
-VERSION = "1.3.1"
+VERSION = "1.3.2"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BPY_SCRIPT = os.path.join(HERE, "pw_bpy.py")
 SCENE_SCRIPT = os.path.join(HERE, "pw_scene.py")
@@ -4664,6 +4664,16 @@ def cmd_critique(a):
     if os.path.isfile(ledger_path):
         with open(ledger_path, encoding="utf-8") as fh:
             ledger = json.load(fh)
+    pictures = {}
+    for view, path in refs.items():
+        with open(path, "rb") as fh:
+            pictures[view] = hashlib.sha256(fh.read()).hexdigest()
+    seen = ledger.get("refs") or {}
+    if ledger.get("rounds") and seen and not any(seen.get(v) == h for v, h in pictures.items()):
+        # another model's rounds: counting on would stop this one early, and "deliver the best round" would name the other model
+        return emit({"ok": False, "error": "%s holds %d round(s) against other reference pictures (last model: %s); give this model its own --out or --ledger"
+                     % (ledger_path, len(ledger["rounds"]), ledger["rounds"][-1].get("model"))}, 1)
+    ledger["refs"] = {**seen, **pictures}
     max_rounds = a.max_rounds or ledger.get("max_rounds") or 4
     ledger["max_rounds"] = max_rounds
     rounds = ledger.setdefault("rounds", [])
