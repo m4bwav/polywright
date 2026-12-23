@@ -22,7 +22,7 @@ Full text of hub learnings moved out of the installed skills folder on 2026-11-1
 - Trigger: building the illustration's water path, the banks along the head race started as a row of boxes, one per path segment; the scene builder replaced them with one profile swept along the path (its comment: "one continuous bank, not a row of boxes").
 - Hypothesis: boxes meet at an angle on a bend and overlap or gap on the outside; at a low eye level the camera looks along the bank, so each joint can read as an edge in the clay, line and depth passes the painter follows.
 - Rule: build anything that follows a path (bank, dyke, kerb, wall, levee) as one 2D profile (sideways offset, height) swept along the resampled polyline, with smooth shading; a strip at a height (road, water surface) is a ribbon. `sweep` and `ribbon` in `scripts/pw_scene.py`.
-- Evidence: ArvumElectrum-anim-work/sawmill-3d/scene/build_scene.py (`sweep`, `ribbon`; the head-race dykes as one sweep per side) and its renders under scene/renders, 2026-10-24.
+- Evidence: the game's work folder, sawmill-3d/scene/build_scene.py (`sweep`, `ribbon`; the head-race dykes as one sweep per side) and its renders under scene/renders, 2026-10-24.
 - Scope: skill (scene illustrations; any perspective blockout)
 - Status: active · helpful 1 · harmful 0 · last_confirmed 2026-10-24
 
@@ -30,7 +30,7 @@ Full text of hub learnings moved out of the installed skills folder on 2026-11-1
 - Trigger: the illustration's depth pass at a 1 m near limit was almost uniform grey: nothing in frame was nearer than about 8 m, so the white end of the range held no pixels.
 - Hypothesis: inverse depth spends most of its range just past the near limit (1/z falls fastest there); with an empty first few metres, every visible surface sits in the dark tail.
 - Rule: set the near limit just under the nearest visible surface and the far limit just past the farthest. `pw.py scene` measures both with a ray grid through the frame when the preset gives no `depth_near_m` or `depth_far_m`, and writes the range it used in `scene.json`; read the depth pass before painting with it as control.
-- Evidence: ArvumElectrum-anim-work/sawmill-3d/scene/scene_render.py (near default raised to 6 m) and the depth passes under scene/renders, 2026-10-24.
+- Evidence: the game's work folder, sawmill-3d/scene/scene_render.py (near default raised to 6 m) and the depth passes under scene/renders, 2026-10-24.
 - Scope: skill (pw.py scene; crowd and duel depth passes take the same care, L-004)
 - Status: active · helpful 1 · harmful 0 · last_confirmed 2026-10-24
 
@@ -38,7 +38,7 @@ Full text of hub learnings moved out of the installed skills folder on 2026-11-1
 - Trigger: framing a loading-screen illustration, the first camera search kept the hero out of the "top third" as a rule of thumb. The game's loading UI only covers a centred band at the top (title and progress bar) and one at the bottom (hint), each about 15% deep; the rule of thumb cost half the hero's size on screen.
 - Hypothesis: a rule of thumb reserves space the UI never uses, and the search then shrinks the hero to fit what is left.
 - Rule: read the UI's own layout (USS, UXML, CSS: padding, anchors, the text's box) and pass those boxes as `bands` to `pw.py framecam`, with the hero's top and foot in `keep_out_of_bands`. Check the result over a screenshot of the real UI.
-- Evidence: ArvumElectrum-anim-work/sawmill-3d/scene/cameras.json (`pick.why`: the bands taken from the game's loading stylesheet, centred top and bottom sections; the chosen framing puts the wheel about 340 px wide at 1920, its centre at x 0.70), 2026-10-24.
+- Evidence: the game's work folder, sawmill-3d/scene/cameras.json (`pick.why`: the bands taken from the game's loading stylesheet, centred top and bottom sections; the chosen framing puts the wheel about 340 px wide at 1920, its centre at x 0.70), 2026-10-24.
 - Scope: skill (pw.py framecam; any illustration under a UI)
 - Status: active · helpful 1 · harmful 0 · last_confirmed 2026-10-24
 
@@ -46,7 +46,7 @@ Full text of hub learnings moved out of the installed skills folder on 2026-11-1
 - Trigger: the sawmill's log ran level out of the log door while the two log-way rails sloped down to the ground beneath it; in the 3/4 render the far rail showed above the log and the near one below, and the reviewer read it as an optical illusion with the wood above and below the exit.
 - Hypothesis: an orthographic 3/4 view drops the depth cue that separates two crossing members; a level cylinder over sloping rails projects with the rails cutting its outline at two heights, which no painter can fix.
 - Rule: when a part rests on supports, model the supports level with it and wider than its silhouette (a deck at the same height on posts), so no thin member crosses the part on screen; check the door, ramp and deck at 4x in the beauty before painting.
-- Evidence: ArvumElectrum-anim-work/sawmill-3d/model/renders/v10_logdeck.png (fixed: level sills at floor height, 0.45 m outside the log), reviewer screenshot of the first v10 take, 2026-10-24.
+- Evidence: the game's work folder, sawmill-3d/model/renders/v10_logdeck.png (fixed: level sills at floor height, 0.45 m outside the log), reviewer screenshot of the first v10 take, 2026-10-24.
 - Scope: skill (game sprites from a model)
 - Status: active · helpful 1 · harmful 0 · last_confirmed 2026-10-24
 
@@ -54,7 +54,7 @@ Full text of hub learnings moved out of the installed skills folder on 2026-11-1
 - Trigger: the sawmill rendered through the camera fitted from the game's diamonds (33 px per tile) covered 3,606 of 9,216 px, against 4,800 to 5,400 for the game's work buildings; the reviewer called it too small, and the game's style guide says large buildings fill their canvas.
 - Hypothesis: the game's sprites overflow their diamonds with tall massing and props, so the same ground scale gives a smaller building when the model is historically lean (a narrow mill with an empty yard).
 - Rule: after the camera, measure coverage at 1x against same-class neighbours; fill with massing and props first (the sawmill went 3,606 to 3,733 px), then zoom (36 px per tile, footprint centre moved to keep the box inside the canvas: 4,435 px). Record the new `px_per_tile` and centre in camera.json with the reason, and let the registry's groundBase follow sprite.json.
-- Evidence: ArvumElectrum-anim-work/sawmill-3d/camera/camera_v10.json; artwright L-011 (the coverage floor in `aw.py sprite`), 2026-10-24.
+- Evidence: the game's work folder, sawmill-3d/camera/camera_v10.json; artwright L-011 (the coverage floor in `aw.py sprite`), 2026-10-24.
 - Scope: skill (pw.py spritecam, sprite); artwright
 - Status: active · helpful 1 · harmful 0 · last_confirmed 2026-10-24
 
@@ -62,15 +62,15 @@ Full text of hub learnings moved out of the installed skills folder on 2026-11-1
 - Trigger: the sawmill's object-position pass, written by Blender as a 16-bit RGBA PNG (header bit depth 16, colour type 6), came back from `PIL.Image.open` and `imageio.v3.imread` as uint8 with 256 levels, which made sub-centimetre body coordinates useless. Separately, setting `image_settings.file_format` after `color_depth` reset the depth to 8.
 - Hypothesis: Pillow has no 16-bit RGBA mode and imageio reads PNG through Pillow; OpenCV reads it but is not installed everywhere.
 - Rule: write 16-bit data passes (positions, precise depth) as TIFF and read them with tifffile; set `color_depth` after `file_format`. `pw.py sprite` does both for its `pos` pass.
-- Evidence: ArvumElectrum-anim-work/sawmill-3d/model/renders/L1_v04_1024_loop/frames/pos_003.tif (uint16, 43,096 distinct values in one channel) against the PNG of the same pass (255 levels), 2026-10-23.
+- Evidence: the game's work folder, sawmill-3d/model/renders/L1_v04_1024_loop/frames/pos_003.tif (uint16, 43,096 distinct values in one channel) against the PNG of the same pass (255 levels), 2026-10-23.
 - Scope: skill (pw.py sprite, pos pass); polywright-blender
 - Status: active · helpful 1 · harmful 0 · last_confirmed 2026-10-23
 
 ### L-014 · 2026-10-23 · A game's sprite camera is in its ground diamonds; fit it, do not guess an isometric angle
-- Trigger: matching Arvum Electrum's painted building sprites for a model-first sawmill. `pw.py match` solves a perspective camera from a photo and does not fit near-orthographic game art; a guessed 2:1 isometric angle would have been 26.6 degrees of elevation.
+- Trigger: matching a private game's painted building sprites for a model-first sawmill. `pw.py match` solves a perspective camera from a photo and does not fit near-orthographic game art; a guessed 2:1 isometric angle would have been 26.6 degrees of elevation.
 - Hypothesis: each 2x2 sprite's `groundBase` (front, left, right corners, hand-checked in her registry) is the image of a square under one orthographic camera, so three corners fix scale, yaw and elevation per sprite, and the median over a game's sprites is its camera.
 - Rule: run `pw.py spritecam <registry.json> --like <the sprite being replaced>`; 38 of her 43 2x2 diamonds fit within 4 px and agree on yaw 42.5 and elevation 32.6 degrees (spread 30 to 52 and 24 to 39: the art is AI-made), and the sawmill fit itself at 0.1 px. Render with `pw.py sprite`; its `groundBase` lands on the old sprite's diamond, so the registry entry can take it as is.
-- Evidence: ArvumElectrum-anim-work/sawmill-3d/camera/fit.json (per sprite) and camera.json; renders/geared_L1_v08_1024/sprite.json groundBase front (49.5, 90.1), left (0.9, 66.1), right (94.1, 63.9) against her Sawmill's (42, 90), (1, 65), (89, 68), 2026-10-23.
+- Evidence: the game's work folder, sawmill-3d/camera/fit.json (per sprite) and camera.json; renders/geared_L1_v08_1024/sprite.json groundBase front (49.5, 90.1), left (0.9, 66.1), right (94.1, 63.9) against the painted Sawmill's (42, 90), (1, 65), (89, 68), 2026-10-23.
 - Scope: skill (pw.py spritecam, sprite)
 - Status: active · helpful 1 · harmful 0 · last_confirmed 2026-10-23
 

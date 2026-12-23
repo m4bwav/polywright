@@ -18,7 +18,7 @@ Moved out of [skills/polywright/CHANGELOG.md](../../skills/polywright/CHANGELOG.
 - After rendering, coverage is checked against same-class neighbours with artwright's coverage floor and fixed by massing, props, then zoom; supports are modelled level with what they carry.
 
 ### C-20261023-3 · 2026-10-23 · Game sprite target: spritecam and sprite
-- because: L-014, L-015, user request (a model-first waterwheel sawmill sprite for Arvum Electrum)
+- because: L-014, L-015, user request (a model-first waterwheel sawmill sprite for a private game)
 - files: scripts/pw.py (fit_diamond, cmd_spritecam, cmd_sprite, line_pass, parsers), scripts/pw_bpy.py (act_sprite), SKILL.md ("Game sprites from a model", route table), references/cli.md (commands), tests/test_pw.py (SpriteCamera, SpriteWithBlender)
 - A sprite camera is fitted from the game's own ground diamonds instead of guessed, and a model renders through it every pass a painter or a gate needs, with the loop frames and the exact `groundBase`. The route table's "code" now names the `--route procedural` value `pw.py new` accepts.
 
