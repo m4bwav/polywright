@@ -1,7 +1,8 @@
 # pw.py command reference
 
 `scripts/pw.py` (Python 3.9+, standard library only) prints one JSON object per command and exits 0 on success,
-1 on a failed check or error, 2 on a usage error. `scripts/pw_bpy.py` is the Blender half: pw.py runs it as
+1 on a failed check or error, 2 on a usage error. A part marked `skipped` needs an optional program or module
+that is missing; the exit code stays 0. `scripts/pw_bpy.py` is the Blender half: pw.py runs it as
 `blender --background --factory-startup --python-exit-code 3 --python pw_bpy.py -- <action> <params> <result>`
 (without `--python-exit-code` a Python error inside Blender still exits 0).
 

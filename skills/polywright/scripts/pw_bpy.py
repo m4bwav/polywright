@@ -1159,7 +1159,9 @@ def export(path, p):
         bpy.ops.wm.save_as_mainfile(filepath=path)
     else:
         raise ValueError("cannot export %s" % ext)
-    return {"path": path, "bytes": os.path.getsize(path) if os.path.isfile(path) else None}
+    if not os.path.isfile(path):  # a cancelled operator raises nothing
+        raise RuntimeError("export wrote nothing: %s" % path)
+    return {"path": path, "bytes": os.path.getsize(path)}
 
 
 def level_rotation(objs, max_tilt_deg=45.0, samples=60000, seed=3):

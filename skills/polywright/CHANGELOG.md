@@ -4,6 +4,10 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `C-YYYYMMDD-n · date · summary`, then `because:`, `files:` and what changed.
 
+### C-20261223-2 · 2026-12-23 · A failed answer never ends with exit code 0
+- because: references/cli.md promises 1 on a failed check or error. `overlaps` with clashing boxes and `lods` with a level that was refused (`--verify` too, whose help names exit 1) answered `ok: false` and ended with 0. `crowd`, `duel` and `lineup --frames` answered `ok: true` when ffmpeg refused a video, as a build without libx264 does. An export that was cancelled, which raises nothing in Blender ([finding](../../ai-docs/research/2026-10-11-blender-and-tooling.md)), was `bytes: null` with 0
+- files: scripts/pw.py (`emit`, `emit_videos`), scripts/pw_bpy.py (`export`), references/cli.md (what `skipped` means), tests/test_pw.py
+
 ### C-20261223-1 · 2026-12-23 · ffmpeg gets no standard input
 - because: ffmpeg reads key presses from the standard input of the script that starts it. With a `q` there `exposure` judged 126 of the 600 frames of a clip and did not say so; inside a shell's `while read` loop it also takes names off the list
 - files: scripts/pw.py (`run` starts every program), tests/test_pw.py. The videos of `lineup`, `crowd` and `duel` were open to the same
