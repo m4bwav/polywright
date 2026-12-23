@@ -2,6 +2,16 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.3.0 (2026-12-23)
+
+- `pw.py partdiff OLD NEW --allow-change PART` lists what changed between two versions of a model, part by part, and exits 1 when anything outside the named parts moved, was added or is gone. For the case that an agent fixes one part by rerunning its build script. `.glb` and `.gltf` need no Blender (#132).
+- `pw.py gen --workflow` puts every value of an editor file on its own input, names missing nodes and subgraphs, and records models, seeds, steps and sets; new `--unset NODE.input`. On 34 public templates 593 of 5,062 values were lost or misplaced, now 21 (#135).
+- `pw.py gen` cuts out the background with a named MIT or Apache-2.0 model. It used rembg's default, which has been a non-commercial model since rembg 2.0.80 (#135).
+- polywright-generate: a route to finer surface on a mesh you have (Direct3D-V3, read and not run), December 2026 models and hosted prices (#135).
+- `pw.py` gives ffmpeg no standard input: a `q` there cut a video or a check short without an error, and a shell loop lost file names (#136).
+- `overlaps`, `lods`, `crowd`, `duel` and `lineup` end with exit code 1 when a check failed or a file they were asked for was not written (#137).
+- Values such as `-33.9,151.1` work on Python before 3.14; `contacts` and `compare` work with manifold3d 4 (#135).
+
 ## 1.2.3 (2026-12-22)
 
 - `pw.py gen` copes with a busy ComfyUI. One unanswered request no longer ends the run: it is asked again, and no graph is queued twice. `--timeout` counts from the start of the job, so time behind other jobs no longer uses it up.
