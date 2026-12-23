@@ -4,6 +4,10 @@ Changes to [SKILL.md](SKILL.md) and companions, newest first, citing [RESEARCH.m
 
 Entry: `### C-YYYYMMDD-n · date · summary`, `because:`, `files:`, one sentence.
 
+### C-20261208-1 · 2026-12-08 · check --spin for round parts that turn (1.1.0)
+- because: R-20261208-1
+- files: SKILL.md Step 2 (one line: `pw.py check FILE.glb --spin` for wheels and gears).
+
 ### C-20261201-1 · 2026-12-01 · Tripo harvest: normalize, check --rig, Tripo API v3 facts
 - because: user request (harvest), R-20261201-1 in polywright-generate; harvest of Tripo's game-asset skill
 - files: SKILL.md Step 5 (Tripo rig versions and spec targets; check --rig and normalize). Triggers unchanged, evals not re-run.

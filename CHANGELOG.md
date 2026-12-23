@@ -24,6 +24,7 @@ Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG
 ## 1.2.1 (2026-12-17)
 
 - polywright-references: step 4 names Comfy Tatami (Apache-2.0) for normal, height and AO from a texture photo, measured against `pw.py texture` on CC0 materials; roughness stays with `pw.py`.
+- skin-fix, twist joints and rigged LODs. Step 5 points at `pw.py skin-fix` after `inspect --skin`. topology.md covers twist helper joints (how SOMA-X drives them, what dropping them costs) and keeping one skeleton across the LODs of a rigged body. Because: `inspect --skin` found faults that nothing fixed without Blender (R-20261214-1, https://github.com/NVlabs/SOMA-X).
 
 ## 1.2.0 (2026-12-13)
 

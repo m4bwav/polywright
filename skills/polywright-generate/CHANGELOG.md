@@ -30,6 +30,10 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (ID
 
 Older entries: ai-docs/archive/ in the repository (not installed).
 
+### C-20261208-1 · 2026-12-08 · A model that must move (1.1.0)
+- because: polywright-finish:R-20261208-1
+- files: references/add-on-parts.md (new section "A model that must move": one picture per moving part with its joint in view, check and rebuild round parts, assemble one unit and script the rest; second field report, r/TopologyAI post 1ydut24).
+
 ### C-20261207-1 · 2026-12-07 · Add-on parts for a model that exists
 - because: R-20261207-1
 - files: SKILL.md Step 1 table (one row); new references/add-on-parts.md. One mesh per piece from a picture of the real base, with `pw.py critique --renders` as the gate on each piece picture before a mesh job.
