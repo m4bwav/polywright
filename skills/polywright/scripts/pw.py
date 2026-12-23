@@ -125,6 +125,12 @@ def blender_candidates():
     return out
 
 
+def run(cmd, **kw):
+    """Start a program and catch its output. It gets no standard input: ffmpeg takes what it finds there for key presses, so in
+    `while read f; do python pw.py ...` it ate the list, and a q in it cut a video short with exit code 0."""
+    return subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, **kw)
+
+
 _BACKEND = None
 
 
@@ -136,7 +142,7 @@ def backend():
     py = os.environ.get("POLYWRIGHT_BPY_PYTHON")
     if py:
         try:
-            v = subprocess.run([py, "-c", "import bpy;print(bpy.app.version_string)"], capture_output=True, text=True, timeout=120)
+            v = run([py, "-c", "import bpy;print(bpy.app.version_string)"], text=True, timeout=120)
             if v.returncode == 0:
                 _BACKEND = ("bpy", py, v.stdout.strip().splitlines()[-1])
                 return _BACKEND
@@ -144,7 +150,7 @@ def backend():
             pass
     for path, _src in blender_candidates():
         try:
-            v = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=60)
+            v = run([path, "--version"], text=True, timeout=60)
             m = re.search(r"Blender (\d+\.\d+(?:\.\d+)?)", v.stdout or "")
             if m:
                 _BACKEND = ("blender", path, m.group(1))
@@ -183,7 +189,7 @@ def run_blender_script(script, script_args, blend=None, timeout=1800):
         cmd = [exe, script, "--"] + script_args
     t0 = time.time()
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
+        p = run(cmd, text=True, timeout=timeout, encoding="utf-8", errors="replace")
     except subprocess.TimeoutExpired:
         return {"ok": False, "error": "Blender timed out after %ds" % timeout}
     return {"ok": p.returncode == 0, "exit_code": p.returncode, "seconds": round(time.time() - t0, 1),
@@ -1150,9 +1156,8 @@ def loop_still(png, dst, frames, fps):
     ff = shutil.which("ffmpeg")
     if not ff:
         return {"skipped": "ffmpeg not found"}
-    r = subprocess.run([ff, "-y", "-loglevel", "error", "-loop", "1", "-framerate", str(fps), "-i", png,
-                        "-frames:v", str(frames), "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", dst],
-                       capture_output=True, text=True)
+    r = run([ff, "-y", "-loglevel", "error", "-loop", "1", "-framerate", str(fps), "-i", png,
+             "-frames:v", str(frames), "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", dst], text=True)
     return dst if r.returncode == 0 and os.path.isfile(dst) else {"error": (r.stderr or "")[-300:]}
 
 
@@ -3614,7 +3619,7 @@ def encode_passes(out, passes, fps, prefix=""):
         dst = os.path.join(out, prefix + name + ".mp4")
         cmd = [ff, "-y", "-loglevel", "error", "-framerate", str(fps), "-start_number", "1",
                "-i", os.path.join(src, "%04d.png"), "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", dst]
-        r = subprocess.run(cmd, capture_output=True, text=True)
+        r = run(cmd, text=True)
         vids[name] = dst if r.returncode == 0 and os.path.isfile(dst) else {"error": (r.stderr or "")[-300:]}
     return vids
 
@@ -4858,8 +4863,7 @@ def _expo_frames(path):
     if not ff:
         raise RuntimeError("ffmpeg not found")
     vf = ("fps=1," if path.lower().endswith((".mp4", ".mov", ".mkv", ".webm", ".gif")) else "") + "scale=320:180"
-    r = subprocess.run([ff, "-v", "error", "-i", path, "-vf", vf, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
-                       capture_output=True)
+    r = run([ff, "-v", "error", "-i", path, "-vf", vf, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
     if r.returncode or not r.stdout:
         raise RuntimeError("ffmpeg cannot read %s" % path)
     return r.stdout

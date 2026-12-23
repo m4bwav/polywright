@@ -24,6 +24,7 @@ import math
 import os
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import types
@@ -264,6 +265,17 @@ class NegativeValues(unittest.TestCase):
         self.assertEqual(toon_light.parse(["--", "--demo", "--sun", "-30,0,45"]).sun, "-30,0,45")
         a = vdb_from_numpy.parse(["--", "--in", "f.npy", "--out", "o.vdb", "--voxel", "0.01", "--origin", "-0.64,-0.64,0"])
         self.assertEqual(a.origin, [-0.64, -0.64, 0])
+
+
+class ChildPrograms(unittest.TestCase):
+    def test_they_leave_standard_input_alone(self):
+        # `while read f; do python pw.py ...`: ffmpeg took the list for key presses, and a q in it ended a video early with exit code 0
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import pw; "
+                "print(repr(pw.run([sys.executable, '-c', 'import sys; print(sys.stdin.read())'], text=True).stdout.strip()), repr(sys.stdin.read().strip()))")
+        p = subprocess.run([sys.executable, "-c", code, os.path.dirname(pw.__file__)], input="next.glb\n", capture_output=True, text=True)
+        self.assertEqual((p.stdout.strip(), p.returncode), ("'' 'next.glb'", 0), p.stderr)
+        with open(pw.__file__, encoding="utf-8") as fh:
+            self.assertEqual(fh.read().count("subprocess.run("), 1, "start programs with run()")
 
 
 class Commands(unittest.TestCase):
@@ -2245,7 +2257,6 @@ class ExposureTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.d, True)
 
     def frame(self, name, src, vf):
-        import subprocess
         out = os.path.join(self.d, name)
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", src + ":s=64x36", "-vf", vf,
                         "-frames:v", "1", out], check=True)

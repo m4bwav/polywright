@@ -4,8 +4,12 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `C-YYYYMMDD-n · date · summary`, then `because:`, `files:` and what changed.
 
+### C-20261223-1 · 2026-12-23 · ffmpeg gets no standard input
+- because: ffmpeg reads key presses from the standard input of the script that starts it. With a `q` there `exposure` judged 126 of the 600 frames of a clip and did not say so; inside a shell's `while read` loop it also takes names off the list
+- files: scripts/pw.py (`run` starts every program), tests/test_pw.py. The videos of `lineup`, `crowd` and `duel` were open to the same
+
 ### C-20261222-2 · 2026-12-22 · `gen`, `manifest` and `doctor` say what they did
-- because: R-20261222-2 and R-20261222-3 in [polywright-generate](../polywright-generate/RESEARCH.md)
+- because: polywright-generate:R-20261222-2 and polywright-generate:R-20261222-3 ([its findings](../polywright-generate/RESEARCH.md))
 - files: scripts/pw.py, tests/test_pw.py, references/cli.md, references/contract.md
 - `gen --workflow`: every value of an editor file lands on its own input (crops, lists in lists, sockets; the names newer files hold are used). Subgraphs are refused with the way out, missing nodes and unknown inputs are named, options of the built-in graph are refused. New: `--unset NODE.input`. `--seed` goes into every seed input. A file of another kind than `--out` keeps its own ending and the exit code is 1. The record holds models, seeds, steps and what `--set` was given.
 - `gen` built in: .glb only, the `_fp16` names of ComfyUI's templates, the background cut out with a named MIT or Apache-2.0 model, no temporary folder left behind.
