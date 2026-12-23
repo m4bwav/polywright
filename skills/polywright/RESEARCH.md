@@ -84,3 +84,10 @@ Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-r
 - Sources: https://arxiv.org/abs/2612.04156
 - Magnitude: minor
 - Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b2-keepers.json)
+
+### R-20261222-1 · 2026-12-22 · GeoMeshy: an edit is checked against the parts it was allowed to touch
+- Summary: Rust geometry engine that agents drive with scripts (MIT, 15 stars). Its review loop hashes every named part and compares two builds: a change, addition or removal outside the parts the edit named rejects the candidate; topology growth and triangle loss only warn. polywright compared a model with a reference (`compare`, `critique`) but never with its own last version, so `partdiff` was written, matching points within a tolerance instead of hashing rounded coordinates: on its own 113-part guardian example, moved 3 units away and back in single precision, rounding to 1e-5 called 70 parts changed and the tolerance none. Not taken: its own modelling language, SDF bodies and faces (Blender covers the job), and its silhouette critic (`critique` does more).
+- Track: practice
+- Sources: https://github.com/LucasLuchetta/GeoMeshy (commit 38ff421)
+- Magnitude: minor
+- Applied: `pw.py partdiff`, SKILL.md step 4, references/cli.md, polywright-generate references/code-modeling.md

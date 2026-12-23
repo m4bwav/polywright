@@ -80,5 +80,6 @@ seed rebuilds the same scene. Set a Geometry Nodes input in Blender 5.2 with
 ## Agent loop that works
 
 Plan (named parts and dimensions in the brief), act (script), critique (measure plus a contact sheet against the
-reference) as separate passes; save a numbered .blend per milestone; spend more on checking than on generating
+reference) as separate passes; save a numbered .blend per milestone; after a fix, `pw.py partdiff` old against new with
+`--allow-change` for the parts you meant to edit, since a rerun script can move or drop others unseen; spend more on checking than on generating
 when the budget is large (BlenderGym).

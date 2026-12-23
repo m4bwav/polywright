@@ -68,7 +68,7 @@ Plan, act and critique are separate passes: after building, look at the sheet as
 defects before claiming done. List them region by region as reference -> model -> difference -> fix, after a
 look at the whole silhouette; `pw.py critique <file> --ref front=<img> --out critique` ranks the worst regions
 per view (`--align world` for a scaled reference), rounds in a ledger. A passing inspect, check, export match or low critique score never
-closes a look defect. Cap fix rounds at four (critique's ledger counts them); then deliver the best numbered
+closes a look defect. After each fix round, `pw.py partdiff <old> <new> --allow-change <part>` fails when a part you did not mean to touch changed. Cap fix rounds at four (critique's ledger counts them); then deliver the best numbered
 `.blend` and list what is still wrong (after blender-asset-studio, MIT).
 Two rounds of fixing a traceback are worth it; past that, rethink the approach.
 Save a numbered `.blend` per milestone (`work/<name>_v03.blend`) so a long job can restart from disk.
