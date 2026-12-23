@@ -7,12 +7,20 @@ blender -b --factory-startup --python vdb_from_numpy.py -- --in f.npy --out o.vd
 import argparse
 import json
 import os
+import re
 import sys
+
+
+class Parser(argparse.ArgumentParser):
+    """Python before 3.14 refuses a value such as -0.64,-0.64,0 ("expected one argument")."""
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self._negative_number_matcher = re.compile(r"-\.?\d")
 
 
 def parse(argv):
     argv = argv[argv.index("--") + 1:] if "--" in argv else []
-    ap = argparse.ArgumentParser(prog="vdb_from_numpy.py")
+    ap = Parser(prog="vdb_from_numpy.py")
     ap.add_argument("--in", dest="inp", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--voxel", type=float, required=True)

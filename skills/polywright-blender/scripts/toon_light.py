@@ -12,12 +12,20 @@ light's colour, and a fresnel rim is added where the light reaches, only on ligh
 """
 import argparse
 import json
+import re
 import sys
+
+
+class Parser(argparse.ArgumentParser):
+    """Python before 3.14 refuses a value such as -30,0,45 ("expected one argument")."""
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self._negative_number_matcher = re.compile(r"-\.?\d")
 
 
 def parse(argv):
     argv = argv[argv.index("--") + 1:] if "--" in argv else []
-    ap = argparse.ArgumentParser(prog="toon_light.py")
+    ap = Parser(prog="toon_light.py")
     ap.add_argument("--object", help="mesh object to give the material")
     ap.add_argument("--demo", action="store_true", help="build a sphere, sun and camera scene")
     ap.add_argument("--bands", type=int, default=2, help="lit bands per light (1 = cel: lit or not)")

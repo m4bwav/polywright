@@ -4,6 +4,13 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `C-YYYYMMDD-n · date · summary`, then `because:`, `files:` and what changed.
 
+### C-20261222-2 · 2026-12-22 · `gen`, `manifest` and `doctor` say what they did
+- because: R-20261222-2 and R-20261222-3 in [polywright-generate](../polywright-generate/RESEARCH.md)
+- files: scripts/pw.py, tests/test_pw.py, references/cli.md, references/contract.md
+- `gen --workflow`: every value of an editor file lands on its own input (crops, lists in lists, sockets; the names newer files hold are used). Subgraphs are refused with the way out, missing nodes and unknown inputs are named, options of the built-in graph are refused. New: `--unset NODE.input`. `--seed` goes into every seed input. A file of another kind than `--out` keeps its own ending and the exit code is 1. The record holds models, seeds, steps and what `--set` was given.
+- `gen` built in: .glb only, the `_fp16` names of ComfyUI's templates, the background cut out with a named MIT or Apache-2.0 model, no temporary folder left behind.
+- `manifest --licence` reaches the tool too, and an option that would record nothing is refused. `doctor` also reads `models/diffusion_models`. A host needs no `http://`. Values such as `-33.9,151.1` are read by Python before 3.14. `contacts` and `compare` work with manifold3d 4.
+
 ### C-20261222-1 · 2026-12-22 · `gen` waits for a busy ComfyUI (1.2.3)
 - because: L-005 in [polywright-generate](../polywright-generate/LEARNINGS.md)
 - files: scripts/pw.py (`comfy_run`, `comfy_upload`, `comfy_fetch`), scripts/comfy_queue.py (new), tests/test_pw.py, tests/test_comfy_queue.py (new). No skill text changed.

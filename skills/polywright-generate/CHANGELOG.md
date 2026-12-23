@@ -4,6 +4,18 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261222-3 · 2026-12-22 · `gen` sends what the template says and records what it ran
+- because: R-20261222-2, R-20261222-3; L-007
+- files: SKILL.md Step 2 (`doctor`, `--set`, `--unset`, the record, `manifest --licence`); references/generators.md, Running on ComfyUI (subgraphs, `_fp16` names, cut-out models); references/add-on-parts.md, What is measured (two dark colours); the code is in the hub ([C-20261222-2](../polywright/CHANGELOG.md)).
+
+### C-20261222-2 · 2026-12-22 · Model table and hosted prices of December
+- because: R-20261222-4, R-20261222-5
+- files: references/generators.md (Pixal3D multi-view, Hunyuan3D 2.1, Idol, TripoSplat, Direct3D-V3, Avoid, Hosted, licences); references/code-modeling.md, Solids (build123d 0.15.0, OpenSCAD); SKILL.md Step 4 (StableGen 0.5.0) and Licences.
+
+### C-20261222-1 · 2026-12-22 · New route: finer surface on a mesh you have
+- because: R-20261222-1
+- files: references/refine-a-mesh.md (new); SKILL.md description and Step 2; references/generators.md, Which first; evals/evals.json (trigger-3).
+
 ### C-20261217-1 · 2026-12-17 · DINOv3 licence on the TRELLIS.2/Pixal3D template; 2026-12 rerun (1.2.2)
 - because: L-004; harvest of Comfy-Org/Pixal3D
 - files: references/generators.md (rerun table, new section Licences of the files a template loads), SKILL.md Licences line, LEARNINGS.md L-004.

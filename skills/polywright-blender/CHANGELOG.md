@@ -4,6 +4,10 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261222-1 · 2026-12-22 · Values that start with a minus
+- because: measured on Python 3.10 to 3.13: argparse refuses `--origin -0.64,-0.64,0` ("expected one argument"), the documented command of Volumes from numpy, in Blender's Python 3.13; 3.14 reads it
+- files: scripts/vdb_from_numpy.py, scripts/toon_light.py (a small parser class), tests/test_pw.py `NegativeValues`
+
 ### C-20261212-1 · 2026-12-12 · toon_light.py (5.3 Material Lighting nodes)
 - because: R-20261212-1 (harvest rd-blender-lighting-nodes)
 - files: scripts/toon_light.py (new), SKILL.md (scenes line), tests/test_toon_light.py (repo root)
