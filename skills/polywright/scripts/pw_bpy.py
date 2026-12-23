@@ -1327,8 +1327,11 @@ def act_printable(p):
         lo, hi = bounds([obj])
         dims = [hi[i] - lo[i] for i in range(3)]
     size = float(p.get("size_mm", 100))
-    key = {"longest": max(dims), "height": dims[2], "width": dims[0], "depth": dims[1]}[p.get("size_axis", "longest")]
-    s = size / key if key else 1.0
+    axis = p.get("size_axis", "longest")
+    key = {"longest": max(dims), "height": dims[2], "width": dims[0], "depth": dims[1]}[axis]
+    cut = max(float(p.get("base_cut_mm", 0.6)), 0.0)
+    upright = axis == "height" or axis == "longest" and dims[2] == max(dims)
+    s = (size + (cut if upright else 0)) / key if key else 1.0  # the flat base takes `cut` off the height: a size in z means the printed height
     transform_mesh(obj, s, (0, 0, 0))
     lo, hi = bounds([obj])
     transform_mesh(obj, 1.0, (-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2]))
@@ -1378,7 +1381,6 @@ def act_printable(p):
             bpy.data.objects.remove(core, do_unlink=True)
     lo, hi = bounds([obj])  # solidify can push an open surface below z=0: sit it on the ground again first
     transform_mesh(obj, 1.0, (0, 0, -lo[2]))
-    cut = float(p.get("base_cut_mm", 0.6))
     if cut > 0:
         for v in obj.data.vertices:
             if v.co.z < cut:

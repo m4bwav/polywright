@@ -8,6 +8,11 @@ Entries 2026-10-11 to 2026-11-09: [ai-docs/archive/polywright-print-changelog-20
 
 Older entries: ai-docs/archive/ in the repository (not installed).
 
+### C-20261223-1 · 2026-12-23 · printable keeps the height asked for (1.3.1)
+- because: measured on a 10 x 10 x 28 mm post: `--size-mm 28 --size-axis height` gave 27.4 mm, with `--base-cut-mm 2` 26.0 mm; both give 28.0 now
+- files: polywright scripts/pw_bpy.py (`act_printable`), scripts/pw.py (help of `--size-mm` and `--base-cut-mm`), SKILL.md Step 2, tests/test_pw.py
+- The base cut is added before scaling when the size asked for is the height, or the longest side stands upright. Width and depth grow with it (10.0 to 10.2 mm on the post).
+
 ### C-20261204-1 · 2026-12-04 · contacts in the check step
 - because: user request (forma harvest)
 - files: SKILL.md Step 4.

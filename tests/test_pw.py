@@ -923,6 +923,15 @@ class WithBlender(unittest.TestCase):
         self.assertAlmostEqual(max(out["dims_mm"]), 40, delta=0.8)
         self.assertFalse(any(s.startswith("hollow shell") for s in out["steps"]), out["steps"])  # solids are not filled
 
+    def test_printable_keeps_the_height_asked_for(self):
+        src = os.path.join(self.tmp, "post.stl")
+        m = pw.Mesh("post", (0.5, 0.5, 0.5))
+        m.v, m.f = pw.prism([(0, 0), (10, 0), (10, 10), (0, 10)], 0, 28)
+        pw.write_stl(src, [m])
+        code, out = run("printable", src, os.path.join(self.tmp, "post_out.stl"), "--size-mm", "28", "--size-axis", "height", "--base-cut-mm", "2", "--voxel-mm", "0.4")
+        self.assertEqual(code, 0, out)
+        self.assertAlmostEqual(out["dims_mm"][2], 28, delta=0.25)  # 26 before 1.3.1: the flat base came off the height
+
     def test_check_measures_wall_thickness(self):
         # a 20 mm block passes the 0.9 mm FDM wall rule; a 0.5 mm fin standing on it is found and located
         block, fin = pw.Mesh("block", (0.5, 0.5, 0.5)), pw.Mesh("fin", (0.5, 0.5, 0.5))
