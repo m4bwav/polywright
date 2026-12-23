@@ -571,4 +571,33 @@ for i in range(0, len(px_), ch_):
 print("crowd/mask/0001.png: %d colours: %s" % (len(cols), ", ".join("%s x%d" % (list(k), v) for k, v in sorted(cols.items(), key=lambda kv: -kv[1])[:6])))
 print()
 
+# ---- partdiff (1.3.0): two versions of a stool, written as glTF by hand; one leg was to be shortened, and the seat moved too
+if tuple(map(int, VERSION.split("."))) >= (1, 3):
+    def stool(name, seat_y, leg_1):
+        parts = {"seat": (-0.2, seat_y - 0.02, -0.2, 0.2, seat_y + 0.02, 0.2)}
+        for i, (x, z) in enumerate(((-0.15, -0.15), (0.15, -0.15), (-0.15, 0.15), (0.15, 0.15)), 1):
+            parts["leg_%d" % i] = (x - 0.02, 0.0, z - 0.02, x + 0.02, leg_1 if i == 1 else 0.45, z + 0.02)
+        blob, doc = b"", {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": list(range(len(parts)))}], "nodes": [], "meshes": [], "accessors": [], "bufferViews": []}
+        for n, (part, b) in enumerate(parts.items()):
+            corners = [(b[3 * (k & 1)], b[1 + 3 * (k >> 1 & 1)], b[2 + 3 * (k >> 2)]) for k in range(8)]
+            faces = [0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6, 0, 1, 5, 0, 5, 4, 2, 6, 7, 2, 7, 3, 0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5]
+            for data, kind, count, comp in ((struct.pack("<24f", *[v for c in corners for v in c]), "VEC3", 8, 5126), (struct.pack("<36H", *faces), "SCALAR", 36, 5123)):
+                doc["bufferViews"].append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(data)})
+                doc["accessors"].append({"bufferView": len(doc["bufferViews"]) - 1, "componentType": comp, "count": count, "type": kind})
+                blob += data
+            doc["accessors"][-2].update(min=[min(c[a] for c in corners) for a in range(3)], max=[max(c[a] for c in corners) for a in range(3)])
+            doc["meshes"].append({"name": part, "primitives": [{"attributes": {"POSITION": 2 * n}, "indices": 2 * n + 1}]})
+            doc["nodes"].append({"name": part, "mesh": n})
+        doc["buffers"] = [{"byteLength": len(blob)}]
+        head = json.dumps(doc).encode()
+        head += b" " * (-len(head) % 4)
+        with open(os.path.join(RUN, name), "wb") as f:
+            f.write(struct.pack("<4sII", b"glTF", 2, 28 + len(head) + len(blob)) + struct.pack("<I4s", len(head), b"JSON") + head + struct.pack("<I4s", len(blob), b"BIN\0") + blob)
+
+    stool("stool_v1.glb", 0.45, 0.45)
+    stool("stool_v2.glb", 0.47, 0.40)
+    snippet("partdiff", """
+python pw.py partdiff stool_v1.glb stool_v2.glb --allow-change "leg_*"
+""")
+
 shutil.rmtree(WORK, ignore_errors=True)
