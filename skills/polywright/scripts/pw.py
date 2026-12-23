@@ -61,8 +61,9 @@ UA = "polywright/%s (+https://github.com/m4bwav/polywright)" % VERSION
 
 
 def emit(obj, code=0):
+    """Print the answer. One with `ok: false` never ends with exit code 0."""
     print(json.dumps(obj, indent=1, default=str))
-    return code
+    return code or int(obj.get("ok") is False)
 
 
 class Parser(argparse.ArgumentParser):
@@ -1152,6 +1153,16 @@ def cmd_mark(a):
     return emit(res, 0 if res.get("ok") else 1)
 
 
+def emit_videos(res):
+    """emit() for a run with videos: one the encoder did not write fails the command, whatever else is there.
+    `skipped` (no encoder on this computer) does not: the PNG passes are the result then."""
+    vids = res.get("videos") or {}
+    bad = [str(vids["error"])] if "error" in vids else ["%s: %s" % (n, v["error"]) for n, v in vids.items() if isinstance(v, dict) and "error" in v]
+    if bad:
+        res.update(ok=False, error="video not written: " + "; ".join(bad))
+    return emit(res)
+
+
 def loop_still(png, dst, frames, fps):
     ff = shutil.which("ffmpeg")
     if not ff:
@@ -1189,7 +1200,7 @@ def cmd_lineup(a):
     res["left_to_right"] = [k for k, _ in order]
     res["next"] = ("Read colour.png: who stands where, every marking readable, nothing cut by the frame. colour.png is a "
                    "guide frame at 0 (H3 guides). Do not run the looped depth video as a control over moving action: the figures freeze on their spots and double")
-    return emit(res)
+    return emit_videos(res)
 
 
 def paste_and_mask(still, render, hide, grow, mask_add):
@@ -3698,7 +3709,7 @@ def cmd_crowd(a):
     res["next"] = ("Read sheet.png: both sides in frame, readable ranks, no figure crossing the camera. Then feed "
                    f"{feeds or 'a control pass'} to the video model's control (Wan VACE, Fun Control, H3) with a start "
                    "frame repainted from clay frame 1 (polywright hub, 'Crowd and battle blockouts')")
-    return emit(res)
+    return emit_videos(res)
 
 
 # -- duel
@@ -3907,7 +3918,7 @@ def cmd_duel(a):
     res["next"] = ("Read sheet.png: each fighter's facing and the blades at every check time, both ends in frame. Then "
                    "give the video model one control: depth_thick (holds a back to the camera; try 0.8 strength ending "
                    "at 0.6), canny (start and end states), or pose (nose and eyes left out when turned away)")
-    return emit(res)
+    return emit_videos(res)
 
 
 # -- camplan

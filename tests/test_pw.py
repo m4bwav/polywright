@@ -278,6 +278,57 @@ class ChildPrograms(unittest.TestCase):
             self.assertEqual(fh.read().count("subprocess.run("), 1, "start programs with run()")
 
 
+class ExitCodes(unittest.TestCase):
+    """`ok: false`, and a file that was asked for and not written, must not end with exit code 0."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="pwtest_")
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def save(self, name, data):
+        path = os.path.join(self.tmp, name)
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(data, fh)
+        return path
+
+    def test_a_level_of_detail_that_was_not_written(self):
+        with mock.patch.object(pw, "bpy_action", lambda action, params, **kw: {"ok": params["ratio"] is None, "error": "refused"}):
+            code, out = run("lods", "crate.glb", "--out", self.tmp, "--ratios", "1,0.5")
+        self.assertEqual((code, out["ok"], [r["ok"] for r in out["lods"]]), (1, False, [True, False]))
+
+    def test_boxes_that_clash(self):
+        for shift, want in ((2, 0), (0.5, 1)):
+            code, out = run("overlaps", self.save("boxes.json", [{"name": "door", "min": [0] * 3, "max": [1] * 3},
+                                                                 {"name": "strut", "min": [shift] * 3, "max": [shift + 1] * 3}]))
+            self.assertEqual((code, out["ok"], len(out["clashes"])), (want, not want, want))
+
+    def test_a_video_that_was_not_written(self):
+        layout = self.save("layout.json", {"figures": [{"file": "layout.json"}], "cam": [0, 0, 1], "aim": [0, 0, 0]})
+        self.save("joints.json", {"size": [8, 8], "frames": []})
+        commands = (["lineup", "--layout", layout, "--frames", "24"], ["crowd", "--passes", "depth"], ["duel", EXAMPLE_DUEL])
+        rendered = {"ok": True, "passes": {"depth": "depth.png"}, "boxes_px": {}}
+        for video, want in (("depth.mp4", 0), ({"skipped": "ffmpeg not found"}, 0), ({"error": "Unknown encoder 'libx264'"}, 1), ({"error": ""}, 1)):
+            with mock.patch.object(pw, "bpy_action", lambda *a, **kw: dict(rendered)), mock.patch.object(pw, "loop_still", lambda *a: video), \
+                    mock.patch.object(pw, "encode_passes", lambda *a, **kw: {"depth": video}):
+                for command in commands:
+                    code, out = run(*command, "--out", self.tmp)
+                    self.assertEqual((code, out["ok"], out.get("error", "")[:24]), (want, not want, "video not written: depth" if want else ""), out)
+        with mock.patch.object(pw, "bpy_action", lambda *a, **kw: dict(rendered)), mock.patch.object(pw, "encode_passes", lambda *a, **kw: {"error": "no encoder"}):
+            code, out = run(*commands[1], "--out", self.tmp)
+        self.assertEqual((code, out["error"]), (1, "video not written: no encoder"))
+
+    def test_an_export_that_wrote_nothing(self):
+        """An operator of Blender's that is cancelled raises nothing; the answer was `bytes: null` with exit code 0."""
+        with mock.patch.dict(sys.modules, {n: mock.MagicMock() for n in ("bpy", "bmesh", "mathutils")}):
+            import pw_bpy
+            path = os.path.join(self.tmp, "crate.stl")
+            with self.assertRaisesRegex(RuntimeError, "export wrote nothing"):
+                pw_bpy.export(path, {})
+            with open(path, "wb") as fh:
+                fh.write(b"solid")
+            self.assertEqual(pw_bpy.export(path, {}), {"path": path, "bytes": 5})
+
+
 class Commands(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="pwtest_")
