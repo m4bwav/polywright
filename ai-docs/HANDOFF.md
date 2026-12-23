@@ -24,6 +24,11 @@ Last updated 2026-10-26 (0.5.1 merged, released, archive-verified and wiki publi
 
 - Shipped in 0.5.0: exact-colour crowd masks (Workbench AA and dither off, L-022), `pw.py texture --delight`, LOD switch rule in the finish references, delight and normal-map limits in polywright-references. The root CHANGELOG now places them there. Skipped this round: `pw.py lods` switch estimates, an opt-in hard-edged crowd depth (soft depth edges may suit a control model; no failing case).
 
+## Wiki for 1.3.0 (2026-12-23)
+
+- The wiki describes 1.3.0. `notes/2026-10-26-wiki-verify.py 1.3.0` ran against the release zip in 8 minutes; 12 of 67 sections had changed since 0.5.1. Saved output: [notes/2026-12-23-wiki-verify-1.3.0.out.txt](notes/2026-12-23-wiki-verify-1.3.0.out.txt). The program has a `partdiff` section now.
+- For the next release: run the program with the new version, compare with the saved output (wikiwright's `diffout`), then change only what differs. Commands without a page of their own are in the wiki's command list, which is made from `--help`.
+
 ## Wiki for 0.5.0 and 0.5.1 (2026-10-26)
 
 - The wiki now describes 0.5.0 (it was at 0.2.1; 0.3.0 was never tagged, 0.4.0 got no wiki pass): [notes/2026-10-26-github-wiki.md](notes/2026-10-26-github-wiki.md), program and saved output beside it. The next wiki update reruns `notes/2026-10-26-wiki-verify.py`.
