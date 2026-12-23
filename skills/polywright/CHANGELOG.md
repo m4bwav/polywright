@@ -12,6 +12,11 @@ Entry shape: `C-YYYYMMDD-n · date · summary`, then `because:`, `files:` and wh
 - because: ffmpeg reads key presses from the standard input of the script that starts it. With a `q` there `exposure` judged 126 of the 600 frames of a clip and did not say so; inside a shell's `while read` loop it also takes names off the list
 - files: scripts/pw.py (`run` starts every program), tests/test_pw.py. The videos of `lineup`, `crowd` and `duel` were open to the same
 
+### C-20261222-3 · 2026-12-22 · `partdiff` compares a model with its own last version, part by part (1.3.0)
+- because: when an agent fixes one part by rerunning a build script, another part can move, lose faces or vanish unnoticed; `compare` gives one distance for the whole model. The idea is GeoMeshy's (https://github.com/LucasLuchetta/GeoMeshy, MIT), the code is new.
+- files: scripts/pw.py, SKILL.md (step 4), references/cli.md, ../polywright-generate/references/code-modeling.md, ../../tests/test_pw.py
+- 40 planted side effects in two models, 39 found, no false alarm on clean versions. Points are matched within a tolerance, because rounded coordinates called 70 of 113 unchanged parts changed after a move.
+
 ### C-20261222-2 · 2026-12-22 · `gen`, `manifest` and `doctor` say what they did
 - because: polywright-generate:R-20261222-2 and polywright-generate:R-20261222-3 ([its findings](../polywright-generate/RESEARCH.md))
 - files: scripts/pw.py, tests/test_pw.py, references/cli.md, references/contract.md

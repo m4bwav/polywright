@@ -30,7 +30,7 @@ Entries before 2026-11-15, moved out of the installed skill folder for the size 
 - magnitude: n/a (initial)
 - applied: C-20261011-1
 ### R-20261109-1 · 2026-11-09 · Tooling: Idol, one image to a splat (not tested)
-- sources: [2026-11-09-technique-harvest.md](../../ai-docs/research/2026-11-09-technique-harvest.md)
+- sources: [2026-11-09-method-notes.md](../../ai-docs/research/2026-11-09-method-notes.md)
 - magnitude: minor
 
 Older findings (2026-10): [ai-docs/archive/research-findings-2026-10.md](../../ai-docs/archive/research-findings-2026-10.md).

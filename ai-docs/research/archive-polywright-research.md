@@ -3,7 +3,7 @@
 Older entries, moved out of the installed skill folder for the size budget on 2026-11-28.
 
 ### R-20261109-1 · 2026-11-09 · Tooling: Review renders on the game ground (open question)
-- sources: [2026-11-09-technique-harvest.md](../../ai-docs/research/2026-11-09-technique-harvest.md)
+- sources: [2026-11-09-method-notes.md](../../ai-docs/research/2026-11-09-method-notes.md)
 - magnitude: minor
 
 Archived 2026-11-20 to save install size (full text in the repo at ai-docs/archive/research-findings-2026-10.md, not installed):
