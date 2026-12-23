@@ -16,6 +16,8 @@ Pure-Python parts (geometry, file formats, manifest, check, an offline `place`) 
 Blender skip when `pw.py doctor` finds none; set POLYWRIGHT_BLENDER to point at one.
 """
 import contextlib
+import glob
+import importlib.util
 import io
 import json
 import math
@@ -24,8 +26,10 @@ import shutil
 import struct
 import sys
 import tempfile
+import types
 import unittest
 import zlib
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, "skills", "polywright", "scripts"), os.path.join(ROOT, "tests")]
@@ -211,6 +215,56 @@ class UiToApi(unittest.TestCase):
             "links": [[10, 1, 0, 2, 0, "IMAGE"], [11, 2, 0, 3, 0, "IMAGE"]]}
         self.assertEqual(pw.ui_to_api(ui, self.INFO)["3"]["inputs"], {"image": ["1", 0]})
 
+    def test_each_value_lands_on_its_own_input(self):
+        """The editor's list has no names. Sockets have no value in it, a crop is followed by its four numbers, a list
+        by the inputs of the chosen option: ComfyUI's Pixal3D multi-view template was sent without its crops."""
+        crop = {"x": 1652, "y": 0, "width": 1492, "height": 2688}
+        loop = {"options": [{"key": "still", "inputs": {}}, {"key": "loop", "inputs": {"required": {"fps": ["FLOAT", {}]}}}]}
+        png = {"required": {"overlay": ["IMAGE", {}], "mode": ["COMFY_DYNAMICCOMBO_V3", loop]}, "optional": {"channels": ["COMBO", {}]}}
+        info = {"Crop": {"input": {"required": {"image": ["IMAGE", {}], "crop_region": ["BOUNDING_BOX", {}], "padding": ["INT", {}]}}},
+                "Save": {"input": {"required": {
+                    "format": ["COMFY_DYNAMICCOMBO_V3", {"options": [{"key": "png", "inputs": png}]}], "text": ["STRING", {"forceInput": True}],
+                    "seed": ["INT", {}], "view": ["STRING", {"widgetType": "SOME_VIEW"}], "scale": ["FLOAT", {}]}}}}
+        nodes = [{"id": 1, "type": "Crop", "widgets_values": [crop, 0, 0, 512, 512, 8]},
+                 {"id": 2, "type": "Save", "widgets_values": ["png", "loop", 12.5, "grey", 7, "randomize", "", 2.0]}]
+        api = pw.ui_to_api({"nodes": nodes, "links": []}, info)
+        self.assertEqual(api["1"]["inputs"], {"crop_region": crop, "padding": 8})
+        self.assertEqual(api["2"]["inputs"], {"format": "png", "format.mode": "loop", "format.mode.fps": 12.5, "format.channels": "grey",
+                                              "seed": 7, "view": "", "scale": 2.0})
+
+    def test_names_in_the_file_are_used(self):
+        """Newer editors store the names beside the list: right for kinds of input pw.py does not know. The list holds the
+        value that counts (the editor reads it), and a value that is a list travels wrapped, as a bare one is a link."""
+        info = {"Paint": {"input": {"required": {"strokes": ["NEW_KIND", {}], "size": ["INT", {}]}}}}
+        node = {"id": 1, "type": "Paint", "widgets_values": [["1", 2], 9, "image"],
+                "widgets_values_named": {"strokes": ["1", 2], "size": 5, "upload": "image"}}
+        api = pw.ui_to_api({"nodes": [node], "links": []}, info)
+        self.assertEqual(api["1"]["inputs"], {"strokes": {"__value__": ["1", 2]}, "size": 9})
+
+    def test_a_node_the_host_lacks_stays_visible(self):
+        ui = {"nodes": [
+            {"id": 1, "type": "LoadImage", "mode": 0, "widgets_values": ["a.png", "image"], "outputs": [{"type": "IMAGE"}]},
+            {"id": 2, "type": "NewSampler", "mode": 0, "inputs": [{"name": "image", "type": "IMAGE", "link": 10}], "outputs": [{"type": "IMAGE"}]},
+            {"id": 3, "type": "Blur", "mode": 0, "inputs": [{"name": "image", "type": "IMAGE", "link": 11}], "outputs": [{"type": "IMAGE"}]},
+            {"id": 4, "type": "Label (editor only)", "mode": 0}],
+            "links": [[10, 1, 0, 2, 0, "IMAGE"], [11, 2, 0, 3, 0, "IMAGE"]]}
+        api = pw.ui_to_api(ui, self.INFO)
+        self.assertEqual(sorted(api), ["1", "2", "3"])  # the label, linked to nothing, is the editor's own
+        self.assertEqual((api["2"]["class_type"], api["3"]["inputs"]), ("NewSampler", {"image": ["2", 0]}))
+
+
+class NegativeValues(unittest.TestCase):
+    def test_a_value_may_be_a_list_that_starts_with_a_minus(self):
+        """argparse refused these before Python 3.14 ("expected one argument"): every place south of the equator."""
+        code, r = run("place", "--bbox", "-33.9,151.1,-33.9,151.2", "--out", "unused")
+        self.assertEqual((code, r["error"]), (2, "bbox must be S,W,N,E with S<N and W<E"))  # read, and south is not below north
+        with mock.patch.object(sys, "path", [os.path.join(ROOT, "skills", "polywright-blender", "scripts")] + sys.path):
+            import toon_light
+            import vdb_from_numpy
+        self.assertEqual(toon_light.parse(["--", "--demo", "--sun", "-30,0,45"]).sun, "-30,0,45")
+        a = vdb_from_numpy.parse(["--", "--in", "f.npy", "--out", "o.vdb", "--voxel", "0.01", "--origin", "-0.64,-0.64,0"])
+        self.assertEqual(a.origin, [-0.64, -0.64, 0])
+
 
 class Commands(unittest.TestCase):
     def setUp(self):
@@ -244,6 +298,19 @@ class Commands(unittest.TestCase):
             f.write(b"x")
         code, out = run("manifest", d, "--validate")
         self.assertTrue(any("changed" in p for p in out["problems"]))
+
+    def test_manifest_records_the_licence_of_a_model(self):
+        d = os.path.join(self.tmp, "owl")
+        run("new", d, "--name", "Owl", "--kind", "imagined", "--route", "generate", "--targets", "web-threejs")
+        for _ in range(2):  # once per run of the generator, one entry in the record
+            code, out = run("manifest", d, "--add-tool", "TRELLIS.2", "--tool-version", "int8", "--licence", "MIT")
+            self.assertEqual(code, 0, out)
+        with open(os.path.join(d, "manifest.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["tools"], [{"name": "TRELLIS.2", "version": "int8", "licence": "MIT"}])
+        for idle in (("--licence", "MIT"), ("--tool-version", "2"), ("--verdict", "good"), ("--target", "web-threejs")):
+            code, out = run("manifest", d, *idle)
+            self.assertEqual((code, out["ok"]), (2, False), out)
+            self.assertIn(idle[0] + " records nothing without --", out["error"])
 
     def test_verify_outputs_diffs_bones_clips_images_and_height(self):
         d = os.path.join(self.tmp, "verify")
@@ -1590,6 +1657,17 @@ class OverlapTests(unittest.TestCase):
         self.assertEqual(pw.box_overlaps(boxes), ([], []))
 
 
+class Manifold4(unittest.TestCase):
+    @unittest.skipUnless(importlib.util.find_spec("numpy"), "needs numpy")
+    def test_a_mesh_it_refuses_is_no_solid(self):
+        """manifold3d 4 raises ManifoldError where 3 gave back an empty solid."""
+        def refuse(*a):
+            raise RuntimeError("Not manifold")
+        mesh = types.SimpleNamespace(is_watertight=True, vertices=[(0.0, 0.0, 0.0)] * 3, faces=[(0, 1, 2)])
+        with mock.patch.dict(sys.modules, manifold3d=types.SimpleNamespace(Manifold=refuse, Mesh=lambda **k: k)):
+            self.assertIsNone(pw.to_manifold(mesh))
+
+
 class ContactCompareTests(unittest.TestCase):
     """pw.py contacts and compare (trimesh + manifold3d; skipped without them)."""
 
@@ -2293,10 +2371,128 @@ class GenTest(unittest.TestCase):
         self.assertEqual((code, r["ok"]), (1, False))
         self.assertIn("VAEDecodeHunyuan3D: Allocation on device", r["error"])
 
+    def test_the_built_in_graph_writes_a_glb_only(self):
+        s = self.serve(pages={"models/checkpoints": pw.HY_SINGLE}, entry=done("gen_1.glb", kind="3d"), files={"gen_1.glb": b"glTF"})
+        args = ("gen", "--image", self.image, "--no-prep", "--host", s.url, "--out")
+        code, r = run(*args, os.path.join(self.d, "cup.obj"))
+        self.assertEqual((code, s.graphs), (2, []), r)  # said before the run
+        code, r = run(*args, os.path.join(self.d, "cup"))
+        self.assertEqual((code, os.path.basename(r["out"])), (0, "cup.glb"), r)
+
+    def test_checkpoints_under_the_names_of_comfyuis_templates(self):
+        names = [c.replace(".safetensors", "_fp16.safetensors") for c in (pw.HY_SINGLE[0], pw.HY_MV[0], pw.HY_MV[1])]
+        s = self.serve(pages={"models/checkpoints": names}, entry=done("gen_1.glb", kind="3d"), files={"gen_1.glb": b"glTF"})
+        for extra, name in (((), names[0]), (("--left", self.image), names[1]), (("--left", self.image, "--turbo"), names[2])):
+            code, r = run("gen", "--image", self.image, "--no-prep", "--host", s.url, "--out", self.out, *extra)
+            self.assertEqual((code, r.get("checkpoint")), (0, name), r)
+
+    @unittest.skipUnless(importlib.util.find_spec("PIL"), "needs Pillow")
+    def test_the_cut_out_names_its_model_and_leaves_no_files(self):
+        """rembg's own default model is for non-commercial use, so gen never takes the default."""
+        from PIL import Image
+        Image.new("RGB", (40, 30), (200, 30, 30)).save(self.image)
+        used = []
+
+        def new_session(name):
+            if name == pw.CUTOUT_MODELS[0]:
+                raise ValueError("No session class found")  # an older rembg
+            return "session of " + name
+        fake = types.SimpleNamespace(new_session=new_session, remove=lambda im, session=None: used.append(session) or im)
+        s = self.serve(pages={"models/checkpoints": pw.HY_MV}, entry=failed(node_type="KSampler", exception_message="out of memory"))
+        with mock.patch.dict(sys.modules, rembg=fake), mock.patch.object(tempfile, "tempdir", self.d):
+            code, r = run("gen", "--image", self.image, "--left", self.image, "--host", s.url, "--out", self.out)
+        self.assertEqual((code, used), (1, ["session of u2net"] * 2), r)  # one session for both views
+        self.assertEqual(glob.glob(os.path.join(self.d, "pw_gen_*")), [])
+
+    def workflow(self, graph, name="wf.json"):
+        with open(os.path.join(self.d, name), "w", encoding="utf-8") as f:
+            json.dump(graph, f)
+        return f.name
+
+    def test_a_workflow_no_host_can_run_is_not_sent(self):
+        nodes = [{"id": 1, "type": "LoadImage", "widgets_values": ["a.png", "image"], "outputs": [{"type": "IMAGE"}]},
+                 {"id": 2, "type": "NewSampler", "inputs": [{"name": "image", "type": "IMAGE", "link": 5}], "outputs": [{"type": "MESH"}]},
+                 {"id": 3, "type": "SaveGLB", "inputs": [{"name": "mesh", "type": "MESH", "link": 6}]}]
+        links = [[5, 1, 0, 2, 0, "IMAGE"], [6, 2, 0, 3, 0, "MESH"]]
+        info = {"LoadImage": UiToApi.INFO["LoadImage"], "SaveGLB": {"input": {"required": {"mesh": ["MESH", {}]}}}}
+        s = self.serve(pages={"object_info": info}, entry=done("a.glb", kind="3d"), files={"a.glb": b"one"})
+        args = ("gen", "--image", self.image, "--host", s.url, "--out", self.out, "--workflow")
+        code, r = run(*args, self.workflow({"nodes": nodes, "links": links}))
+        self.assertEqual((code, r["tried"][0].get("missing_nodes")), (1, ["NewSampler"]), r)
+        code, r = run(*args, self.workflow({"nodes": nodes, "links": links, "definitions": {"subgraphs": [{"id": "NewSampler", "name": "Sample it"}]}}))
+        self.assertEqual(code, 1)
+        self.assertIn("subgraphs, which pw.py does not convert: Sample it", r["error"])
+        self.assertEqual(s.graphs, [])
+
+    INFO = {"LoadImage": UiToApi.INFO["LoadImage"], "SaveGLB": {"input": {"required": {"mesh": ["MESH", {}]}}, "output_node": True},
+            "Cut": {"input": {"required": {"image": ["IMAGE", {}]}}}, "RandomNoise": {"input": {"required": {"noise_seed": ["INT", {}]}}},
+            "Refine": {"input": {"required": {"noise": ["NOISE", {}], "front": ["IMAGE", {}], "steps": ["INT", {}], "model": [["big.safetensors"], {}],
+                                              "size": ["COMBO", {"options": ["512", "1024"]}], "mode": ["COMFY_DYNAMICCOMBO_V3", {"options": [{"key": "udf"}]}]},
+                                 "optional": {"top": ["IMAGE", {}]}}}}
+    GRAPH = {"1": {"class_type": "LoadImage", "inputs": {"image": "x"}}, "2": {"class_type": "LoadImage", "inputs": {"image": "y"}},
+             "3": {"class_type": "Cut", "inputs": {"image": ["2", 0]}}, "4": {"class_type": "RandomNoise", "inputs": {"noise_seed": 1}},
+             "5": {"class_type": "Refine", "inputs": {"noise": ["4", 0], "front": ["1", 0], "top": ["3", 0], "steps": 15, "model": "big.safetensors",
+                                                      "size": "512", "mode": "udf", "mode.qef": False}},
+             "9": {"class_type": "SaveGLB", "inputs": {"mesh": ["5", 0]}}}
+
+    def refine(self, *extra, **settings):
+        s = self.serve(pages={"object_info": self.INFO}, **{"entry": done("a.glb", kind="3d"), "files": {"a.glb": b"one"}, **settings})
+        with contextlib.redirect_stderr(io.StringIO()) as said:
+            code, r = run("gen", "--image", self.image, "--workflow", self.workflow(self.GRAPH), "--host", s.url, "--out", self.out, *extra)
+        return code, r, s.graphs[-1] if s.graphs else None, said.getvalue()
+
+    def test_a_workflow_run_is_recorded(self):
+        code, r, sent, _ = self.refine("--seed", "7", "--set", "5.steps=20")
+        self.assertEqual((code, sent["4"]["inputs"]["noise_seed"]), (0, 7), r)
+        with open(os.path.join(self.d, "made", "cup.gen.json"), encoding="utf-8") as f:
+            rec = json.load(f)
+        self.assertEqual([rec[k] for k in ("models", "seeds", "steps", "sets")],
+                         [["big.safetensors"], {"4.noise_seed": 7}, {"5.steps": 20}, ["5.steps=20"]])
+
+    def test_set_and_unset_a_workflows_inputs(self):
+        code, r, sent, _ = self.refine("--set", "5.size=1024", "--set", "5.mode.qef=true", "--unset", "5.top")
+        self.assertEqual(code, 0, r)
+        self.assertEqual({k: sent["5"]["inputs"].get(k) for k in ("size", "mode.qef", "top")}, {"size": "1024", "mode.qef": True, "top": None})
+        self.assertEqual((sorted(sent), r["warnings"]), (["1", "4", "5", "9"], []))  # the top view's nodes went with it
+        for bad, why in ((("--set", "5.stesp=20"), "node 5 (Refine) has no input stesp"), (("--unset", "8.top"), "no node 8"),
+                         (("--steps", "20", "--left", self.image), "--left, --steps: only for the built-in graph")):
+            code, r, sent, _ = self.refine(*bad)
+            self.assertEqual((bool(code), sent), (True, None), r)
+            self.assertIn(why, r["error"])
+
+    def test_one_picture_in_two_places_is_said_before_the_run(self):
+        code, r, _, said = self.refine()
+        self.assertEqual((code, len(r["warnings"])), (0, 1), r)
+        self.assertIn("--image went into nodes 1, 2", said)
+        top = os.path.join(self.d, "top.png")
+        shutil.copy(self.image, top)
+        self.assertEqual(self.refine("--set", "2.image=@" + top)[1]["warnings"], [])
+
+    def test_a_file_of_another_kind_does_not_get_the_name(self):
+        both = dict(done(), outputs={"9": {"3d": [{"filename": "s.ply"}, {"filename": "a.glb"}]}})
+        code, r, _, _ = self.refine(entry=both, files={"s.ply": b"splat", "a.glb": b"one"})
+        self.assertEqual((code, [os.path.basename(p) for p in r["all_outputs"]]), (0, ["cup.glb", "cup_1.ply"]), r)
+        os.remove(self.out)
+        code, r, _, _ = self.refine(entry=done("s.ply", kind="3d"), files={"s.ply": b"splat"})
+        self.assertEqual((code, os.path.basename(r["out"]), os.path.isfile(self.out)), (1, "cup.ply", False), r)
+        self.assertIn("made no .glb", r["error"])
+
+    def test_a_host_may_be_given_without_http(self):
+        want = ["http://127.0.0.1:8199", "https://box.example"]
+        self.assertEqual(pw.comfy_hosts("127.0.0.1:8199/, https://box.example"), want)
+        with mock.patch.dict(os.environ, {"POLYWRIGHT_COMFYUI": "127.0.0.1:8199,https://box.example/"}):
+            self.assertEqual(pw.comfy_hosts(), want)
+
+    def test_doctor_reads_both_model_folders(self):
+        s = self.serve(pages={"system_stats": {"system": {"comfyui_version": "0.48.2"}}, "models/checkpoints": ["sdxl.safetensors", "hunyuan_3d_v2.1.safetensors"],
+                              "models/diffusion_models": ["trellis_2_int8_convrot.safetensors", "flux.safetensors"]})
+        with mock.patch.object(pw, "backend", lambda: None), mock.patch.object(pw, "blender_candidates", lambda: []):
+            r = run("doctor", "--host", s.url)[1]
+        self.assertEqual((r["comfyui"][0]["3d_checkpoints"], r["comfyui"][0]["3d_diffusion_models"], r["can"]["gen_image_to_3d"]),
+                         (["hunyuan_3d_v2.1.safetensors"], ["trellis_2_int8_convrot.safetensors"], True))
+
     def test_a_workflow_keeps_every_model_file(self):
-        graph = os.path.join(self.d, "wf.json")
-        with open(graph, "w", encoding="utf-8") as f:
-            json.dump({"1": {"class_type": "LoadImage", "inputs": {"image": "x"}}, "9": {"class_type": "SaveGLB", "inputs": {"mesh": ["1", 0]}}}, f)
+        graph = self.workflow({"1": {"class_type": "LoadImage", "inputs": {"image": "x"}}, "9": {"class_type": "SaveGLB", "inputs": {"mesh": ["1", 0]}}})
         entry = dict(done(), outputs={"9": {"3d": [{"filename": "a.glb"}, {"filename": "b.ply"}], "images": [{"filename": "a.png"}]}})
         s = self.serve(pages={"object_info": {"LoadImage": {}, "SaveGLB": {}}}, entry=entry, files={"a.glb": b"one", "b.ply": b"two"})
         code, r = run("gen", "--image", self.image, "--workflow", graph, "--host", s.url, "--out", self.out)

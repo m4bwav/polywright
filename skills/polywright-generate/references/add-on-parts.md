@@ -52,7 +52,8 @@ rerun here; what was measured is at the end.
 The step 3 gate, on synthetic 512 px piece pictures (a brown plate with a window on mid grey; total score and
 regions at or over `--pass 0.1`, of 16): faithful redraw 0.030, 0; a tab removed and the window filled 0.265, 13;
 20% taller 0.236, 10; brown swapped for olive 0.116, 14. At the default colour weight (0.5) the colour swap
-passes (0.058, 0), so set `--color-weight 1`. Marks moved inside an unchanged outline score 0.021, 0: critique
+passes (0.058, 0), so set `--color-weight 1`. Two dark colours are closer: a brown to olive swap passed even then (0.078,
+0), and `--pass 0.05` caught it with 14 regions while a faithful redraw still had none. Marks moved inside an unchanged outline score 0.021, 0: critique
 compares outline and mean colour per region and does not see interior lines, so read those against the look by
 eye. A piece whose colour is within `--threshold` (30) of the backdrop reads as missing (0.581, 16): pick a
 backdrop far from every piece colour. Steps 1, 2 and 4 to 7 are untested here.

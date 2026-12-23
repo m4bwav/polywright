@@ -13,9 +13,9 @@
   "source": null,
   "topic": "Imagined 3D models: open and hosted image-to-3D and text-to-3D generators, code and procedural modelling, AI texturing, licences",
   "tier": "fast",
-  "interval_days": 7.0,
-  "last_checked": "2026-12-18",
-  "next_due": "2026-12-24",
+  "interval_days": 4.67,
+  "last_checked": "2026-12-22",
+  "next_due": "2026-12-27",
   "verify_at_use": false,
   "volatile_claims": [],
   "contradiction": null,
@@ -56,12 +56,18 @@
       "m": 0.05,
       "interval_after": 7.0,
       "note": "quiet; cost: searches 1 · fetches 0 · tool calls 1"
+    },
+    {
+      "date": "2026-12-22",
+      "m": 0.5,
+      "interval_after": 4.67,
+      "note": "Direct3D-V3 refine route; Meshy 7.5, Tripo H3.5 with prices; rembg default non-commercial; gen lost 593 of 5,062 template values; cost: searches 6 · fetches 144 · tool calls ~280 (code work included)"
     }
   ],
   "counts": {
-    "learnings": 2,
-    "changes": 2,
-    "research": 6,
+    "learnings": 4,
+    "changes": 10,
+    "research": 8,
     "tests": 6
   },
   "consolidate_every": 25,

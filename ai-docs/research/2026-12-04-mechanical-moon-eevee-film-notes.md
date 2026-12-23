@@ -1,6 +1,6 @@
 # Music-cut shot keys and EEVEE cost probing (mechanical-moon harvest, 2026-12-04)
 
-Source: https://github.com/Leonxlnx/mechanical-moon (no licence: ideas only, no code taken), harvest notes in technique-harvest `ai-docs/sources/repo/mechanical-moon.md`. Verdict: note. The film pipeline repeats what polywright-blender already has; none of the three ideas below was measured here.
+Source: https://github.com/Leonxlnx/mechanical-moon (no licence: ideas only, no code taken), harvest notes kept outside this repository. Verdict: note. The film pipeline repeats what polywright-blender already has; none of the three ideas below was measured here.
 
 Parked here because the installed skills folder sits at the 800 KB budget limit. Move them into `skills/polywright-blender/references/bpy-recipes-scenes.md` once the budget has room:
 

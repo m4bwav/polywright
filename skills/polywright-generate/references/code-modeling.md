@@ -49,10 +49,14 @@ one object per material if it will be painted or printed in colour.
 
 ## Solids for printing and CAD
 
-- **build123d** (Python, OCCT): context builders, fillets and chamfers that work, STEP and STL export.
+- **build123d** (Python 3.12+, OCCT): context builders, fillets and chamfers that work, STEP and STL export. 0.15.0
+  (2026-12-18, the last before 1.0) breaks older scripts: write points out (`Line((-5, 0), (5, 0))`, not `Line(-5, 5)`),
+  give everything after `path` in `sweep` by keyword, and `align` of `Circle` and `mode` of `JernArc` too; code that goes
+  through `.wrapped` imports `nanocct`, not `OCP`. What warns as deprecated today is gone in 1.0.
 - **CadQuery** (Python, OCCT): fluent API, large example base.
 - **OpenSCAD**: CSG language; `openscad -o out.stl model.scad` (and `--backend=manifold` on recent builds for
-  speed); watertight by construction.
+  speed); watertight by construction. The last stable release is 2021.01; 2026.11 is in release candidates (RC1
+  2026-12-15).
 - **FreeCAD** headless (`freecadcmd`): when an existing FCStd model must be edited.
 
 Rules: model at real size in millimetres; chamfer bed-facing edges; 0.3 mm clearance between parts that

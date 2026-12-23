@@ -24,7 +24,7 @@ each object, so it can miss a single flipped face. Use `--topology` for `winding
 |---|---|
 | `POLYWRIGHT_BLENDER` | path to `blender` / `blender.exe`; otherwise PATH, then install folders (Program Files on any drive, Steam, `/Applications/Blender*.app`, `/snap/bin`, `/opt/blender*`), newest first |
 | `POLYWRIGHT_BPY_PYTHON` | a Python that can `import bpy` (the PyPI `bpy` wheel needs exactly the Python Blender bundles: 3.13 for 5.2) |
-| `POLYWRIGHT_COMFYUI` | comma-separated ComfyUI URLs for `gen`; default `http://127.0.0.1:8188` |
+| `POLYWRIGHT_COMFYUI` | comma-separated ComfyUI addresses for `gen`; default `http://127.0.0.1:8188` |
 
 <!-- harvestwright: geomeshy https://github.com/LucasLuchetta/GeoMeshy tier - 2026-12-22 (partdiff) -->
 ## Commands
@@ -35,7 +35,7 @@ Options and defaults: `pw.py <command> --help`.
 
 | Command | Needs | What it does |
 |---|---|---|
-| `doctor` | nothing | Blender, Python mesh modules, CLIs (gltf-transform, gltfpack, colmap, openscad, slicers, ffmpeg), ComfyUI hosts and 3D checkpoints, `can`: which commands work |
+| `doctor` | nothing | Blender, Python mesh modules, CLIs (gltf-transform, gltfpack, colmap, openscad, slicers, ffmpeg), ComfyUI hosts and their 3D models, `can`: which commands work |
 | `inspect` | Blender, else trimesh, else stdlib | tris, objects, size, materials, images, UVs, scale, armatures, open/non-manifold edges, parts, volume; `--topology` (Blender) face-quality counts |
 | `render` | Blender | one PNG per view plus `sheet.png`; ortho views report metres per pixel; `auto:N` picks N views by new surface (`coverage` %) |
 | `spritecam` | nothing | an orthographic sprite camera fitted from the JSON's `groundBase` diamonds: yaw, elevation, px per tile, spread, per-sprite fit |
@@ -59,10 +59,10 @@ Options and defaults: `pw.py <command> --help`.
 | `mark` | Blender (numpy) | fix a generated figure: base colour to measured photo values, a smeared marking erased, a clean one added as a text mesh, real size |
 | `lineup` | Blender (ffmpeg for videos) | figures on a table, teams on fixed sides: colour, clay, depth, team mask, `lineup.json`, looped control MP4s |
 | `new` | nothing | the asset folder and `manifest.json` ([contract.md](contract.md)) |
-| `manifest` | nothing (Blender for `--inspect`, `--verify`) | provenance, outputs, reviews; checks licences, files, hashes; `--verify` re-imports and diffs outputs |
+| `manifest` | nothing (Blender for `--inspect`, `--verify`) | provenance, outputs, reviews; checks licences, files, hashes; `--licence` belongs to the source, or to the tool when no source is added; an option that would record nothing is refused; `--verify` re-imports and diffs outputs |
 | `bpy` | Blender | runs your bpy script headless; condensed output and traceback. Options before or after SCRIPT; after `--` goes to the script |
-| `gen --image` | ComfyUI with Hunyuan3D-2 checkpoints | built-in Hunyuan3D-2 single or multi-view graph; background removal, padding; `X.gen.json` with host, model, seed, licence |
-| `gen --workflow` | ComfyUI with the workflow's nodes | any workflow, API format or as saved by the editor (templates convert as is); picks a host with every node; prints node_errors on rejection |
+| `gen --image` | ComfyUI with Hunyuan3D-2 checkpoints | built-in Hunyuan3D-2 single or multi-view graph to a .glb; background cut out when rembg is installed (`prep` names the model), padding; `X.gen.json` with host, model, seed, licence |
+| `gen --workflow` | ComfyUI with the workflow's nodes | any workflow, API format or as saved by the editor (one with subgraphs is refused: export it); `--set`, `--unset NODE.input`; `--seed` goes into every seed input; picks a host with every node, else names `missing_nodes`; prints node_errors on rejection; exit 1 when no file of the kind of `--out` was made; `X.gen.json` with models, seeds, steps, sets, warnings |
 | `place` | network (Overpass, elevation) | `scene.glb` (terrain, buildings, roads, water, trees), `place.json` with credits, a print tile; prefer state LoD2 and 1 m DGM where published |
 | `critique` | Blender (stdlib with `--renders`) | scores grid regions of renders against `--ref VIEW=IMG` pictures; diffs, rounds in `--ledger`; `--align world` adds IoU for a scaled reference. Silhouette only |
 | `texture` | numpy, Pillow | quick height, normal and roughness maps from a photo; a seamless albedo; `--delight` divides out baked light first (`<name>_albedo.png`) |

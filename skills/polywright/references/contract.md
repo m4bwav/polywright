@@ -44,7 +44,7 @@ done, `manifest.json` has `status: delivered` and one `outputs` entry per target
   "real_size_m": 1.0,
   "up": "+Z in .blend, +Y in glTF",
   "sources": [{"what": "reference image", "url": "...", "author": "...", "licence": "...", "retrieved": "2026-10-11"}],
-  "tools": [{"name": "Hunyuan3D-2 (ComfyUI)", "version": "dit-v2"}],
+  "tools": [{"name": "Hunyuan3D-2 (ComfyUI)", "version": "dit-v2", "licence": "Tencent Hunyuan community"}],
   "outputs": [{"path": "out/fountain_roblox.glb", "target": "game-roblox", "sha256": "...", "bytes": 0,
                "tris": 14998, "dims": [0.77, 0.76, 1.0], "watertight": false}],
   "reviews": [{"render": "renders/final/sheet.png", "verdict": "...", "by": "agent|user"}],
@@ -56,7 +56,7 @@ Rules for both sides:
 
 - Paths are relative to the folder, forward slashes.
 - `sources` lists every input that came from outside, with its licence; `unknown` is a problem `--validate` reports.
-- AI-made parts are named in `tools` (model and version) so stores that require disclosure can be answered.
+- AI-made parts are named in `tools` (model, version, licence) so stores that require disclosure can be answered.
 - `outputs[].sha256` lets the caller see whether a file changed after hand-over (`manifest --validate`).
 - A caller that edits an output records it with `--add-output` again (and a review line), so the folder stays
   the single record.

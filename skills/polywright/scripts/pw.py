@@ -30,6 +30,7 @@ POLYWRIGHT_COMFYUI (comma-separated ComfyUI URLs, default http://127.0.0.1:8188)
 # harvestwright: geomeshy https://github.com/LucasLuchetta/GeoMeshy tier - 2026-12-22 (partdiff, written fresh)
 import argparse
 import collections
+import contextlib
 import fnmatch
 import glob
 import hashlib
@@ -62,6 +63,13 @@ UA = "polywright/%s (+https://github.com/m4bwav/polywright)" % VERSION
 def emit(obj, code=0):
     print(json.dumps(obj, indent=1, default=str))
     return code
+
+
+class Parser(argparse.ArgumentParser):
+    """Python before 3.14 refuses a value such as -33.9,151.1 or -1e-05 ("expected one argument"). Subparsers inherit this."""
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self._negative_number_matcher = re.compile(r"-\.?\d")
 
 
 # -- finding tools
@@ -621,15 +629,13 @@ PY_MODULES = ["numpy", "PIL", "trimesh", "manifold3d", "pymeshlab", "open3d", "s
               "pygltflib", "build123d", "cadquery", "rembg"]
 CLIS = ["gltf-transform", "gltfpack", "npx", "colmap", "openscad", "meshlab", "ffmpeg", "glomap",
         "bambu-studio", "prusa-slicer", "orca-slicer", "freecadcmd", "usdzconvert", "assimp"]
+MODELS_3D = re.compile(r"hunyuan_?3d|trellis|pixal3d|direct3d|triposplat|triposg|idol|ultratex|ultrashape|sf3d|spar3d|step1x", re.I)
 
 
 def comfy_hosts(explicit=None):
-    if explicit:
-        return [h.rstrip("/") for h in explicit.split(",") if h.strip()]
-    env = os.environ.get("POLYWRIGHT_COMFYUI")
-    if env:
-        return [h.strip().rstrip("/") for h in env.split(",") if h.strip()]
-    return ["http://127.0.0.1:8188"]
+    given = explicit or os.environ.get("POLYWRIGHT_COMFYUI") or "http://127.0.0.1:8188"
+    hosts = [h.strip().rstrip("/") for h in given.split(",") if h.strip()]
+    return [h if "://" in h else "http://" + h for h in hosts]  # a bare 127.0.0.1:8199 read as a server that is down
 
 
 def http_json(url, data=None, timeout=10, headers=None):
@@ -664,15 +670,15 @@ def cmd_doctor(a):
             st = http_json(h + "/system_stats", timeout=4)
             info["up"] = True
             info["comfyui"] = st.get("system", {}).get("comfyui_version")
-            ck = http_json(h + "/models/checkpoints", timeout=6)
-            info["3d_checkpoints"] = [c for c in ck if re.search(r"hunyuan3d|trellis|triposg|sf3d|spar3d|step1x", c, re.I)]
+            for key, folder in (("3d_checkpoints", "checkpoints"), ("3d_diffusion_models", "diffusion_models")):
+                info[key] = [c for c in http_json(h + "/models/" + folder, timeout=6) if MODELS_3D.search(c)]
         except Exception as e:  # down, refused or not ComfyUI
             info["error"] = str(e)[:120]
         hosts.append(info)
     res["comfyui"] = hosts
     can = {"inspect_render_convert_printable": bool(be),
            "inspect_fallback": res["python_modules"]["trimesh"],
-           "gen_image_to_3d": any(h.get("3d_checkpoints") for h in hosts),
+           "gen_image_to_3d": any(h.get("3d_checkpoints") or h.get("3d_diffusion_models") for h in hosts),
            "texture_maps": res["python_modules"]["numpy"] and res["python_modules"]["PIL"],
            "place": True}
     res["can"] = can
@@ -1848,6 +1854,11 @@ def cmd_manifest(a):
     mp = os.path.join(d, MANIFEST)
     if not os.path.isfile(mp):
         return emit({"ok": False, "error": "no manifest.json in %s (pw.py new first)" % d}, 1)
+    for needed, options in (("add_source", "what author"), ("add_output", "target inspect"), ("add_tool", "tool_version"), ("review", "verdict by"),
+                            ("add_source or add_tool", "licence")):
+        idle = [o for o in options.split() if getattr(a, o) and not any(getattr(a, n) for n in needed.split(" or "))]
+        if idle:  # else the record would lack it, and nobody would know
+            return emit({"ok": False, "error": ("--%s records nothing without --%s" % (idle[0], needed.replace(" or ", " or --"))).replace("_", "-")}, 2)
     man = json.load(open(mp, encoding="utf-8"))
     changed = False
     if a.add_source:
@@ -1869,7 +1880,10 @@ def cmd_manifest(a):
         man["outputs"] = [o for o in man["outputs"] if o["path"] != entry["path"]] + [entry]
         changed = True
     if a.add_tool:
-        man["tools"].append({"name": a.add_tool, "version": a.tool_version or ""})
+        tool = {"name": a.add_tool, "version": a.tool_version or ""}
+        man["tools"] = [t for t in man["tools"] if (t["name"], t.get("version", "")) != (tool["name"], tool["version"])] + [tool]
+        if a.licence and not a.add_source:
+            tool["licence"] = a.licence
         changed = True
     if a.review:
         rp = a.review if os.path.isabs(a.review) else os.path.join(d, a.review)  # relative: inside the asset folder
@@ -2033,20 +2047,42 @@ def hunyuan_graph(ckpt, views, seed, steps, octree, prefix, cfg=5.0):
     return g
 
 
-def prep_image(path, tmpdir):
-    """Square, padded, white background, 1024 px. Needs Pillow; without it the image is sent as is."""
+CUTOUT_MODELS = ("birefnet-general-lite", "u2net")  # MIT, Apache-2.0; rembg's own default, bria-rmbg, is non-commercial
+
+
+def cutout_session():
+    """(a rembg session, its model), or (None, why not). The first use of a model downloads it (about 200 MB)."""
+    try:
+        with contextlib.redirect_stdout(sys.stderr):  # without onnxruntime rembg prints advice and ends the program
+            from rembg import new_session  # optional
+    except ImportError:
+        return None, "no rembg"
+    except (Exception, SystemExit):
+        return None, "rembg does not load"
+    for name in CUTOUT_MODELS:
+        try:
+            return new_session(name), name
+        except Exception as e:  # an older rembg without this model, or a failed download
+            why = "%s: %s" % (name, str(e)[:80])
+    return None, why
+
+
+def prep_image(path, tmpdir, session=None, model="no rembg"):
+    """Square, padded, white background, 1024 px. Needs Pillow; without it the image is sent as is. session and model
+    come from cutout_session, once for all views."""
     try:
         from PIL import Image
     except ImportError:
         return path, "sent as is (no Pillow)"
     im = Image.open(path).convert("RGBA")
-    note = "padded to a white square"
-    try:
-        from rembg import remove  # optional
-        im = remove(im)
-        note = "background removed (rembg), " + note
-    except Exception:
-        pass
+    note = "background kept (%s), padded to a white square" % model
+    if session:
+        try:
+            from rembg import remove
+            im = remove(im, session=session)
+            note = "background removed (rembg, %s), padded to a white square" % model
+        except Exception as e:
+            note = "background kept (rembg: %s), padded to a white square" % str(e)[:80]
     bbox = im.getbbox() if im.mode == "RGBA" and im.getextrema()[3][0] < 255 else None
     if bbox:
         im = im.crop(bbox)
@@ -2065,41 +2101,133 @@ def comfy_run(host, graph, timeout):
     return cq.run(host, graph, timeout, "polywright")["outputs"]
 
 
-def apply_sets(graph, sets, uploaded):
-    """--set NODE.input=VALUE where NODE is a node id or a class_type (every node of that type).
-    VALUE @path uploads an image first; numbers and true/false are parsed."""
-    done = []
-    for item in sets or []:
-        key, _, val = item.partition("=")
-        node, _, inp = key.rpartition(".")
-        if not node or not inp:
-            raise ValueError("--set wants NODE.input=VALUE, got %r" % item)
-        if val.startswith("@"):
-            val = uploaded[val[1:]]
-        elif re.fullmatch(r"-?\d+", val):
-            val = int(val)
-        elif re.fullmatch(r"-?\d*\.\d+", val):
-            val = float(val)
-        elif val in ("true", "false"):
-            val = val == "true"
+def find_input(graph, key, info):
+    """(nodes, input) for NODE.input, where NODE is a node id or a class_type (every node of that type) and the input may
+    hold a dot itself (mode.qef). An input the host's definition of the node lacks is an error: ComfyUI ignores it, so
+    the run would end well with the old settings."""
+    cuts = [i for i, c in enumerate(key) if c == "." and key[:i] and key[i + 1:]]
+    if not cuts:
+        raise ValueError("expected NODE.input, got %r" % key)
+    for i in reversed(cuts):
+        node, inp = key[:i], key[i + 1:]
         hits = [k for k, v in graph.items() if k == node or v.get("class_type") == node]
-        if not hits:
-            raise ValueError("no node %s in the workflow" % node)
+        if hits:
+            break
+    else:
+        raise ValueError("no node %s in the workflow" % key[:cuts[-1]])
+    kind = graph[hits[0]]["class_type"]
+    spec = info.get(kind, {}).get("input") or {}
+    known = {name for group in spec.values() if isinstance(group, dict) for name in group}
+    known.update(name for k in hits for name in graph[k].get("inputs", {}))
+    if spec and not {inp, inp.split(".")[0]} & known:
+        raise ValueError("node %s (%s) has no input %s; it has %s" % (node, kind, inp, ", ".join(sorted(known))))
+    return hits, inp
+
+
+def choices(info, node, inp):
+    """The values a list input of this node takes; [] when it is no list."""
+    for group in (info.get(node["class_type"], {}).get("input") or {}).values():
+        s = group.get(inp) if isinstance(group, dict) else None
+        if s:
+            opts = s[0] if isinstance(s[0], list) else s[1].get("options", []) if len(s) > 1 and isinstance(s[1], dict) else []
+            return [o.get("key") if isinstance(o, dict) else o for o in opts]
+    return []
+
+
+def apply_sets(graph, sets, uploaded, info):
+    """--set NODE.input=VALUE. VALUE @path uploads a file first; numbers and true/false are parsed, unless the input is a
+    list that holds them as text."""
+    for item in sets:
+        key, eq, text = item.partition("=")
+        if not eq:
+            raise ValueError("--set wants NODE.input=VALUE, got %r" % item)
+        hits, inp = find_input(graph, key, info)
+        val = text
+        if text.startswith("@"):
+            val = uploaded[text[1:]]
+        elif re.fullmatch(r"-?\d+", text):
+            val = int(text)
+        elif re.fullmatch(r"-?\d*\.\d+", text):
+            val = float(text)
+        elif text in ("true", "false"):
+            val = text == "true"
         for k in hits:
-            graph[k].setdefault("inputs", {})[inp] = val
-        done.append("%s.%s (%d node%s)" % (node, inp, len(hits), "" if len(hits) == 1 else "s"))
-    return done
+            graph[k].setdefault("inputs", {})[inp] = text if text in choices(info, graph[k], inp) else val
 
 
-WIDGET_TYPES = {"INT", "FLOAT", "STRING", "BOOLEAN", "COMBO", "COLOR", "LOAD_3D", "COMFY_DYNAMICCOMBO_V3"}
+def drop_inputs(graph, keys, info):
+    """--unset NODE.input: takes a link or value away, and with it every node that no output needs any more."""
+    for key in keys:
+        hits, inp = find_input(graph, key, info)
+        if not [graph[k]["inputs"].pop(inp) for k in hits if inp in graph[k].get("inputs", {})]:
+            raise ValueError("%s is not set in the workflow" % key)
+    todo, keep = [k for k, v in graph.items() if info.get(v["class_type"], {}).get("output_node")], set()
+    while keys and todo:
+        k = todo.pop()
+        if k in graph and k not in keep:
+            keep.add(k)
+            todo += [x[0] for x in graph[k].get("inputs", {}).values() if isinstance(x, list) and len(x) == 2]
+    for k in [k for k in graph if keep and k not in keep]:
+        del graph[k]
+
+
+def graph_facts(graph, seed=None):
+    """What a graph runs with, for the record: model files, seeds and steps by node. A seed given here first goes into
+    every seed input (seed, noise_seed, model_seed, ...) that is no link."""
+    models, seeds, steps = set(), {}, {}
+    for k, v in graph.items():
+        for name, x in v.get("inputs", {}).items():
+            if re.search(r"(^|[_.])seed$", name, re.I) and isinstance(x, int):
+                v["inputs"][name] = seeds["%s.%s" % (k, name)] = x if seed is None else seed
+            elif name == "steps" and isinstance(x, int):
+                steps["%s.%s" % (k, name)] = x
+            elif isinstance(x, str) and re.search(r"\.(safetensors|sft|ckpt|gguf|pth?|bin|onnx)$", x, re.I):
+                models.add(x)
+    return {"models": sorted(models), "seeds": seeds, "steps": steps}
+
+
+WIDGET_TYPES = {"INT", "FLOAT", "STRING", "BOOLEAN", "COMBO", "COLOR", "COLORS", "CURVE", "RANGE", "LOAD_3D", "VIDEO_EDIT",
+                "BOUNDING_BOX", "BOUNDING_BOXES", "COMFY_DYNAMICCOMBO_V3"}
 UI_ONLY = {"Note", "MarkdownNote", "Reroute", "PrimitiveNode"}
 PREVIEWS = {"PreviewImage", "MaskPreview", "Preview3D", "Preview3DAdvanced", "PreviewAny"}
+
+
+def widget_values(spec, order, vals):
+    """{input: value} from the editor's list of a node's widget values, which follows the node's definition without
+    names. Sockets have no value there. A bounding box is followed by its four numbers, a dynamic list by the widgets of
+    the chosen option (named list.sub), a seed by what happens to it after a run. A required input the list is too short
+    for (a template older than the host) gets its default."""
+    out = {}
+    for group in ("required", "optional"):
+        specs = spec.get(group) or {}
+        for name in (order or {}).get(group) or specs:
+            s = specs.get(name) or [None]
+            opts = s[1] if len(s) > 1 and isinstance(s[1], dict) else {}
+            typ = s[0]
+            if opts.get("forceInput") or not (isinstance(typ, list) or typ in WIDGET_TYPES or opts.get("widgetType")):
+                continue
+            if vals:
+                out[name] = vals.pop(0)
+            elif group == "required" and "default" in opts:
+                out[name] = opts["default"]
+            else:
+                continue
+            if typ == "BOUNDING_BOX":
+                del vals[:4]
+            if typ == "COMFY_DYNAMICCOMBO_V3":
+                chosen = next((o for o in opts.get("options", []) if o.get("key") == out[name]), {})
+                out.update({"%s.%s" % (name, k): v for k, v in widget_values(chosen.get("inputs") or {}, None, vals).items()})
+            if (opts.get("control_after_generate") or opts.get("image_upload") or name in ("seed", "noise_seed")) and vals \
+                    and isinstance(vals[0], str) and vals[0] in ("fixed", "increment", "decrement", "randomize", "image"):
+                vals.pop(0)
+    return out
 
 
 def ui_to_api(ui, info, drop_previews=True):
     """Convert a workflow saved from ComfyUI's editor (nodes and links) into the API format /prompt takes, using
     the host's own node definitions to map each node's widget values to input names. Muted nodes and notes are
-    left out; a bypassed node passes its first input of the matching type through; preview nodes are dropped."""
+    left out; a bypassed node passes its first input of the matching type through; preview nodes are dropped. A linked
+    node the host does not know stays in, without inputs, so that the caller can say it is missing."""
     links = {l[0]: (l[1], l[2]) for l in ui.get("links", [])}  # link id -> (from node, from slot)
     nodes = {n["id"]: n for n in ui.get("nodes", [])}
 
@@ -2122,38 +2250,27 @@ def ui_to_api(ui, info, drop_previews=True):
     api = {}
     for nid, n in nodes.items():
         t = n["type"]
-        if t in UI_ONLY or n.get("mode") in (2, 4) or t not in info:
+        if t in UI_ONLY or n.get("mode") in (2, 4):
             continue
         if drop_previews and t in PREVIEWS and nid not in used:  # some previews pass their image on: keep those
             continue
-        spec = info[t]["input"]
-        order = info[t].get("input_order") or {k: list(spec.get(k, {})) for k in ("required", "optional")}
-        inputs = {}
-        wv = n.get("widgets_values")
+        if t not in info:
+            if nid in used or any(i.get("link") in links for i in n.get("inputs", [])):  # else a helper of the editor's
+                api[str(nid)] = {"class_type": t, "inputs": {}}
+            continue
+        spec, order = info[t]["input"], info[t].get("input_order")
+        wv, names = n.get("widgets_values") or [], n.get("widgets_values_named") or {}
         if isinstance(wv, dict):
-            inputs.update({k: v for k, v in wv.items() if not isinstance(v, dict)})
+            inputs = {k: v for k, v in wv.items() if not isinstance(v, dict)}
+        elif names and len(names) == len(wv):  # newer editors store the names too, in the same order
+            known = {k for group in ("required", "optional") for k in spec.get(group) or {}}
+            inputs = {k: v for k, v in zip(names, wv) if k.split(".")[0] in known}
         else:
-            vals = list(wv or [])
-            for group in ("required", "optional"):
-                for name in order.get(group, []):
-                    s = spec.get(group, {}).get(name)
-                    if not s:
-                        continue
-                    typ, opts = s[0], (s[1] if len(s) > 1 and isinstance(s[1], dict) else {})
-                    if not (isinstance(typ, list) or typ in WIDGET_TYPES) or not vals:
-                        continue
-                    inputs[name] = vals.pop(0)
-                    if typ == "COMFY_DYNAMICCOMBO_V3":  # the chosen option's own widgets follow, as name.sub
-                        chosen = next((o for o in opts.get("options", []) if o.get("key") == inputs[name]), {})
-                        for sub in chosen.get("inputs", {}).get("required", {}):
-                            if vals:
-                                inputs["%s.%s" % (name, sub)] = vals.pop(0)
-                    if opts.get("control_after_generate") or opts.get("image_upload") or name in ("seed", "noise_seed"):
-                        if vals and isinstance(vals[0], str) and (vals[0] in ("fixed", "increment", "decrement", "randomize", "image")):
-                            vals.pop(0)
-        for name, s_ in spec.get("required", {}).items():  # a template older than the host lacks new widgets
-            if name not in inputs and (isinstance(s_[0], list) or s_[0] in WIDGET_TYPES) and len(s_) > 1 and isinstance(s_[1], dict) and "default" in s_[1]:
-                inputs[name] = s_[1]["default"]
+            inputs = widget_values(spec, order, list(wv))
+        for k, v in widget_values(spec, order, []).items():  # defaults of what the template lacks
+            if "." not in k:
+                inputs.setdefault(k, v)
+        inputs = {k: {"__value__": v} if isinstance(v, list) else v for k, v in inputs.items()}  # a bare list is a link
         for i in n.get("inputs", []):
             src = source(i.get("link"))
             if src is not None and src[0] in {str(k) for k, v in nodes.items() if v["type"] not in UI_ONLY}:
@@ -2165,65 +2282,95 @@ def ui_to_api(ui, info, drop_previews=True):
     return api
 
 
+def suffix(name):
+    return os.path.splitext(name)[1].lower()
+
+
 def run_workflow(a):
     """Any ComfyUI workflow: API format (Workflow > Export (API)) or the editor's own format (a template, a saved
     workflow), converted with ui_to_api. The image goes into every LoadImage node unless --set says otherwise."""
+    idle = ["--" + n for n in ("left", "back", "right", "ckpt", "turbo", "steps", "octree") if getattr(a, n)]
+    if idle:
+        return emit({"ok": False, "error": "%s: only for the built-in graph; with --workflow set the node's input: "
+                                           "--set NODE.input=VALUE (@file uploads a picture)" % ", ".join(idle)}, 2)
     with open(a.workflow, encoding="utf-8") as f:
         graph = json.load(f)
     ui = graph if ("nodes" in graph and "links" in graph) else None
+    if ui:
+        subs = {s["id"]: s.get("name") or "unnamed" for s in (ui.get("definitions") or {}).get("subgraphs", [])}
+        subs = sorted({subs[n["type"]] for n in ui["nodes"] if n["type"] in subs and n.get("mode") not in (2, 4)})
+        if subs:
+            return emit({"ok": False, "error": "the workflow keeps nodes in subgraphs, which pw.py does not convert: %s" % ", ".join(subs),
+                         "next": "open it in ComfyUI, Workflow > Export (API), and pass that file; or let comfy-cli write it: "
+                                 "comfy run --workflow FILE --print-prompt"}, 1)
     host, tried = None, []
     for h in comfy_hosts(a.host):
         try:
             info = http_json(h + "/object_info", timeout=20)
-            if ui is not None:
-                graph = ui_to_api(ui, info)
-            missing = sorted({v.get("class_type") for v in graph.values() if v.get("class_type") not in info})
-            tried.append({"host": h, "missing_nodes": missing})
-            if not missing:
-                host = h
-                break
         except Exception as e:
             tried.append({"host": h, "up": False, "error": str(e)[:100]})
+            continue
+        if ui:
+            graph = ui_to_api(ui, info)
+        missing = sorted({v.get("class_type") for v in graph.values() if v.get("class_type") not in info})
+        tried.append({"host": h, "missing_nodes": missing})
+        if not missing:
+            host = h
+            break
     if not host:
         return emit({"ok": False, "error": "no ComfyUI host has every node in the workflow", "tried": tried,
-                     "next": "a server on another port: pass --host http://127.0.0.1:PORT or set POLYWRIGHT_COMFYUI "
-                             "(the default is only 8188)"}, 1)
+                     "next": ("missing_nodes: a newer ComfyUI or the node pack that brings them; "
+                              if any(t.get("missing_nodes") for t in tried) else "")
+                     + "a server on another port: pass --host http://127.0.0.1:PORT or set POLYWRIGHT_COMFYUI "
+                       "(the default is only 8188)"}, 1)
     uploaded = {}
     paths = {a.image} | {it.split("=", 1)[1][1:] for it in (a.set or []) if "=@" in it}
     for pth in paths:
         if not os.path.isfile(pth):
             return emit({"ok": False, "error": "image not found: %s" % pth}, 1)
         uploaded[pth] = comfy_upload(host, pth)
+    drop_inputs(graph, a.unset or [], info)
     if not any("=@" in it and "LoadImage" in it for it in (a.set or [])):
         for v in graph.values():
             if v.get("class_type") == "LoadImage":
                 v["inputs"]["image"] = uploaded[a.image]
-    sets = apply_sets(graph, a.set, uploaded)
+    apply_sets(graph, a.set or [], uploaded, info)
+    facts, warnings = graph_facts(graph, a.seed), []
+    shown = [k for k, v in graph.items() if uploaded[a.image] in [x for x in v.get("inputs", {}).values() if isinstance(x, str)]]
+    if len(shown) != 1:
+        warnings.append("--image went into nodes %s: give each view its own, --set NODE.image=@file" % ", ".join(shown) if shown
+                        else "--image was not used: no LoadImage node was left for it")
+    if a.seed is not None and not facts["seeds"]:
+        warnings.append("--seed was not used: no node has a seed of its own")
+    for w in warnings:  # before the run, which takes minutes
+        print("   " + w, file=sys.stderr, flush=True)
     if a.save_api:
+        os.makedirs(os.path.dirname(os.path.abspath(a.save_api)), exist_ok=True)
         with open(a.save_api, "w", encoding="utf-8") as f:
             json.dump(graph, f, indent=1)
-    if a.seed is not None:
-        for v in graph.values():
-            if "seed" in v.get("inputs", {}) and not isinstance(v["inputs"]["seed"], list):
-                v["inputs"]["seed"] = a.seed
     t0 = time.time()
     outputs = comfy_run(host, graph, a.timeout)
     files = [f for o in outputs.values() for v in o.values() if isinstance(v, list) for f in v
              if isinstance(f, dict) and re.search(r"\.(glb|gltf|obj|ply|stl|fbx|usdz?|spz|sog)$", str(f.get("filename", "")), re.I)]
     if not files:
         return emit({"ok": False, "error": "no mesh or splat file in the outputs", "outputs": str(outputs)[:400]}, 1)
-    out_dir = os.path.dirname(os.path.abspath(a.out)) or "."
-    os.makedirs(out_dir, exist_ok=True)
+    stem, want = os.path.splitext(os.path.abspath(a.out))
+    os.makedirs(os.path.dirname(stem), exist_ok=True)
+    files.sort(key=lambda f: suffix(f["filename"]) != want.lower())  # the kind that was asked for first
     saved = []
     for i, f0 in enumerate(files):
-        dest = os.path.abspath(a.out) if i == 0 else os.path.join(out_dir, "%s_%d%s" % (os.path.splitext(os.path.basename(a.out))[0], i, os.path.splitext(f0["filename"])[1]))
+        kind = os.path.splitext(f0["filename"])[1]
+        dest = stem + ("_%d" % i if i else "") + (want if kind.lower() == want.lower() else kind)
         comfy_fetch(host, f0, dest)
         saved.append(dest)
-    res = {"ok": True, "out": saved[0], "all_outputs": saved, "host": host, "workflow": os.path.abspath(a.workflow), "sets": sets,
+    res = {"ok": suffix(saved[0]) == want.lower() or not want, "out": saved[0], "all_outputs": saved, "host": host,
+           "workflow": os.path.abspath(a.workflow), "sets": a.set or [], "unset": a.unset or [], **facts, "warnings": warnings,
            "seconds": round(time.time() - t0, 1), "next": "inspect and render; record the model and its licence with pw.py manifest"}
-    with open(os.path.splitext(saved[0])[0] + ".gen.json", "w", encoding="utf-8") as f:
+    if not res["ok"]:
+        res["error"] = "the workflow made no %s; what it made is saved as %s" % (want, saved[0])
+    with open(stem + ".gen.json", "w", encoding="utf-8") as f:
         json.dump(res, f, indent=1)
-    return emit(res)
+    return emit(res, 0 if res["ok"] else 1)
 
 
 def cmd_gen(a):
@@ -2236,6 +2383,9 @@ def cmd_gen(a):
     for v, p in views.items():
         if not os.path.isfile(p):
             return emit({"ok": False, "error": "%s image not found: %s" % (v, p)}, 1)
+    out = os.path.abspath(a.out) + ("" if suffix(a.out) else ".glb")
+    if suffix(out) != ".glb":  # said before the run, not after it
+        return emit({"ok": False, "error": "the built-in graph makes a .glb, not a %s: pw.py convert turns it into one" % suffix(out)}, 2)
     multi = len(views) > 1
     want = [a.ckpt] if a.ckpt else (HY_MV if multi else HY_SINGLE)
     if a.turbo and not a.ckpt:
@@ -2244,7 +2394,7 @@ def cmd_gen(a):
     for h in comfy_hosts(a.host):
         try:
             cks = http_json(h + "/models/checkpoints", timeout=6)
-            ckpt = next((c for c in want if c in cks), None)
+            ckpt = next((c for w in want for c in (w, w.replace(".safetensors", "_fp16.safetensors")) if c in cks), None)
             tried.append({"host": h, "up": True, "has": [c for c in cks if "hunyuan3d" in c.lower()]})
             if ckpt:
                 host = h
@@ -2254,30 +2404,28 @@ def cmd_gen(a):
     if not host:
         return emit({"ok": False, "error": "no ComfyUI host with %s" % " or ".join(want), "tried": tried,
                      "next": "start ComfyUI with the Hunyuan3D-2 checkpoints in models/checkpoints, set POLYWRIGHT_COMFYUI, or use a hosted generator (polywright-generate)"}, 1)
-    tmp = tempfile.mkdtemp(prefix="pw_gen_")
-    notes, names = {}, {}
-    for v, p in views.items():
-        pp, note = (p, "sent as is") if a.no_prep else prep_image(p, tmp)
-        notes[v] = note
-        names[v] = comfy_upload(host, pp)
+    notes, names, cut = {}, {}, () if a.no_prep else cutout_session()
+    with tempfile.TemporaryDirectory(prefix="pw_gen_") as tmp:
+        for v, p in views.items():
+            pp, notes[v] = (p, "sent as is") if a.no_prep else prep_image(p, tmp, *cut)
+            names[v] = comfy_upload(host, pp)
     seed = a.seed if a.seed is not None else random.randint(0, 2 ** 31)
-    steps = a.steps or (8 if "turbo" in ckpt else 30)
+    steps, octree = a.steps or (8 if "turbo" in ckpt else 30), a.octree or 256
     t0 = time.time()
     try:
-        outputs = comfy_run(host, hunyuan_graph(ckpt, names, seed, steps, a.octree, "polywright/gen"), a.timeout)
+        outputs = comfy_run(host, hunyuan_graph(ckpt, names, seed, steps, octree, "polywright/gen"), a.timeout)
     except Exception as e:
         return emit({"ok": False, "error": str(e), "host": host, "checkpoint": ckpt}, 1)
     files = [f for o in outputs.values() for v in o.values() if isinstance(v, list) for f in v if isinstance(f, dict) and str(f.get("filename", "")).endswith(".glb")]
     if not files:
         return emit({"ok": False, "error": "no .glb in the outputs", "outputs": str(outputs)[:400]}, 1)
-    os.makedirs(os.path.dirname(os.path.abspath(a.out)) or ".", exist_ok=True)
-    comfy_fetch(host, files[0], a.out)
-    shutil.rmtree(tmp, ignore_errors=True)
-    res = {"ok": True, "out": os.path.abspath(a.out), "host": host, "checkpoint": ckpt, "mode": "multi-view" if multi else "single-view",
-           "views": list(views), "prep": notes, "seed": seed, "steps": steps, "octree": a.octree, "seconds": round(time.time() - t0, 1),
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    comfy_fetch(host, files[0], out)
+    res = {"ok": True, "out": out, "host": host, "checkpoint": ckpt, "mode": "multi-view" if multi else "single-view",
+           "views": list(views), "prep": notes, "seed": seed, "steps": steps, "octree": octree, "seconds": round(time.time() - t0, 1),
            "licence_note": "Hunyuan3D-2 community licence: not licensed in the EU, UK or South Korea; check terms before commercial use",
            "next": "untextured and unscaled, Y-up, many open edges: inspect, render, then convert --size-m or printable"}
-    with open(os.path.splitext(a.out)[0] + ".gen.json", "w", encoding="utf-8") as f:
+    with open(os.path.splitext(out)[0] + ".gen.json", "w", encoding="utf-8") as f:
         json.dump(res, f, indent=1)
     return emit(res)
 
@@ -3918,8 +4066,11 @@ def to_manifold(m):
         return None
     if not m.is_watertight:
         return None
-    r = Manifold(Mesh(vert_properties=np.ascontiguousarray(m.vertices, "f4"), tri_verts=np.ascontiguousarray(m.faces, "u4")))
-    return None if r.is_empty() else r
+    try:
+        r = Manifold(Mesh(vert_properties=np.ascontiguousarray(m.vertices, "f4"), tri_verts=np.ascontiguousarray(m.faces, "u4")))
+        return None if r.is_empty() else r
+    except Exception:  # manifold3d 4 raises ManifoldError for what 3 gave back as an empty solid
+        return None
 
 
 def surface_gap(a, b, n):
@@ -4766,7 +4917,7 @@ def cmd_exposure(a):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="pw.py", description="polywright: 3D model work for AI agents (one JSON object per command)")
+    ap = Parser(prog="pw.py", description="polywright: 3D model work for AI agents (one JSON object per command)")
     ap.add_argument("--version", action="version", version=VERSION)
     sub = ap.add_subparsers(dest="cmd")
 
@@ -5008,7 +5159,7 @@ def main(argv=None):
     p.add_argument("--add-source")
     p.add_argument("--what")
     p.add_argument("--author")
-    p.add_argument("--licence")
+    p.add_argument("--licence", help="of the source, or of the tool when no source is added")
     p.add_argument("--add-output")
     p.add_argument("--target")
     p.add_argument("--inspect", action="store_true", help="record tris, size and watertightness of the output")
@@ -5093,13 +5244,14 @@ def main(argv=None):
     p.add_argument("--ckpt")
     p.add_argument("--turbo", action="store_true")
     p.add_argument("--steps", type=int)
-    p.add_argument("--octree", type=int, default=256)
-    p.add_argument("--seed", type=int)
+    p.add_argument("--octree", type=int, help="default 256")
+    p.add_argument("--seed", type=int, help="with --workflow it goes into every seed input")
     p.add_argument("--no-prep", action="store_true")
     p.add_argument("--timeout", type=int, default=3600, help="seconds from the start of the job; time behind other jobs is not counted")
-    p.add_argument("--workflow", help="any ComfyUI workflow in API format (TRELLIS.2, Pixal3D, ...) instead of the built-in Hunyuan3D-2 graph")
+    p.add_argument("--workflow", help="any ComfyUI workflow (TRELLIS.2, Pixal3D, ...) instead of the built-in Hunyuan3D-2 graph: API format, or as the editor saved it when it has no subgraph")
     p.add_argument("--save-api", help="also write the graph as sent (API format), e.g. after converting a UI workflow")
     p.add_argument("--set", action="append", help="NODE.input=VALUE (node id or class_type; @file uploads an image); repeatable")
+    p.add_argument("--unset", action="append", metavar="NODE.input", help="take an optional input away, e.g. a view you have no picture of; repeatable")
     p.set_defaults(fn=cmd_gen)
 
     p = sub.add_parser("place", help="a real place from OpenStreetMap and elevation data")

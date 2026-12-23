@@ -44,6 +44,6 @@ Testing needs no permission. Use Blender headless through `pw.py bpy`.
 
 ## Stop points and hand-over
 - Ship it the normal way: bump the patch version, update the changelog, open a PR, and merge it yourself once checks pass. Then tag and release, and update the installed plugin.
-- Questions for Mark go on an askwright page, never in chat. Examples: whether to recommend a third-party extension, or a skipped step that needs a GPU for hours.
+- Questions for the owner go on an askwright page, never in chat. Examples: whether to recommend a third-party extension, or a skipped step that needs a GPU for hours.
 - Remove the worktree after the merge.
 - At the end: run evergreen-wrapup, update HANDOFF.md, and print the start command for this same file.

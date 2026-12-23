@@ -143,7 +143,7 @@ Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG
 
 ## 0.6.16 · 2026-11-20
 
-- Hub: `pw.py critique` renders the model from each reference's view, scores every grid region (shape, plus colour for non-clay renders), ranks the worst regions with crop boxes and a diff image, and caps fix rounds in a ledger that names the best model to deliver. Reason: technique-harvest Reddit post 1x9z82z (blender-asset-studio, MIT; method only, written fresh).
+- Hub: `pw.py critique` renders the model from each reference's view, scores every grid region (shape, plus colour for non-clay renders), ranks the worst regions with crop boxes and a diff image, and caps fix rounds in a ledger that names the best model to deliver. Reason: harvest of Reddit post 1x9z82z (blender-asset-studio, MIT; method only, written fresh).
 - Skill changelog entries before 2026-11-10 moved to `ai-docs/archive/` (pointers kept) so the installed size stays under the 800 KB limit.
 
 ## 0.6.15 · 2026-11-19
@@ -152,11 +152,11 @@ Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG
 
 ## 0.6.14 · 2026-11-18
 
-- polywright-references: a blockout's depth pass can be painted with MOSS-Image depth control (layout agreement 0.84-0.89 vs 0.72). Find route: search owned packs with AssetCat before downloading or generating (17/25 hits in the top 5). Reason: technique-harvest GPU test.
+- polywright-references: a blockout's depth pass can be painted with MOSS-Image depth control (layout agreement 0.84-0.89 vs 0.72). Find route: search owned packs with AssetCat before downloading or generating (17/25 hits in the top 5). Reason: harvest GPU test.
 
 ## 0.6.13 · 2026-11-18
 
-- polywright-references: prefer per-view renders over one-prompt sheets (6/24 vs 10/24 wrong views, FLUX.3), name one-sided features with their side, render the side view from the side that shows it or write "not visible from this side", check every view, mirror a wrong view instead of re-rolling. Hub: three long learnings moved out of the install to stay under the size budget. Reason: technique-harvest GPU test.
+- polywright-references: prefer per-view renders over one-prompt sheets (6/24 vs 10/24 wrong views, FLUX.3), name one-sided features with their side, render the side view from the side that shows it or write "not visible from this side", check every view, mirror a wrong view instead of re-rolling. Hub: three long learnings moved out of the install to stay under the size budget. Reason: harvest GPU test.
 
 ## 0.6.12 · 2026-11-18
 

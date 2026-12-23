@@ -6,5 +6,5 @@ Moved out of [skills/polywright/RESEARCH.md](../../skills/polywright/RESEARCH.md
 - Subject: no Blender or glTF change since R-20261115-1. Tooling: nothing new. Practice: nothing new. Testing: BlenderWorld (arXiv 2610.23986) already noted. magnitude 0.
 
 ### R-20261128-1 · 2026-11-28 · Subject: random camera sampling for multi-view (threestudio)
-- Fixed named views stay the review default (comparable takes). If polywright ever renders random-view datasets: stratify azimuth per batch, sample elevation area-uniform. Notes: technique-harvest ts-camera-sampling. magnitude 0.
+- Fixed named views stay the review default (comparable takes). If polywright ever renders random-view datasets: stratify azimuth per batch, sample elevation area-uniform. Harvest note ts-camera-sampling. magnitude 0.
 
