@@ -182,7 +182,7 @@ class Folder(unittest.TestCase):
         left = len([n for n in os.listdir(self.out) if n.endswith(".png") and ".part" not in n])
         code, r = self.go()
         self.assertEqual((code, r["complete"], r["rendered"], r["warnings"]), (0, 30, 30 - left, []), r)
-        self.assertEqual([n for n in os.listdir(self.out) if not n.endswith(".png")], ["preview.ffconcat", "render_lots.json"])
+        self.assertEqual(sorted(n for n in os.listdir(self.out) if not n.endswith(".png")), ["preview.ffconcat", "render_lots.json"])
 
     def test_a_crash_right_after_the_rename_loses_nothing(self):
         hook = "import os\nreal = os.replace\ndef then_die(a, b):\n    real(a, b)\n    if b.endswith('f0005.png'): os._exit(9)\nos.replace = then_die"
