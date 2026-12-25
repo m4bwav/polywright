@@ -6,6 +6,10 @@ Last updated 2026-10-26 (0.5.1 merged, released, archive-verified and wiki publi
 
 Shipped in 1.4.0: `pw.py directions`, read by pixelwright's `rendersheet`. Open: `--gpu` untested there. Log: [log/2026-12-25-101500-add-d1r8.md](log/2026-12-25-101500-add-d1r8.md).
 
+## Animation renders (2026-12-25)
+
+In 1.5.0: `render_lots.py`, `temporal_clean.py` and the recipe `first-person-camera` in polywright-blender. Tests of the driver need no Blender: `tests/fake_blender.py` stands in for it. Open: following moving objects through the Vector pass instead of leaving them alone; a focus operation in `pw.py camplan`. Log: [log/2026-12-25-133000-add-animation-renders.md](log/2026-12-25-133000-add-animation-renders.md).
+
 ## State
 
 - Seven skills under `skills/`, the CLI `skills/polywright/scripts/pw.py` (+ `pw_bpy.py`), budgets in `skills/polywright/references/targets.json`, research in `research/`.

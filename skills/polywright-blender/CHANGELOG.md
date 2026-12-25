@@ -4,6 +4,14 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261225-2 · 2026-12-25 · What an independent check of the three found
+- because: R-20261225-2 (own tests of C-20261225-1 on a third scene, with real and simulated faults)
+- files: scripts/render_lots.py (a record of what made each frame, `--keep` and `--redo`, a lock, samples outside a range, braces in paths, own names for temporary files, plain error lines), scripts/temporal_clean.py (Depth before Mist, warnings for a short Mist range and a fixed seed), references/bpy-recipes-motion.md "First-person camera" (stride grows with speed), SKILL.md step 4, tests/fake_blender.py (new), tests/test_render_lots.py, tests/test_temporal_clean.py (repo root)
+
+### C-20261225-1 · 2026-12-25 · render_lots.py, temporal_clean.py, first-person camera
+- because: R-20261225-1 (harvest of Zambrini/squirrel-view-opus-5-6, MIT; three ideas, code written fresh)
+- files: scripts/render_lots.py, scripts/temporal_clean.py (new), references/bpy-recipes-motion.md "First-person camera", SKILL.md step 4, tests/test_render_lots.py, tests/test_temporal_clean.py (repo root)
+
 ### C-20261222-1 · 2026-12-22 · Values that start with a minus
 - because: measured on Python 3.10 to 3.13: argparse refuses `--origin -0.64,-0.64,0` ("expected one argument"), the documented command of Volumes from numpy, in Blender's Python 3.13; 3.14 reads it
 - files: scripts/vdb_from_numpy.py, scripts/toon_light.py (a small parser class), tests/test_pw.py `NegativeValues`

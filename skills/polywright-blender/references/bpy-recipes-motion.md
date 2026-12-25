@@ -1,6 +1,6 @@
 # bpy recipes for hierarchy, motion and repeats (Blender 5.2)
 
-Parenting without a jump, procedural motion with F-modifiers, drivers, keyframing a rigged character, and a unit repeated along a curve; edge wear and
+Parenting without a jump, procedural motion with F-modifiers, a first-person camera, drivers, keyframing a rigged character, and a unit repeated along a curve; edge wear and
 hand-painted bakes moved to [bpy-recipes-texture.md](bpy-recipes-texture.md). Back to [SKILL.md](../SKILL.md);
 also [bpy-recipes.md](bpy-recipes.md). Every block is run by `tests/test_recipes.py` in Blender 5.2.1, asserts
 its own result and prints `[pw] ok ...`. Ideas after Acampora, *Python Scripting in Blender* (2023); the code is new.
@@ -59,6 +59,60 @@ plain = fc.evaluate(1 + fps // 2)
 assert abs(fc.evaluate(1 + fps + fps // 2) - plain) < 1e-4     # cycled
 assert any(abs(fc.evaluate(3 * fps + k) - fc.evaluate(1 + (3 * fps + k - 1) % fps)) > 1e-3 for k in range(1, fps))
 print("[pw] ok procedural motion", [m.type for m in fc.modifiers])
+```
+
+## First-person camera: glances, focus pulls, footsteps
+
+Three rules that measured better than keying the camera by hand (harvestwright: sqv-gaze-saccades
+https://github.com/Zambrini/squirrel-view-opus-5-6 tier A 2026-12-25; the code is new):
+
+- **Focus: interpolate 1 / distance, not metres.** Blur grows with |1/focus - 1/object|. On a 24-frame pull from 0.4 m
+  to 12 m, keys in metres put 24 % of the whole blur change into one frame, distance on a log scale 10 %, 1/distance 6 %.
+  From 1.5 m to 4 m the three are close (8, 7 and 6 %).
+- **Bob: add up speed / stride(speed) for the phase, and scale the height by speed.** The stride grows with speed: 1.9
+  steps a second at a walk, 2.8 at a 4 m/s run; one fixed at 0.7 m gives 5.7, which looks like jitter. A bob on the clock
+  is 4.7 steps out after 14 s of changing speed and goes on at rest; this one does neither. Never distance / stride(speed
+  now): the phase then jumps by whole steps when the speed changes.
+- **Gaze: hold, then move for a set time.** List (start second, new angle, duration): 0.1 to 0.2 s for a glance, 0.3 to
+  0.6 s for a slow look. The easing curve hardly matters: at 24 fps a glance has two frames between its ends.
+
+```python
+# recipe: first-person-camera
+import bpy, math
+bpy.ops.wm.read_factory_settings(use_empty=True)
+sc = bpy.context.scene; fps = sc.render.fps; END = 6.0
+cam = bpy.data.objects.new("eyes", bpy.data.cameras.new("eyes")); sc.collection.objects.link(cam); sc.camera = cam
+YAW = [(1.0, 25, 0.15), (2.0, -10, 0.4)]                         # degrees: (start s, new value, duration s)
+FOCUS = [(2.0, 0.4, 0.5), (4.0, 12.0, 1.0)]                      # metres
+SPEED = [(0.5, 1.4, 0.3), (3.0, 4.0, 0.5), (4.5, 0.0, 0.4)]      # metres per second
+BOB, EYE = 0.03, 1.65                                            # height at 1.4 m/s, eye height
+def stride(v): return 0.35 + 0.27 * v                            # metres per step: 0.73 at a walk, 1.43 at a 4 m/s run
+def held(keys, first, t):
+    v = first
+    for start, new, dur in keys:
+        u = min(1.0, max(0.0, (t - start) / dur)); v += (new - v) * u * u * (3 - 2 * u)
+    return v
+cam.rotation_mode = "XYZ"; cam.data.dof.use_dof = True
+walked, phase, rates, bobs, foc = 0.0, 0.0, [], [], []
+for k in range(int(END * fps) + 1):
+    t = k / fps; v = held(SPEED, 0.0, t); walked += v / fps
+    last = phase; phase += 2 * math.pi * v / stride(v) / fps; rates.append((phase - last) * fps / 2 / math.pi)
+    amp = BOB * min(1.5, v / 1.4)                                              # no speed, no bob
+    bob = amp * math.sin(phase)
+    cam.location = (0, walked, EYE + bob)
+    cam.rotation_euler = (math.radians(88) - 0.2 * amp * math.cos(phase), 0, math.radians(held(YAW, 0.0, t)))
+    cam.data.dof.focus_distance = 1 / held([(s, 1 / m, d) for s, m, d in FOCUS], 1 / 3.0, t)
+    for o, path in ((cam, "location"), (cam, "rotation_euler"), (cam.data, "dof.focus_distance")):
+        o.keyframe_insert(path, frame=1 + k)
+    bobs.append(bob); foc.append(1 / cam.data.dof.focus_distance)
+sc.frame_end = 1 + k
+steps = sum(a < 0 <= b for a, b in zip(bobs, bobs[1:]))
+assert abs(steps - phase / 2 / math.pi) <= 1 and max(map(abs, bobs[-fps:])) < 1e-6   # one bob per step, still at rest
+assert abs(rates[2 * fps] - 1.9) < 0.1 and 2.7 < max(rates) < 2.9 and min(rates) >= 0  # steps a second: walk, run, never a jump
+pull = foc[4 * fps:5 * fps + 1]
+assert max(abs(a - b) for a, b in zip(pull, pull[1:])) < 0.07 * abs(pull[0] - pull[-1])   # no frame carries the pull
+sc.frame_set(1 + int(1.5 * fps)); assert abs(math.degrees(cam.rotation_euler.z) - 25) < 1e-3
+print("[pw] ok first-person camera: %.1f m, %d steps" % (walked, steps))
 ```
 
 ## Drivers

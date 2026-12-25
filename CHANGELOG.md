@@ -2,6 +2,14 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.5.0 (2026-12-25)
+
+Three ideas from [squirrel-view-opus-5-6](https://github.com/Zambrini/squirrel-view-opus-5-6) (MIT, a 30-second film made in Blender by code), measured and written fresh in polywright-blender:
+
+- `render_lots.py` renders a long animation that can be killed at any moment. Killed 6 times in each of 5 runs of 24 frames, `-a` with Placeholders left 98 of 120 frames readable and skips the lost ones for good, plain `-a` with Overwrite off left 119, this left 120. So against plain `-a` the gain is mostly elsewhere: every 4th frame comes first and the whole film plays coarsely after about 30 % of the time; Blender starts again every 50 frames and gives its memory back; a frame that is suddenly black is rendered again, and a fade is kept. It records what made each frame and stops, changing nothing, at frames that other settings or another render made, until `--keep` or `--redo` says what to do with them.
+- `temporal_clean.py` steadies an animation of 16 samples or fewer after Cycles' denoiser: 34 to 57 % less flicker on surfaces, and 1.1 to 3.1 dB closer to the reference render at 4 samples and 0.6 dB at 16, over three scenes. At 64 samples it makes the picture worse, by 0.4 to 1.7 dB, and it says so. The render seed must be animated: with a still camera and a fixed seed it gained nothing, with an animated one 1.5 dB. Strong depth of field cut the gain to 0.2 dB. Run before the denoiser or instead of it, as in the source, it did not beat the denoiser alone.
+- Recipe `first-person-camera`: glances, a head bob locked to steps that grow longer with speed, and focus pulls in 1/distance. Keyed in metres, a pull from 0.4 to 12 m puts 24 % of its blur change into one frame; this way 6 %.
+
 ## 1.4.0 (2026-12-25)
 
 - `pw.py directions` renders a model in 4, 8, 16 or any number of facings, with its animation, for a 2D game: one camera, one sun, one scale and one pivot pixel for the whole set; the shadow, part colours and normals as images of their own. This is how Factorio's sprites are made. pixelwright 1.49.0 (`rendersheet`) turns the folder into a pixel art sheet.

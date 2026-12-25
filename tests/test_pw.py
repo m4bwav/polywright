@@ -2138,6 +2138,8 @@ class UvPad(unittest.TestCase):
 from test_camplan import CamplanCli, CamplanMaths, CamplanWithBlender  # noqa: E402,F401  camplan tests run here too (CI runs this file)
 from test_vdb_from_numpy import VdbFromNumpy  # noqa: E402,F401  vdb_from_numpy tests run here too
 from test_toon_light import ToonLight  # noqa: E402,F401  toon_light tests run here too (skip below Blender 5.3)
+from test_render_lots import Folder, Lots, Plan  # noqa: E402,F401  render_lots tests run here too
+from test_temporal_clean import TemporalClean  # noqa: E402,F401  temporal_clean tests run here too
 
 
 
