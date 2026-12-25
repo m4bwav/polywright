@@ -3,15 +3,19 @@ harvestwright: sqv-temporal-reproject https://github.com/Zambrini/squirrel-view-
 
 blender -b scene.blend --python temporal_clean.py -- --in DIR --out DIR2 [--start N --end N] [--reach 3] [--smooth 0.5]
   [--color-tol 0.035] [--dist-tol 0.05] [--distance auto|mist|depth] [--layer NAME]
---in holds one multilayer EXR per frame, rendered from this .blend with Cycles' denoiser ON and the passes Depth and
-Vector; with motion blur (no Vector then) Mist, its range set past the scene. The output keeps every pass; only Combined changes.
-Prints one JSON line. The camera comes from the .blend, so do not move it between the render and this pass.
+--in holds one multilayer EXR per frame, rendered from this .blend with Cycles' denoiser ON, the passes Depth and Vector,
+and an animated render seed (`cycles.use_animated_seed`; Blender's default is one seed for every frame). The output keeps
+every pass; only Combined changes. Prints one JSON line. The camera comes from the .blend: do not move it before this pass.
 
-For 16 samples or fewer: on two test scenes it gained 1.9 to 3.1 dB at 4 samples and 0.6 dB at 16 over
-OpenImageDenoise alone, with 34 to 57 % less flicker on surfaces. At 64 samples it LOSES 1.6 to 1.7 dB: skip it there.
-That is worth 1.6 to 2.1 times the samples at 4 and 1.2 times at 16, for about 10 s of CPU per 1080p frame.
-Objects that move by themselves are left as they were when the Vector pass is present. With motion blur the gain was
-1.1 dB at 4 samples and 0.4 at 16, and a moving object lost up to 0.6 dB. Mirrors and glass are not tracked.
+For 16 samples or fewer: over three test scenes it gained 1.1 to 3.1 dB at 4 samples and 0.6 dB at 16 over
+OpenImageDenoise alone, with 34 to 57 % less flicker on surfaces. At 32 samples it gained 0.2 dB (one scene) and at 64 it
+LOSES 0.4 to 1.7 dB: skip it there. The gain is worth 1.5 to 2.1 times the samples at 4 and 1.2 to 1.3 times at 16, for
+about 10 s of CPU per 1080p frame. It averages noise that differs from frame to frame, so with the camera at rest and a
+fixed seed it gained nothing (42.27 to 42.25 dB) where an animated seed gained 1.46 dB. Strong depth of field cut the gain at 4 samples to 0.19 dB.
+Objects that move by themselves are left as they were when the Vector pass is present. With motion blur (no Vector then)
+the gain was 1.0 dB at 4 samples and 0.4 at 16, and a moving object lost up to 0.6 dB. Mirrors and glass are not tracked.
+Mist can stand in for Depth. It is 0.1 dB better under motion blur, where Depth is one random moment of the shutter and
+Mist an average, but only when its range holds the whole scene: with Blender's range (5 to 30 m) it lost 0.3 dB there.
 """
 import argparse
 import json
@@ -37,7 +41,7 @@ def parse(argv):
     ap.add_argument("--smooth", type=float, default=0.5, help="blur of the correction in pixels: keeps resampling from softening texture")
     ap.add_argument("--color-tol", type=float, default=0.035)
     ap.add_argument("--dist-tol", type=float, default=0.05)
-    ap.add_argument("--distance", choices=("auto", "mist", "depth"), default="auto")
+    ap.add_argument("--distance", choices=("auto", "mist", "depth"), default="auto", help="auto: Depth, or Mist when there is no Depth pass")
     ap.add_argument("--layer", help="view layer name, when the file holds several")
     a = ap.parse_args(argv)
     if a.reach < 1:
@@ -265,7 +269,7 @@ def main_run(a):
         raise ValueError("the .blend has no scene camera (open the file the frames were rendered from)")
     os.makedirs(dst, exist_ok=True)
     mist = sc.world.mist_settings if sc.world else None
-    store, cams, kind = {}, {}, a.distance
+    store, cams, kind, cut, seeds = {}, {}, a.distance, [], {}
     res = {"ok": True, "out": dst, "frames": 0, "warnings": []}
 
     def load(i):
@@ -275,22 +279,24 @@ def main_run(a):
         if col is None:
             raise ValueError("%s has no Combined pass%s: save as OpenEXR MultiLayer" % (names[i], " in layer " + a.layer if a.layer else ""))
         if kind == "auto":
-            # equal without motion blur; with it Depth is one random moment of the shutter and Mist an average
-            kind = "depth" if "Depth" in where and ("Vector" in where or "Mist" not in where or not mist) else "mist"
+            kind = "depth" if "Depth" in where or "Mist" not in where else "mist"     # Depth has no range that could be wrong
         d = pick(data, where, kind.capitalize(), "Z")
         if d is None or (kind == "mist" and not mist):
-            raise ValueError("%s has no %s pass: turn on Depth and Vector (or Mist) in the view layer and render again" % (names[i], kind.capitalize()))
+            raise ValueError("%s has no %s pass: turn on Depth and Vector in the view layer and render again" % (names[i], kind.capitalize()))
         if kind == "mist":
+            far = pick(data, where, "Depth", "Z")                  # without Depth a full Mist value may just as well be the sky
+            cut.append(float(((d <= 0) | ((d >= 1) & (far < FAR) if far is not None else False)).mean()))
             d = unmist(d, mist.start, mist.depth, mist.falloff)
         sc.frame_set(i)
         o = sc.camera.evaluated_get(bpy.context.evaluated_depsgraph_get())
         if o.data.type == "PANO":
             raise ValueError("panoramic cameras are not supported")
         cams[i] = Cam([list(r) for r in o.matrix_world.normalized()], [list(v) for v in o.data.view_frame(scene=sc)], o.data.type == "ORTHO", sc.camera.name)
+        seeds[i] = None if sc.cycles.use_animated_seed else sc.cycles.seed
         store[i] = {"color": col, "distance": np.nan_to_num(np.maximum(d, 0), nan=FAR, posinf=FAR), "vector": pick(data, where, "Vector", "XYZW"),
                     "file": (specs, data, where)}
 
-    stats, samples = [], None
+    stats, samples, vector = [], None, True
     for i in todo:
         for j in [j for j in store if abs(j - i) > a.reach]:
             del store[j]
@@ -306,6 +312,7 @@ def main_run(a):
         write(os.path.join(dst, names[i]), specs, data)
         samples = samples or next((at.value for sp in specs for at in sp.extra_attribs if re.match(r"cycles\..*\.samples$", at.name)), None)
         stats.append(rep)
+        vector = vector and store[i]["vector"] is not None
         res["frames"] += 1
     with_n = [r for r in stats if r["neighbours"]]
     res.update(distance=kind, repaired_pixels=sum(r.get("repaired", 0) for r in stats),
@@ -315,8 +322,15 @@ def main_run(a):
         res["still_share"] = round(sum(st) / len(st), 3)
         if res["still_share"] < 0.5:
             res["warnings"].append("most pixels move differently from this .blend's camera: is it the file, camera and Mist range the frames were rendered with?")
-    else:
+    if not vector:
         res["warnings"].append("no Vector pass: moving objects are protected by the colour and distance tests alone")
+    if cut and max(cut) > 0.01:
+        res["warnings"].append("the Mist range (%g to %g) cuts off up to %d %% of a frame, where distances are wrong: use Depth, or set the range past the scene and render again"
+                               % (mist.start, mist.start + mist.depth, math.ceil(100 * max(cut))))
+    rest = sum(seeds[i] is not None and seeds.get(i + 1) == seeds[i] and np.allclose(cams[i].m, cams[i + 1].m, atol=1e-5) for i in seeds)
+    if rest:
+        res["warnings"].append("this .blend renders every frame with the same seed and its camera rests in %d of %d frames: equal noise does not average out. "
+                               "Turn on cycles.use_animated_seed and render again" % (rest + 1, len(seeds)))
     if not with_n:
         res["warnings"].append("no frame had a neighbour: nothing was changed")
     try:

@@ -34,6 +34,11 @@ for name, spp, seed, ortho in (("low", 2, 1, 0), ("ref", 256, 7, 0), ("ortho", 2
     cam.data.type = "ORTHO" if ortho else "PERSP"; cam.data.ortho_scale = 9; sc.cycles.samples = spp; sc.cycles.seed = seed; sc.cycles.use_animated_seed = True
     sc.cycles.use_denoising = spp < 9; sc.cycles.denoiser = "OPENIMAGEDENOISE"
     r.filepath = os.path.join(out, name, "f####"); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, name + ".blend"), copy=True); bpy.ops.render.render(animation=True)
+# no Vector pass, and a Mist range that ends inside the scene; then a camera at rest with one seed for all frames
+sc.cycles.samples = 2; cam.data.type = "PERSP"; v.use_pass_vector = False; w.mist_settings.start = 8; w.mist_settings.depth = 6
+for name in ("novec", "rest"):
+    if name == "rest": cam.animation_data_clear(); sc.cycles.use_animated_seed = False; sc.frame_end = 2
+    r.filepath = os.path.join(out, name, "f####"); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, name + ".blend"), copy=True); bpy.ops.render.render(animation=True)
 """
 # mean squared error of the display values against the reference, frame 3
 ERROR = """import sys, json, glob, os, re, numpy as np, OpenImageIO as o
@@ -83,6 +88,19 @@ class TemporalClean(unittest.TestCase):
             e = run_blender(self.exe, "--python-expr", ERROR, "--", self.tmp)[1]
             self.assertLess(e["after"], 0.85 * e["before"], e)
             self.assertEqual(e["channels"][0], e["channels"][1])
+            self.assertEqual(out["warnings"], [])
+
+    def test_depth_is_preferred_and_a_short_mist_range_is_reported(self):
+        out = self.go("novec", "o5", blend="novec.blend")[1]
+        self.assertEqual(out["distance"], "depth", out)
+        self.assertTrue(any("no Vector pass" in w for w in out["warnings"]), out)
+        self.assertFalse(any("Mist range" in w for w in out["warnings"]), out)
+        out = self.go("novec", "o5", "--distance", "mist", blend="novec.blend")[1]
+        self.assertTrue(any("Mist range" in w for w in out["warnings"]), out)
+
+    def test_one_seed_for_every_frame_is_reported_when_the_camera_rests(self):
+        out = self.go("rest", "o6", blend="rest.blend")[1]
+        self.assertTrue(any("use_animated_seed" in w for w in out["warnings"]), out)
 
     def test_orthographic_camera_is_followed(self):
         code, out = self.go("ortho", "o2", blend="ortho.blend")
@@ -99,6 +117,7 @@ class TemporalClean(unittest.TestCase):
         code, out = self.go("one", "o4")
         self.assertEqual((code, out["frames"]), (0, 1), out)
         self.assertTrue(any("nothing was changed" in w for w in out["warnings"]), out)
+        self.assertFalse(any("Vector" in w for w in out["warnings"]), out)     # it has one
 
     def test_a_broken_pixel_is_filled_from_its_neighbours(self):
         out = run_blender(self.exe, "--python-expr", BROKEN, "--", SCRIPT)[1]

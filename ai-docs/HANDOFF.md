@@ -8,7 +8,7 @@ Shipped in 1.4.0: `pw.py directions`, read by pixelwright's `rendersheet`. Open:
 
 ## Animation renders (2026-12-25)
 
-In 1.5.0: `render_lots.py`, `temporal_clean.py` and the recipe `first-person-camera` in polywright-blender. Open: following moving objects through the Vector pass instead of leaving them alone; a focus operation in `pw.py camplan`. Log: [log/2026-12-25-133000-add-animation-renders.md](log/2026-12-25-133000-add-animation-renders.md).
+In 1.5.0: `render_lots.py`, `temporal_clean.py` and the recipe `first-person-camera` in polywright-blender. Tests of the driver need no Blender: `tests/fake_blender.py` stands in for it. Open: following moving objects through the Vector pass instead of leaving them alone; a focus operation in `pw.py camplan`. Log: [log/2026-12-25-133000-add-animation-renders.md](log/2026-12-25-133000-add-animation-renders.md).
 
 ## State
 

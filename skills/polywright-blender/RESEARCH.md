@@ -12,7 +12,7 @@ Topic: Driving Blender 5.x from agents: headless runs, API traps, tested recipes
 - Two MCP servers (official Blender Lab 1.0.3, community mcp-for-blender 2.1.9) both run unsandboxed code on port 9876.
 - Ten recipes in references/bpy-recipes.md pass in Blender 5.2.1 (tests/test_recipes.py, 2026-10-11).
 
-- Animation renders (R-20261225-1): Blender's `-a` with Placeholders loses the frame a kill interrupts, a kill during a write can leave a half file under its final name, and Blender's own OptiX animation denoiser did not beat OpenImageDenoise per frame.
+- Animation renders (R-20261225-1): Blender's `-a` with Placeholders loses the frame a kill interrupts, a kill during a write can leave a half file under its final name (rarely: 1 frame in 120, R-20261225-2), and Blender's own OptiX animation denoiser did not beat OpenImageDenoise per frame.
 
 ## Open questions
 
@@ -45,6 +45,13 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 ## Findings log
 
 Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-blender-research.md).
+
+### R-20261225-2 · 2026-12-25 · An independent check of the animation scripts
+- summary: Blender 5.3.1. Kills, 5 runs of 24 frames with 6 kills each, readable frames: `-a` with Placeholders 98 of 120, `-a` with Overwrite off 119, render_lots.py 120. temporal_clean.py on a third scene (hall, with a tumbling object): +1.1 dB at 4 samples, +0.6 at 16, +0.2 at 32, -0.4 at 64, so 1.1 to 3.1 dB at 4 and -0.4 to -1.7 at 64 over three scenes. Camera at rest: 42.27 to 42.25 dB with a fixed seed, +1.46 dB with an animated one; with a moving camera the fixed seed cost nothing (+1.09). Strong depth of field: +0.19 with Depth, +0.23 with Mist. No Vector pass and Blender's Mist range (5 to 30 m): +0.26 with Mist, +0.96 with Depth. With motion blur at 4 samples: Depth +0.96, Mist with a range past the scene +1.09, Mist with Blender's range -0.26; so Depth is the default. Blender 5 reads `{name}` in an output path as a template and `{{` as a brace: `{resolution_x}` in a folder name silently writes elsewhere, an unknown name is an error. It prints nothing while a frame renders. A thread of a script does run during a render, so a closed stdin can end Blender with its driver. Simulations that are not baked come out wrong when a new process starts in the middle.
+- track: subject, practice
+- sources: own measurements
+- magnitude: 0.2
+- applied: scripts/render_lots.py, scripts/temporal_clean.py, recipe first-person-camera, SKILL.md step 4
 
 ### R-20261225-1 · 2026-12-25 · Long and low-sample animation renders, camera keys (squirrel-view-opus-5-6)
 - summary: measured in Blender 5.3.1 on own scenes. Killed renders: `-a` with Placeholders lost 5 frames in 6 kills, `-a` without them kept 1 unreadable frame in 6 kills during a write, Overwrite on rendered 67 to 75 frames for 24. Temporal averaging through the known camera, per region against a 4,096-sample render (display values): on raw frames it stays 5.6 to 6.4 dB below OpenImageDenoise per frame; after OpenImageDenoise it gains 3.1 and 1.9 dB at 4 samples, 0.6 and 0.6 at 16, and loses 1.6 and 1.7 at 64; surface flicker falls 57, 51, 34 and 36 %. Going from 4 to 16 samples gains 5.4 to 5.6 dB. Before the denoiser it gained nothing (0.0 and 0.1 dB). Blender's own animation denoiser (`cycles.denoise_animation`, OptiX with motion passes) scored 0.8 to 2.0 dB below OpenImageDenoise per frame. Dividing by the albedo pass first helped at 16 samples and hurt at 4, where that pass is noisy itself. Focus pulls: see the recipe.
