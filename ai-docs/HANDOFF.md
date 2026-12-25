@@ -2,6 +2,10 @@
 
 Last updated 2026-10-26 (0.5.1 merged, released, archive-verified and wiki published).
 
+## Directions (2026-12-25)
+
+Shipped in 1.4.0: `pw.py directions`, read by pixelwright's `rendersheet`. Open: `--gpu` untested there. Log: [log/2026-12-25-101500-add-d1r8.md](log/2026-12-25-101500-add-d1r8.md).
+
 ## State
 
 - Seven skills under `skills/`, the CLI `skills/polywright/scripts/pw.py` (+ `pw_bpy.py`), budgets in `skills/polywright/references/targets.json`, research in `research/`.

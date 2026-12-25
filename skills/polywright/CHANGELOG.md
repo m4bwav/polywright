@@ -4,6 +4,12 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `C-YYYYMMDD-n · date · summary`, then `because:`, `files:` and what changed.
 
+### C-20261225-1 · 2026-12-25 · `directions`: a model in N facings for a sprite sheet (1.4.0)
+- because: user request; R-20261225-1. `sprite` renders one facing and needs a camera fitted to a game's existing art.
+- files: scripts/pw.py (`cmd_directions`), scripts/pw_bpy.py (`act_directions`, `play_clip`, `direction_name`; `_normal_build` moved out of `act_sprite` unchanged), SKILL.md, references/pictures-from-models.md, references/cli.md, tests/test_pw.py, LEARNINGS.md (L-024, L-025, L-026)
+- **Fixes `inspect` and `check` on rigged glTF files** (L-026): `load` now drops the importer's bone sphere. A 1.81 m figure was reported as 2.81 m, with one object and 80 triangles too many.
+- Tests read the pixels: the nose lies where the facing says, the shadow falls to the same side in every facing, a flat top has the right normal, each clip of a two-clip GLB moves only its own part.
+
 ### C-20261223-3 · 2026-12-23 · critique's rounds belong to their reference pictures (1.3.2)
 - because: with a shared `--out` the second model hit the first one's cap, and the reply said to deliver the first model's file
 - files: scripts/pw.py (`cmd_critique`: the ledger holds the sha256 of each view's picture), references/cli.md, tests/test_pw.py

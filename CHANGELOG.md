@@ -2,6 +2,12 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.4.0 (2026-12-25)
+
+- `pw.py directions` renders a model in 4, 8, 16 or any number of facings, with its animation, for a 2D game: one camera, one sun, one scale and one pivot pixel for the whole set; the shadow, part colours and normals as images of their own. This is how Factorio's sprites are made. pixelwright 1.49.0 (`rendersheet`) turns the folder into a pixel art sheet.
+- A file with several animation clips needs `--clip NAME`; Blender alone would play the first one.
+- `pw.py inspect` and `check` measure rigged glTF files right. They counted a 2 m sphere that Blender's importer adds for the bones: a 1.81 m figure was 2.81 m tall.
+
 ## 1.3.2 (2026-12-23)
 
 - `pw.py critique` keeps its rounds per set of reference pictures. Two models that shared an `--out` folder shared one round cap: the second stopped early and was told to deliver the first one's file. Such a run is refused now and names the ledger.

@@ -41,6 +41,7 @@ Options and defaults: `pw.py <command> --help`.
 | `render` | Blender | one PNG per view plus `sheet.png`; ortho views report metres per pixel; `auto:N` picks N views by new surface (`coverage` %) |
 | `spritecam` | nothing | an orthographic sprite camera fitted from the JSON's `groundBase` diamonds: yaw, elevation, px per tile, spread, per-sprite fit |
 | `sprite` | Blender (numpy and Pillow for the line pass) | the model through a sprite camera: beauty, clay, depth, normal, ID per part, `pos.tif`, `line.png`, loop frames, `sprite.json` |
+| `directions` | Blender | the model turned to N facings (and loop or clip frames) under one fixed camera and sun: beauty, id, shadow on its own canvas, normal, clay; `directions.json` with the pivot pixel, scale and part colours. Exit 1 when the model leaves the canvas |
 | `camplan` | nothing (Blender for `--blend`) | timed camera moves to a per-frame camera; `framing` PASS/FAIL; `camera.json` ([crowd-blockouts.md](crowd-blockouts.md)) |
 | `framecam` | nothing | grid-searches perspective cameras so named points land in screen boxes and stay clear of UI bands; biggest `size_measure` wins; presets `<name>_1..n` |
 | `scene` | Blender (numpy, Pillow) | a scene through a camera preset: clay, beauty, depth, normal, id, line, sky passes, `scene.json`; helpers in `pw_scene.py` |

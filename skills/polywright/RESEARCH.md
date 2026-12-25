@@ -47,6 +47,13 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-research.md).
 
+### R-20261225-1 · 2026-12-25 · Factorio's sprites: 3D models rendered in layers
+- summary: All objects are rendered from 3D models (19). An entity is "rendered in multiple layers, and assembled again in the engine" (146). Shadows are outputs of their own; sprites are cropped to their smallest box with the shift that puts them back; naming, packing and Lua are scripted (194). Tint masks need a grey mask over a grey area (218). Asteroids: about 7,680 frames for smooth rotation were replaced by normal maps and a shader (411). The posts give no camera angle, no number of facings and no rule for downscaling.
+- track: practice
+- sources: https://www.factorio.com/blog/post/fff-19 ; https://factorio.com/blog/post/fff-146 ; https://direct.factorio.com/blog/post/fff-194 ; https://factorio.com/blog/post/fff-218 ; https://factorio.com/blog/post/fff-411
+- magnitude: 0.3
+- applied: C-20261225-1
+
 ### R-20261218-2 · 2026-12-18 · Refresh check: quiet on routing; new agent benchmarks
 - summary: New Blender-agent benchmarks since 2026-12-01: AgentReconArena (arXiv 2612.15179, VLM agents reconstruct 3D in a sandboxed Blender driven over MCP), BlenderFaceBench (2611.36353), BlenderWorld (2610.23986, agents lean on 2D shortcuts). All back the existing claim that shape needs measurements plus visual critique; none changes routing. Blender MCP landscape: mcp-for-blender now ships on PyPI as blender-mcp 2.0.0; more third-party servers (dcc-mcp-blender, blender-studio-mcp, 220+ tools), none adopted. Blender 5.3: no remesh/Solidify/STL export change found; 5.2 LTS stays the target. Tooling: nothing to adopt.
 - track: testing, tooling

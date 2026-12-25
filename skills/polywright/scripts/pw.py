@@ -52,7 +52,7 @@ import urllib.request
 import uuid
 import zlib
 
-VERSION = "1.3.2"
+VERSION = "1.4.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BPY_SCRIPT = os.path.join(HERE, "pw_bpy.py")
 SCENE_SCRIPT = os.path.join(HERE, "pw_scene.py")
@@ -377,6 +377,45 @@ def cmd_sprite(a):
         res["next"] = ("Read the passes at 1x and the beauty at canvas size beside the game's real sprites; paint "
                        "over beauty with Canny of clay as control (an image model with a ControlNet); sprite.json "
                        "carries groundBase, ring rims and ID colours for a geometry check of the painting")
+    return emit(res, 0 if res.get("ok") else 1)
+
+
+def cmd_directions(a):
+    split = lambda t: [v.strip() for v in (t or "").split(",") if v.strip()]
+    size = [int(v) for v in a.canvas.lower().split("x")]
+    size = size * 2 if len(size) == 1 else size
+    if len(size) != 2 or min(size) < 8 or a.directions < 1 or a.scale < 1:
+        return emit({"ok": False, "error": "--canvas is N or WxH from 8 px up; --directions and --scale start at 1"}, 1)
+    params = {"file": os.path.abspath(a.file), "out": os.path.abspath(a.out), "canvas_px": size, "scale": a.scale,
+              "directions": a.directions, "offset_deg": a.offset_deg, "front": a.front, "frames": a.frames,
+              "passes": split(a.passes), "samples": a.samples, "pad": a.pad, "hide": split(a.hide), "gpu": a.gpu,
+              "elevation_deg": 45.0, "sun_dir": [-0.75, -0.35, 0.85], "px_per_m": a.px_per_m, "ground": a.ground,
+              "clip": a.clip, "pivot": a.pivot if a.pivot in ("centre", "origin") else floats(a.pivot, 2)}
+    if a.camera:
+        with open(a.camera, encoding="utf-8") as f:
+            cam = json.load(f)
+        yaw, s = math.radians(cam["yaw_deg"]), cam.get("sun_dir", params["sun_dir"])
+        # the fitted camera looks along its yaw; here the camera looks north, so the sun turns with it
+        params["sun_dir"] = [s[0] * math.sin(yaw) - s[1] * math.cos(yaw), s[0] * math.cos(yaw) + s[1] * math.sin(yaw), s[2]]
+        params["elevation_deg"] = cam["elevation_deg"]
+        params["px_per_m"] = a.px_per_m or cam["px_per_tile"] / cam["tile_m"]
+    if a.elevation is not None:
+        params["elevation_deg"] = a.elevation
+    if not 0 < params["elevation_deg"] <= 90:
+        return emit({"ok": False, "error": "the camera's elevation is above 0 and at most 90 degrees"}, 1)
+    if a.sun_dir:
+        params["sun_dir"] = floats(a.sun_dir, 3)
+    if a.frame_range:
+        params["frame_range"] = floats(a.frame_range, 2)
+    if a.parts:
+        params["parts"] = dict(v.split("=", 1) if "=" in v else (v.rstrip("_"), v) for v in split(a.parts))
+    res = bpy_action("directions", params, timeout=a.timeout)
+    if res.get("ok") and res["clipped"]:
+        res.update(ok=False, error="the model leaves the canvas (px over each edge in `clipped`): a larger --canvas or "
+                                   "a smaller --px-per-m")
+    if res.get("ok"):
+        res["next"] = ("pixelwright turns the folder into one pixel art sheet: pxw.py rendersheet %s <outdir>. Without "
+                       "it, downscale every image by render_scale with one shared palette and keep pivot_px" % a.out)
     return emit(res, 0 if res.get("ok") else 1)
 
 
@@ -5022,6 +5061,32 @@ def main(argv=None):
     p.add_argument("--gpu", action="store_true")
     p.add_argument("--timeout", type=int, default=1800)
     p.set_defaults(fn=cmd_sprite)
+
+    p = sub.add_parser("directions", help="render a model turned to N facings (and loop frames) under one fixed camera and sun: beauty, id, shadow, normal passes for a sprite sheet")
+    p.add_argument("file", help="the model; a .blend keeps its scene properties sprite_parts and loop")
+    p.add_argument("--out", required=True, help="output folder (images and directions.json)")
+    p.add_argument("--directions", type=int, default=8, help="facings over the full circle, clockwise from north (away from the camera)")
+    p.add_argument("--offset-deg", type=float, default=0.0, help="first facing; 45 with --directions 4 gives the isometric diagonals")
+    p.add_argument("--front", default="-y", choices=["-y", "y", "x", "-x"], help="the model's front axis in Blender (a glTF's front lands on -y)")
+    p.add_argument("--canvas", default="64", help="sprite size in game pixels, N or WxH; one fit serves every facing and frame")
+    p.add_argument("--scale", type=int, default=8, help="render pixels per game pixel")
+    p.add_argument("--px-per-m", type=float, help="fixed game pixels per metre, so a set of units shares one scale (default: fill the canvas)")
+    p.add_argument("--elevation", type=float, help="camera angle above the ground in degrees (default 45; 30 is the 2:1 isometric angle, 90 straight down)")
+    p.add_argument("--camera", help="camera.json from pw.py spritecam: takes its elevation, scale and sun")
+    p.add_argument("--sun-dir", help="X,Y,Z towards the sun (x right, y away from the camera, z up; default upper left)")
+    p.add_argument("--passes", default="beauty,id,shadow", help="comma list: beauty, clay, id, shadow, normal")
+    p.add_argument("--frames", type=int, default=1, help="animation frames per facing, from the scene's loop property or its keyframes")
+    p.add_argument("--clip", help="which animation to play when the file has several (walk, idle); all plays every one together")
+    p.add_argument("--frame-range", help="FIRST,LAST keyframes to sample (default: the clip's whole range)")
+    p.add_argument("--parts", help="comma list of NAME=PREFIX object-name prefixes for the id pass (default: the scene's sprite_parts)")
+    p.add_argument("--pivot", default="centre", help="the turning axis: centre (of the bounds), origin, or X,Y in metres")
+    p.add_argument("--ground", type=float, help="ground height in metres (default: the model's lowest point)")
+    p.add_argument("--pad", type=float, default=2.0, help="clear pixels around the largest facing (an outline needs 1)")
+    p.add_argument("--samples", type=int, default=32)
+    p.add_argument("--hide", default="", help="comma list of object-name prefixes left out")
+    p.add_argument("--gpu", action="store_true")
+    p.add_argument("--timeout", type=int, default=3600)
+    p.set_defaults(fn=cmd_directions)
 
     p = sub.add_parser("framecam", help="grid-search perspective cameras that put named points in screen boxes and keep text bands clear")
     p.add_argument("problem", help="JSON: points, boxes, keep_in_frame, bands, keep_out_of_bands, size_measure, search (cli.md)")
