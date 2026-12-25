@@ -68,6 +68,10 @@ def load(path):
     elif ext in IMPORTERS:
         reset()
         IMPORTERS[ext](path)
+        # a rigged glTF brings a 2 m sphere along, the importer's picture of a bone: never part of the model
+        helpers = bpy.data.collections.get("glTF_not_exported")
+        for o in list(helpers.objects) if helpers else []:
+            bpy.data.objects.remove(o, do_unlink=True)
     else:
         raise ValueError("Blender cannot import %s here (3MF: convert with trimesh or a slicer first)" % ext)
     return mesh_objects()
@@ -3127,6 +3131,18 @@ def _sprite_emission(name, build):
     return m
 
 
+def _normal_build(nt, em):
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    vt = nt.nodes.new("ShaderNodeVectorTransform")
+    vt.vector_type, vt.convert_from, vt.convert_to = "NORMAL", "WORLD", "CAMERA"
+    vm = nt.nodes.new("ShaderNodeVectorMath")
+    vm.operation = "MULTIPLY_ADD"
+    vm.inputs[1].default_value, vm.inputs[2].default_value = (0.5, 0.5, -0.5), (0.5, 0.5, 0.5)
+    nt.links.new(geo.outputs["Normal"], vt.inputs["Vector"])
+    nt.links.new(vt.outputs["Vector"], vm.inputs[0])
+    nt.links.new(vm.outputs["Vector"], em.inputs["Color"])
+
+
 def act_sprite(p):
     """Render a game sprite's passes through a fitted orthographic sprite camera (pw.py spritecam).
 
@@ -3209,17 +3225,6 @@ def act_sprite(p):
         nt.links.new(cdn.outputs["View Z Depth"], mr.inputs["Value"])
         nt.links.new(mr.outputs["Result"], em.inputs["Color"])
 
-    def normal_build(nt, em):
-        geo = nt.nodes.new("ShaderNodeNewGeometry")
-        vt = nt.nodes.new("ShaderNodeVectorTransform")
-        vt.vector_type, vt.convert_from, vt.convert_to = "NORMAL", "WORLD", "CAMERA"
-        vm = nt.nodes.new("ShaderNodeVectorMath")
-        vm.operation = "MULTIPLY_ADD"
-        vm.inputs[1].default_value, vm.inputs[2].default_value = (0.5, 0.5, -0.5), (0.5, 0.5, 0.5)
-        nt.links.new(geo.outputs["Normal"], vt.inputs["Vector"])
-        nt.links.new(vt.outputs["Vector"], vm.inputs[0])
-        nt.links.new(vm.outputs["Vector"], em.inputs["Color"])
-
     def pos_build(nt, em):
         tc = nt.nodes.new("ShaderNodeTexCoord")
         vm = nt.nodes.new("ShaderNodeVectorMath")
@@ -3241,7 +3246,7 @@ def act_sprite(p):
                 b.inputs["Roughness"].default_value = 0.9
                 overrides[name] = m
             else:
-                builds = {"depth": depth_build, "normal": normal_build, "pos": pos_build}
+                builds = {"depth": depth_build, "normal": _normal_build, "pos": pos_build}
                 overrides[name] = _sprite_emission("pass_" + name, builds[name])
         return overrides[name]
 
@@ -3359,6 +3364,292 @@ def act_sprite(p):
         json.dump(meta, fh, indent=1)
     return {"out": out, "groundBase": gb, "passes": {k2: len(v) for k2, v in written.items()},
             "parts": list(parts), "rings": list(rg), "frames": frames}
+
+
+# -- directions
+
+def play_clip(clip):
+    """Make one animation clip the one that plays. Importers keep a file's clips (walk, idle, attack) as muted NLA
+    tracks or loose actions and play only the first. Returns (the clips' names, [first, last] keyframe or None)."""
+    owners = []
+    for o in bpy.context.scene.objects:
+        owners += [v.animation_data for v in (o, getattr(o.data, "shape_keys", None)) if v and v.animation_data]
+    tracks = [t for ad in owners for t in ad.nla_tracks if t.strips]
+    names = sorted({t.name for t in tracks}) or sorted(a.name for a in bpy.data.actions)
+    if clip:
+        if clip != "all" and clip not in names:
+            raise ValueError("no clip %s; the file has: %s" % (clip, ", ".join(names) or "none"))
+        if tracks:
+            for ad in owners:
+                if any(t.strips for t in ad.nla_tracks):
+                    ad.action = None  # an active action would cover the tracks
+                for t in ad.nla_tracks:
+                    t.mute = clip not in ("all", t.name)
+        elif clip != "all":
+            for ad in owners:
+                if ad.action:
+                    ad.action = bpy.data.actions[clip]
+                    slots = getattr(ad, "action_suitable_slots", None)
+                    if slots and not ad.action_slot:
+                        ad.action_slot = slots[0]
+    spans = [tuple(ad.action.frame_range) for ad in owners if ad.action]
+    spans += [(s.frame_start, s.frame_end) for ad in owners if ad.use_nla for t in ad.nla_tracks if not t.mute
+              for s in t.strips if not s.mute]
+    return names if tracks or len(names) > 1 else [], [min(s[0] for s in spans), max(s[1] for s in spans)] if spans else None
+
+
+def act_directions(p):
+    """Render a model turned to N facings under a camera and a sun that stay put, for a sheet of game sprites.
+
+    The model turns on a vertical axis through its pivot, so the light, the scale and the pivot's pixel are the same
+    in every image. The canvas is fitted once, over every facing and frame. Passes: beauty, clay, normal (camera
+    space), id (flat part colours, no anti-aliasing) and shadow (the cast shadow alone, on a canvas of its own with
+    its own pivot, because it is longer than the body). Facings are degrees clockwise from north, where north points
+    away from the camera. Motion comes from the scene's "loop" property (see act_sprite) or from its keyframes."""
+    from mathutils import Matrix, Vector
+    load(p["file"])
+    sc = bpy.context.scene
+    out = p["out"]
+    os.makedirs(out, exist_ok=True)
+    names = p["passes"]
+    w, h = p["canvas_px"]
+    k = int(p["scale"])
+    pad = float(p["pad"])
+    e = math.radians(p["elevation_deg"])
+    parts = p.get("parts") or json.loads(sc.get("sprite_parts", "{}"))
+    if len(parts) > len(SPRITE_ID_COLOURS):
+        raise ValueError("%d parts; the id pass has %d colours" % (len(parts), len(SPRITE_ID_COLOURS)))
+    loop = json.loads(sc.get("loop", "[]"))
+    for ob in sc.objects:
+        if ob.type == "LIGHT" or any(ob.name.startswith(v) for v in p.get("hide", [])):
+            ob.hide_render = True
+    shown = set()
+
+    def visit(lc):  # what a render shows: a collection can be switched off for renders or for the view layer
+        if not lc.exclude and not lc.collection.hide_render:
+            shown.update(o.name for o in lc.collection.objects)
+            for c in lc.children:
+                visit(c)
+    visit(sc.view_layers[0].layer_collection)
+    body = [o for o in sc.objects if o.type in ("MESH", "CURVE", "SURFACE", "FONT", "META") and not o.hide_render
+            and o.name in shown]
+    if not body:
+        raise ValueError("nothing to render in %s" % p["file"])
+
+    # motion: the scene's loop, else its keyframes; the last sample stops one step short, so the loop does not stutter
+    frames = max(1, int(p.get("frames") or 1))
+    clips, span = ([], None) if loop else play_clip(p.get("clip"))
+    tracks = {t.name for o in sc.objects if o.animation_data for t in o.animation_data.nla_tracks if t.strips}
+    if frames > 1 and len(tracks) > 1 and not p.get("clip"):
+        raise ValueError("the file has several clips; pick one with --clip (all plays every one): " + ", ".join(sorted(tracks)))
+    span = p.get("frame_range") or span
+    if frames > 1 and not loop and not span:
+        raise ValueError("--frames %d, but the model has no loop property and no keyframes" % frames)
+    base = {it["object"]: (tuple(bpy.data.objects[it["object"]].location),
+                           tuple(bpy.data.objects[it["object"]].rotation_euler)) for it in loop}
+
+    def phase(t):
+        if not loop and span:
+            f = span[0] + (span[1] - span[0]) * t
+            sc.frame_set(int(math.floor(f)), subframe=f - math.floor(f))
+        for it in loop:
+            ob = bpy.data.objects[it["object"]]
+            loc, rot = base[it["object"]]
+            ob.location, ob.rotation_euler = loc, rot
+            if "rotate_axis" in it:
+                r = list(rot)
+                r["XYZ".index(it["rotate_axis"])] += math.radians(it["degrees"]) * t
+                ob.rotation_euler = r
+            if "translate" in it:
+                wv = math.cos(2 * math.pi * t * it.get("cycles", 1)) if it.get("wave") == "cos" else t
+                ob.location = Vector(loc) + Vector(it["translate"]) * wv
+        bpy.context.view_layer.update()
+
+    def points():
+        dg = bpy.context.evaluated_depsgraph_get()
+        got = []
+        for o in body:
+            oe = o.evaluated_get(dg)
+            me = oe.to_mesh()
+            if me and len(me.vertices):
+                got.append(world_coords(oe, me))
+            oe.to_mesh_clear()
+        if not got:
+            raise ValueError("the model has no vertices")
+        return np.concatenate(got)
+
+    phase(0.0)
+    rest = points()
+    lo, hi = rest.min(0), rest.max(0)
+    piv = {"centre": [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2], "origin": [0.0, 0.0]}.get(p["pivot"], p["pivot"])
+    ground = float(p["ground"]) if p.get("ground") is not None else float(lo[2])
+    pivot = np.array([piv[0], piv[1], ground], dtype=float)
+
+    count = int(p["directions"])
+    turn0 = {"-y": 0.0, "y": 180.0, "x": -90.0, "-x": 90.0}[p["front"]]
+    facings = [(p["offset_deg"] + 360.0 * i / count) % 360.0 for i in range(count)]
+    turns = [math.radians(180.0 - f + turn0) for f in facings]
+    sun = Vector(p["sun_dir"]).normalized()
+    if sun.z <= 0.05:
+        raise ValueError("the sun is at or under the horizon: sun_dir needs a z above 0")
+
+    # one fit for the whole sheet: extents in metres right of and above the pivot, for the body and for its shadow
+    box = {"body": [math.inf, -math.inf, math.inf, -math.inf], "shadow": [math.inf, -math.inf, math.inf, -math.inf]}
+
+    def widen(key, q):
+        x, y = q[:, 0], q[:, 1] * math.sin(e) + q[:, 2] * math.cos(e)
+        b = box[key]
+        box[key] = [min(b[0], x.min()), max(b[1], x.max()), min(b[2], y.min()), max(b[3], y.max())]
+    for i in range(frames):
+        phase(i / frames)
+        q0 = points() - pivot
+        for t in turns:
+            c, s = math.cos(t), math.sin(t)
+            q = np.stack([q0[:, 0] * c - q0[:, 1] * s, q0[:, 0] * s + q0[:, 1] * c, q0[:, 2]], 1)
+            widen("body", q)
+            up = np.clip(q[:, 2:3], 0, None)
+            widen("shadow", np.concatenate([q[:, :2] - up * np.array([sun.x, sun.y]) / sun.z, up * 0], 1))
+    phase(0.0)
+    x0, x1, y0, y1 = [float(v) for v in box["body"]]
+    reach = max(-x0, x1, 1e-9)
+    ppm = float(p.get("px_per_m") or min((w - 2 * pad) / (2 * reach), (h - 2 * pad - 1) / max(y1 - y0, 1e-9)))
+    px = [w // 2, int(round(h / 2 + (y1 + y0) / 2 * ppm))]  # a whole pixel, so an engine can place it exactly
+    if p.get("pivot_px"):
+        px = [int(v) for v in p["pivot_px"]]
+    over = {"left": -(px[0] + x0 * ppm), "right": px[0] + x1 * ppm - w, "top": -(px[1] - y1 * ppm),
+            "bottom": px[1] - y0 * ppm - h}
+    clipped = {n: round(v, 2) for n, v in over.items() if v > 0.01}
+    b = [float(v) for v in box["shadow"]]
+    # margins that differ by whole pixels, so the shadow's pivot is a whole pixel too
+    sm = [int(math.ceil(max(0, v * ppm) + 2)) for v in (-b[0], b[1], b[3], -b[2])]
+    shadow_canvas, shadow_px = [sm[0] + sm[1], sm[2] + sm[3]], [sm[0], sm[2]]
+
+    spin = bpy.data.objects.new("dir_spin", None)
+    sc.collection.objects.link(spin)
+    spin.location = pivot
+    bpy.context.view_layer.update()
+    inv = spin.matrix_world.inverted()
+    for ob in list(sc.objects):
+        if ob.parent is None and ob is not spin:
+            ob.parent = spin
+            ob.matrix_parent_inverse = inv
+
+    right, up = Vector((1, 0, 0)), Vector((0, math.sin(e), math.cos(e)))
+    fwd = Vector((0, math.cos(e), -math.sin(e)))
+    size = float(np.linalg.norm(hi - lo)) + 1.0
+    cd = bpy.data.cameras.new("dir_cam")
+    cd.type = "ORTHO"
+    cam = bpy.data.objects.new("dir_cam", cd)
+    sc.collection.objects.link(cam)
+    far = 20.0 * size
+    cam.matrix_world = Matrix.Translation(Vector(pivot) - fwd * far) @ Matrix((right, up, -fwd)).transposed().to_4x4()
+    cd.clip_start, cd.clip_end = far * 0.01, far * 4
+    sc.camera = cam
+    sl = bpy.data.lights.new("dir_sun", "SUN")
+    so = bpy.data.objects.new("dir_sun", sl)
+    sc.collection.objects.link(so)
+    so.rotation_euler = sun.to_track_quat("Z", "Y").to_euler()
+    world = bpy.data.worlds.new("dir_world")
+    if not world.node_tree:
+        world.use_nodes = True
+    bg = world.node_tree.nodes.get("Background")
+    bg.inputs["Color"].default_value = (0.62, 0.66, 0.72, 1.0)
+    sc.world = world
+    r = 50.0 * size
+    fm = bpy.data.meshes.new("dir_ground")
+    fm.from_pydata([(pivot[0] + sx * r, pivot[1] + sy * r, ground) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))],
+                   [], [(0, 1, 2, 3)])
+    floor = bpy.data.objects.new("dir_ground", fm)
+    sc.collection.objects.link(floor)
+    floor.is_shadow_catcher = True
+    ids = {}
+    for i, (name, prefix) in enumerate(parts.items()):
+        ids[name] = SPRITE_ID_COLOURS[i]
+    for ob in body:
+        ob.color = (1.0, 1.0, 1.0, 1.0)
+        for name, prefix in parts.items():
+            if ob.name.startswith(prefix):
+                ob.color = (*ids[name], 1.0)
+                break
+    vl = sc.view_layers[0]
+    clay = bpy.data.materials.new("pass_clay")
+    if not clay.node_tree:
+        clay.use_nodes = True
+    cb = clay.node_tree.nodes.get("Principled BSDF")
+    cb.inputs["Base Color"].default_value, cb.inputs["Roughness"].default_value = (0.7, 0.7, 0.7, 1), 0.9
+    normal = _sprite_emission("pass_normal", _normal_build)
+    sc.render.film_transparent = True
+    sc.render.resolution_percentage = 100
+    sc.view_settings.look = "None"
+    ims = sc.render.image_settings
+    ims.file_format, ims.color_mode, ims.color_depth = "PNG", "RGBA", "8"
+
+    def setup(name):
+        shade = name == "shadow"
+        # Raw for normals: Standard writes them through sRGB, and an engine then lights every slope wrong
+        sc.view_settings.view_transform = "Raw" if name == "normal" else "Standard"
+        cw, ch = shadow_canvas if shade else (w, h)
+        cx, cy = shadow_px if shade else px
+        m = max(cw, ch)
+        cd.ortho_scale = m / ppm
+        cd.shift_x, cd.shift_y = -(cx - cw / 2) / m, (cy - ch / 2) / m
+        sc.render.resolution_x, sc.render.resolution_y = cw * k, ch * k
+        floor.hide_render = not shade
+        for o in body:
+            o.visible_camera = not shade
+        sl.energy, sl.angle = float(p.get("sun_energy", 3.2)), math.radians(1 if shade else 25)
+        bg.inputs["Strength"].default_value = 0.0 if shade else float(p.get("ambient", 0.9))
+        vl.material_override = {"clay": clay, "normal": normal}.get(name)
+        if name == "id":
+            sc.render.engine = "BLENDER_WORKBENCH"
+            sh = sc.display.shading
+            sh.light, sh.color_type = "FLAT", "OBJECT"
+            sh.show_object_outline = sh.show_cavity = sh.show_shadows = sh.show_specular_highlight = False
+            sc.display.render_aa = "OFF"
+            return
+        sc.render.engine = "CYCLES"
+        sc.cycles.device = "GPU" if p.get("gpu") else "CPU"
+        sc.cycles.samples = {"normal": 4, "shadow": 8}.get(name, int(p.get("samples", 32)))
+        sc.cycles.use_denoising = name in ("beauty", "clay")
+
+    labels = [direction_name(f) for f in facings]
+    files = 0
+    for name in names:
+        if name not in ("beauty", "clay", "normal", "id", "shadow"):
+            raise ValueError("unknown pass %s (beauty, clay, normal, id, shadow)" % name)
+        setup(name)
+        for i in range(frames):
+            phase(i / frames)
+            for label, t in zip(labels, turns):
+                spin.rotation_euler = (0.0, 0.0, t)
+                path = os.path.join(out, "%s_%s_%03d.png" % (name, label, i))
+                sc.render.filepath = path
+                bpy.ops.render.render(write_still=True)
+                if not os.path.isfile(path):
+                    raise RuntimeError("render wrote nothing: %s" % path)
+                files += 1
+    enc = lambda c: int(round(255 * (12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055)))
+    meta = {"format": "polywright-directions/1", "source": os.path.basename(p["file"]), "files": "{pass}_{direction}_{frame:03d}.png",
+            "passes": names, "canvas_px": [w, h], "render_scale": k, "pivot_px": px, "px_per_m": round(ppm, 4),
+            "elevation_deg": p["elevation_deg"], "sun_dir": [round(v, 4) for v in sun],
+            "directions": [{"name": n, "facing_deg": round(f, 3)} for n, f in zip(labels, facings)],
+            "frames": frames, "parts": {n: [enc(c) for c in v] for n, v in ids.items()}}
+    if "shadow" in names:
+        meta["shadow"] = {"canvas_px": shadow_canvas, "pivot_px": shadow_px}
+    with open(os.path.join(out, "directions.json"), "w", encoding="utf-8") as fh:
+        json.dump(meta, fh, indent=1)
+    return {"out": out, "files": files, "directions": labels, "frames": frames, "canvas_px": [w, h], "pivot_px": px,
+            "px_per_m": meta["px_per_m"], "shadow": meta.get("shadow"), "parts": list(ids), "clipped": clipped,
+            "clip": p.get("clip"), "clips": clips}
+
+
+def direction_name(deg):
+    """N, NNE, NE ... for the sixteen compass facings, else dDDD (degrees clockwise from north)."""
+    pts = "N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW".split()
+    i = deg / 22.5
+    if abs(i - round(i)) < 1e-6:
+        return pts[int(round(i)) % 16]
+    return "d%05.1f" % deg
 
 
 def camfile_set(cam, cf, k):
@@ -3630,7 +3921,7 @@ def act_light(p):
 
 ACTIONS = {"inspect": act_inspect, "encode": act_encode, "render": act_render, "match": act_match, "worldmask": act_worldmask, "convert": act_convert,
            "printable": act_printable, "union": act_union, "crowd": act_crowd, "duel": act_duel, "turnaround": act_turnaround,
-           "mark": act_mark, "lineup": act_lineup, "sprite": act_sprite,
+           "mark": act_mark, "lineup": act_lineup, "sprite": act_sprite, "directions": act_directions,
            "camtrack": act_camtrack, "camplan": act_camplan,
            "light": act_light, "snap": act_snap}
 

@@ -1488,6 +1488,172 @@ class SpriteWithBlender(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+DIRECTIONS_SCENE = """
+import bpy, json, sys
+out = sys.argv[sys.argv.index("--") + 1]
+bpy.ops.wm.read_factory_settings(use_empty=True)
+def box(name, at, size, parent=None):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=at)
+    o = bpy.context.object; o.name = name; o.scale = size
+    if parent: o.parent = parent; o.matrix_parent_inverse = parent.matrix_world.inverted()
+box("body_box", (3, 5, .5), (1, 2, 1))
+box("nose_box", (3, 3.75, .5), (.4, .5, .4))
+piv = bpy.data.objects.new("lid", None); piv.location = (3, 5, 1); bpy.context.scene.collection.objects.link(piv)
+bpy.context.view_layer.update()
+box("flag_box", (3, 5.4, 1.2), (.2, .8, .4), piv)
+sc = bpy.context.scene
+sc["sprite_parts"] = json.dumps({"body": "body_", "nose": "nose_", "flag": "flag_"})
+sc["loop"] = json.dumps([{"object": "lid", "rotate_axis": "Z", "degrees": 360}])
+bpy.ops.wm.save_as_mainfile(filepath=out)
+"""
+
+
+@unittest.skipUnless(pw.backend(), "Blender not found")
+class DirectionsWithBlender(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="pwtest_di_")
+        script = os.path.join(cls.tmp, "scene.py")
+        with open(script, "w") as f:
+            f.write(DIRECTIONS_SCENE)
+        cls.blend = os.path.join(cls.tmp, "m.blend")
+        r = pw.run_blender_script(script, [cls.blend])
+        if not os.path.isfile(cls.blend):
+            raise RuntimeError(r.get("stderr", "")[-800:])
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def image(self, out, name):
+        try:
+            import numpy as np
+            from PIL import Image
+        except ImportError:
+            self.skipTest("needs numpy and Pillow to read the pixels")
+        return np.asarray(Image.open(os.path.join(out, name)).convert("RGBA")).astype(int)
+
+    def test_the_nose_points_where_the_facing_says_and_light_and_shadow_stay(self):
+        out = os.path.join(self.tmp, "a")
+        code, res = run("directions", self.blend, "--out", out, "--directions", "4", "--canvas", "32", "--scale", "4",
+                        "--samples", "2", "--elevation", "50", "--passes", "id,shadow,normal,beauty")
+        self.assertEqual(code, 0, res)
+        self.assertEqual((res["directions"], res["files"], res["clipped"]), (["N", "E", "S", "W"], 16, {}))
+        meta = json.load(open(os.path.join(out, "directions.json")))
+        px, py = meta["pivot_px"]
+        self.assertEqual(px, 16)
+        for name, sign in (("N", (0, -1)), ("E", (1, 0)), ("S", (0, 1)), ("W", (-1, 0))):
+            im = self.image(out, "id_%s_000.png" % name)
+            ys, xs = (abs(im[..., :3] - meta["parts"]["nose"]).max(-1) < 4).nonzero()
+            self.assertGreater(len(xs), 0, name)
+            dx, dy = xs.mean() / 4 - px, ys.mean() / 4 - py
+            self.assertGreater(dx * sign[0] + dy * sign[1], 3, (name, dx, dy))
+        sx, sy = meta["shadow"]["pivot_px"]
+        for name in "NESW":  # the sun is upper left in every facing, so the shadow reaches right
+            al = self.image(out, "shadow_%s_000.png" % name)[..., 3]
+            self.assertEqual(al.shape, (meta["shadow"]["canvas_px"][1] * 4, meta["shadow"]["canvas_px"][0] * 4))
+            self.assertFalse(al[0].any() or al[-1].any() or al[:, 0].any() or al[:, -1].any(), name)
+            xs = (al > 128).nonzero()[1] / 4 - sx
+            self.assertGreater(xs.max(), -xs.min() + 1, name)
+        im = self.image(out, "normal_S_000.png")  # a floor seen at 50 degrees: (0, cos 50, sin 50), written linearly
+        flat = im[(abs(im[..., 0] - 128) <= 2) & (im[..., 3] == 255) & (im[..., 1] > 128)]
+        self.assertGreater(len(flat), 0)
+        for got, want in zip(sorted(map(tuple, flat))[len(flat) // 2], (127.5, 209.5, 225.2)):
+            self.assertAlmostEqual(got, want, delta=3)
+
+    def test_frames_a_fixed_scale_and_a_canvas_too_small(self):
+        out = os.path.join(self.tmp, "b")
+        code, res = run("directions", self.blend, "--out", out, "--directions", "2", "--offset-deg", "45", "--canvas", "40x32",
+                        "--scale", "2", "--passes", "id", "--frames", "2", "--px-per-m", "8")
+        self.assertEqual((code, res["directions"], res["files"], res["px_per_m"]), (0, ["NE", "SW"], 4, 8.0), res)
+        a, b = self.image(out, "id_NE_000.png"), self.image(out, "id_NE_001.png")
+        self.assertTrue((a != b).any(), "the flag turned")
+        code, res = run("directions", self.blend, "--out", out, "--directions", "2", "--canvas", "16", "--scale", "2",
+                        "--passes", "id", "--px-per-m", "20")
+        self.assertEqual((code, res["ok"]), (1, False))
+        self.assertTrue(res["clipped"])
+
+    def test_a_file_with_several_clips_needs_one_named_and_plays_that_one(self):
+        script, glb = os.path.join(self.tmp, "clips.py"), os.path.join(self.tmp, "clips.glb")
+        with open(script, "w") as f:
+            f.write("""
+import bpy, sys
+src, out = sys.argv[sys.argv.index("--") + 1:][:2]
+bpy.ops.wm.open_mainfile(filepath=src)
+for name, axis in (("flag_box", 2), ("nose_box", 2)):
+    o = bpy.data.objects[name]; at = o.location[axis]
+    for fr, d in ((1, 0), (11, 1.0), (21, 0)):
+        o.location[axis] = at + d; o.keyframe_insert("location", frame=fr)
+bpy.ops.export_scene.gltf(filepath=out, export_format="GLB")
+""")
+        r = pw.run_blender_script(script, [self.blend, glb])
+        self.assertTrue(os.path.isfile(glb), r.get("stderr", "")[-800:])
+        base = ["directions", glb, "--directions", "1", "--canvas", "32", "--scale", "2", "--passes", "id", "--frames", "2",
+                "--parts", "flag=flag_,nose=nose_", "--out"]
+        code, res = run(*base, os.path.join(self.tmp, "k"))
+        self.assertEqual(code, 1)
+        clips = [c.strip() for c in res["error"].rsplit(": ", 1)[1].split(",")]
+        self.assertEqual(len(clips), 2, res)
+        self.assertEqual(run(*base, os.path.join(self.tmp, "k"), "--clip", "swim")[0], 1)
+        for clip in clips + ["all"]:
+            out = os.path.join(self.tmp, "k_" + clip)
+            code, res = run(*base, out, "--clip", clip)
+            self.assertEqual(code, 0, res)
+            with open(os.path.join(out, "directions.json")) as f:
+                parts = json.load(f)["parts"]
+            a, b = self.image(out, "id_N_000.png"), self.image(out, "id_N_001.png")
+            top = lambda im, c: (abs(im[..., :3] - c).max(-1) < 4).nonzero()[0].min()
+            for part in ("flag", "nose"):
+                moved = top(a, parts[part]) != top(b, parts[part]) if (abs(a[..., :3] - parts[part]).max(-1) < 4).any() \
+                    else (abs(b[..., :3] - parts[part]).max(-1) < 4).any()
+                self.assertEqual(bool(moved), clip == "all" or clip.startswith(part), (clip, part))
+
+    def test_a_rigged_glb_leaves_the_importers_bone_sphere_out(self):
+        script, glb = os.path.join(self.tmp, "rig.py"), os.path.join(self.tmp, "rig.glb")
+        with open(script, "w") as f:
+            f.write("""
+import bpy, sys
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.object.armature_add(); arm = bpy.context.object
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, .9)); o = bpy.context.object; o.name = "body_box"; o.scale = (.4, .3, 1.8)
+bpy.ops.object.transform_apply(location=True, scale=True)
+o.vertex_groups.new(name="Bone").add(range(8), 1, "REPLACE"); o.parent = arm; o.modifiers.new("a", "ARMATURE").object = arm
+bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format="GLB")
+""")
+        r = pw.run_blender_script(script, [glb])
+        self.assertTrue(os.path.isfile(glb), r.get("stderr", "")[-800:])
+        out = os.path.join(self.tmp, "g")
+        code, res = run("directions", glb, "--out", out, "--directions", "1", "--canvas", "32x48", "--scale", "2",
+                        "--passes", "id", "--elevation", "30")
+        self.assertEqual(code, 0, res)
+        ys = self.image(out, "id_N_000.png")[..., 3].any(1).nonzero()[0] / 2
+        self.assertGreater(ys.max() - ys.min(), 40, "the body fills the canvas, not a sphere nobody sees")
+        self.assertAlmostEqual(ys.max(), res["pivot_px"][1], delta=2.5, msg="the feet stand on the pivot")
+        stl = os.path.join(self.tmp, "rig.stl")
+        self.assertEqual(run("convert", glb, stl)[0], 0)
+        self.assertEqual((os.path.getsize(stl) - 84) // 50, 12, "a box and nothing else")
+
+    def test_a_fitted_camera_gives_elevation_scale_and_sun(self):
+        cam = os.path.join(self.tmp, "cam.json")
+        with open(cam, "w") as f:
+            json.dump({"yaw_deg": 90.0, "elevation_deg": 35.0, "px_per_tile": 30.0, "tile_m": 5.0, "sun_dir": [-0.6, -0.3, 0.8]}, f)
+        out = os.path.join(self.tmp, "c")
+        code, res = run("directions", self.blend, "--out", out, "--directions", "1", "--canvas", "48", "--scale", "1",
+                        "--passes", "id", "--camera", cam)
+        self.assertEqual((code, res["px_per_m"]), (0, 6.0), res)
+        meta = json.load(open(os.path.join(out, "directions.json")))
+        self.assertEqual(meta["elevation_deg"], 35.0)
+        self.assertLess(meta["sun_dir"][0], 0)  # yaw 90 looks north already: the sun keeps its place
+        self.assertLess(meta["sun_dir"][1], 0)
+
+
+class DirectionsRefusals(unittest.TestCase):
+    def test_bad_sizes_and_angles_are_refused_before_blender_starts(self):
+        for extra in (["--canvas", "4"], ["--directions", "0"], ["--elevation", "0"]):
+            code, res = run("directions", "none.glb", "--out", "x", *extra)
+            self.assertEqual((code, res["ok"]), (1, False), extra)
+
+
 def frame_problem(**over):
     """A hero two metres tall to be framed right of centre, a far landmark kept in frame, the UI's text bands
     (centred, top and bottom 15 percent) kept clear of the hero's top and foot."""

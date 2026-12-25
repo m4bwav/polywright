@@ -4,6 +4,7 @@ Read on demand from the polywright hub (SKILL.md) when an image model keeps draw
 
 - [Compose a model into a picture](#compose-a-model-into-a-picture)
 - [Game sprites from a model](#game-sprites-from-a-model)
+- [A unit in every direction](#a-unit-in-every-direction)
 - [Scene illustrations from a model](#scene-illustrations-from-a-model)
 
 ## Compose a model into a picture
@@ -44,6 +45,32 @@ roof), build the model, render it through the game's own camera and let the imag
    cylinder's silhouette: a level log over sloping rails reads as passing above and below them (L-017).
 4. Paint the beauty with Canny of the clay as control (an image model with a ControlNet), cut it with the render's alpha so the
    framing and `groundBase` stay exact, then check the painting against the ID and rim data in `sprite.json`.
+
+## A unit in every direction
+
+A tank, a worker or a turret that turns in a 2D game: build it once in 3D and render every facing. Factorio's objects
+are made this way: rendered from 3D models into sprites, in layers the engine puts together again (R-20261225-1). No
+image model is needed, so the unit cannot change shape between facings.
+
+1. Model at real size, front on -Y (a glTF's front lands there; `--front x` for another), a name prefix per part in
+   the scene property `sprite_parts` or `--parts barrel=barrel_,team=team_`. Exaggerate thin things: a rod narrower
+   than about 0.6 game pixels disappears. Few flat materials reduce better than textures.
+2. `pw.py directions unit.glb --out renders --directions 8 --canvas 64`. The model turns; camera, sun, scale and the
+   pivot's pixel stay, so every facing is lit from the same side and does not hop. `--elevation 45` is the default,
+   30 gives 2:1 isometric tiles (with `--directions 4 --offset-deg 45` for the four diagonals), and
+   `--camera camera.json` takes a game's own angle, scale and sun from `pw.py spritecam`.
+3. A set of units: find the scale of the largest one, then give all of them that `--px-per-m`.
+4. Motion: `--frames 8` samples the scene's `loop` property or the keyframes. A file with several clips (walk, idle)
+   needs `--clip walk`: Blender plays only the first one of a glTF by itself.
+5. Pixel art: pixelwright's `pxw.py rendersheet renders out --keep barrel --tint team`. Smooth sprites: downscale
+   every image by `render_scale` and pack them, keeping `pivot_px`.
+
+Shadows are their own images (`shadow_*.png`), because the engine draws them under every unit and they are longer than
+the body; they have their own canvas and pivot. `--passes beauty,id,shadow,normal` adds camera-space normals written
+linearly. Many smooth rotations cost memory: for tumbling asteroids Factorio's team counted about 7,680 frames and used
+normal maps with a shader for the light instead, turning few images in the engine.
+
+A model to try it on: [examples/tank.py](../examples/tank.py). Cost: 32 images at 512 x 512 (8 facings, 4 passes) took 23 to 41 seconds on a desktop processor.
 
 ## Scene illustrations from a model
 

@@ -113,6 +113,7 @@ own FFmpeg when ffmpeg is absent.
 Each of these plugins works on its own. Together:
 
 - **[artwright](https://github.com/m4bwav/artwright)**: Concept art and turnarounds go to artwright-judge, and renders are checked against artwright's coverage floor.
+- **[pixelwright](https://github.com/m4bwav/pixelwright)**: `pw.py directions` renders a unit in every facing with its shadow, part colours and normals; pixelwright's `rendersheet` makes the pixel art sheet.
 - **[threewright](https://github.com/m4bwav/threewright)**: Target `web-threejs`: polywright delivers GLB with meshopt or Draco, KTX2 textures and real size, and threewright loads and budgets it.
 - **[cinewright](https://github.com/m4bwav/cinewright)**: Target `video-blockout`: blockout GLB or .blend, turntable and camera-path renders, and depth and normal passes for the video model. Shot planning stays with cinewright.
 - **[historywright](https://github.com/m4bwav/historywright)**: A historywright research pack feeds polywright-references: references filtered by object date, non-commercial images kept out of commercial work, and views checked for anachronisms.
