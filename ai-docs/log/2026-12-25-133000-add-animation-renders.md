@@ -1,0 +1,5 @@
+## [2026-12-25] add | render_lots.py, temporal_clean.py, first-person camera (1.5.0)
+
+Three ideas from squirrel-view-opus-5-6 (R-20261225-1 of polywright-blender). What the tests changed: the source averages raw frames in time and has no denoiser; with Cycles' denoiser on, that order loses, so the pass runs after it, and only the difference (blurred by half a pixel) is added, because plain resampling softened texture enough to cost 0.7 dB at 16 samples. The source eases focus in log distance; 1/distance is evener still, because blur is linear in it. Its minimum-jerk easing made no visible difference at 24 fps and was left out.
+
+Traps: Cycles' Vector pass holds the motion to the frame before in X, Y and from the frame after in Z, W, with y up; checked against the camera's own motion to 0.001 pixel. A Mist range changed after the render makes every distance wrong without an error: the share of pixels that agree with the Vector pass catches it, and Depth has no such setting. A frame-change handler runs twice per frame when a script calls `frame_set` and then renders. ffmpeg cannot read Blender's multilayer EXR, so the preview list is for PNG and JPEG.

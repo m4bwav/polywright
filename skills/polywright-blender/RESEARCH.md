@@ -12,6 +12,8 @@ Topic: Driving Blender 5.x from agents: headless runs, API traps, tested recipes
 - Two MCP servers (official Blender Lab 1.0.3, community mcp-for-blender 2.1.9) both run unsandboxed code on port 9876.
 - Ten recipes in references/bpy-recipes.md pass in Blender 5.2.1 (tests/test_recipes.py, 2026-10-11).
 
+- Animation renders (R-20261225-1): Blender's `-a` with Placeholders loses the frame a kill interrupts, a kill during a write can leave a half file under its final name, and Blender's own OptiX animation denoiser did not beat OpenImageDenoise per frame.
+
 ## Open questions
 
 - Which official Blender Lab MCP tools have _for_cli variants usable headless?
@@ -43,6 +45,13 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 ## Findings log
 
 Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-blender-research.md).
+
+### R-20261225-1 · 2026-12-25 · Long and low-sample animation renders, camera keys (squirrel-view-opus-5-6)
+- summary: measured in Blender 5.3.1 on own scenes. Killed renders: `-a` with Placeholders lost 5 frames in 6 kills, `-a` without them kept 1 unreadable frame in 6 kills during a write, Overwrite on rendered 67 to 75 frames for 24. Temporal averaging through the known camera, per region against a 4,096-sample render (display values): on raw frames it stays 5.6 to 6.4 dB below OpenImageDenoise per frame; after OpenImageDenoise it gains 3.1 and 1.9 dB at 4 samples, 0.6 and 0.6 at 16, and loses 1.6 and 1.7 at 64; surface flicker falls 57, 51, 34 and 36 %. Going from 4 to 16 samples gains 5.4 to 5.6 dB. Before the denoiser it gained nothing (0.0 and 0.1 dB). Blender's own animation denoiser (`cycles.denoise_animation`, OptiX with motion passes) scored 0.8 to 2.0 dB below OpenImageDenoise per frame. Dividing by the albedo pass first helped at 16 samples and hurt at 4, where that pass is noisy itself. Focus pulls: see the recipe.
+- track: subject, practice
+- sources: https://github.com/Zambrini/squirrel-view-opus-5-6 (commit 58a137c, MIT)
+- magnitude: 0.3
+- applied: scripts/render_lots.py, scripts/temporal_clean.py, recipe first-person-camera
 
 ### R-20261218-1 · 2026-12-18 · Blender 5.3 and MCP bridges
 - summary: Blender 5.3 is out (about 2026-11-11): Vulkan is now the default backend on Windows (not ARM) and Linux, plus the new gpu.capabilities.ray_query_support_get(); no change to remesh, Solidify or STL export was found, so 5.2 LTS stays the tested target and the recipes stand. mcp-for-blender is now published on PyPI as blender-mcp 2.0.0 (renamed); dcc-mcp-blender (in-Blender Streamable HTTP) and blender-studio-mcp are new third-party options, none adopted. Practice/testing: BlenderWorld and AgentReconArena benchmarks (see polywright:R-20261218-2).

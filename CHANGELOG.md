@@ -2,6 +2,14 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.5.0 (2026-12-25)
+
+Three ideas from [squirrel-view-opus-5-6](https://github.com/Zambrini/squirrel-view-opus-5-6) (MIT, a 30-second film made in Blender by code), measured and written fresh in polywright-blender:
+
+- `render_lots.py` renders a long animation that can be killed at any moment. Blender's own `-a` with Placeholders lost 5 frames in 6 kills, for good, and without them a kill during a write left 1 broken file in 6 that was then skipped; this left none. Every 4th frame comes first, so the whole film plays coarsely after about 30 % of the time. A frame that is suddenly black is rendered again; a fade is kept.
+- `temporal_clean.py` steadies an animation of 16 samples or fewer after Cycles' denoiser: 34 to 57 % less flicker on surfaces and 0.6 to 3.1 dB closer to a 4,096-sample render on two scenes. At 64 samples it makes the picture worse, by 1.6 to 1.7 dB, and it says so. Run before the denoiser or instead of it, as in the source, it did not beat the denoiser alone.
+- Recipe `first-person-camera`: glances, a head bob locked to the steps, and focus pulls in 1/distance. Keyed in metres, a pull from 0.4 to 12 m puts 24 % of its blur change into one frame; this way 6 %.
+
 ## 1.4.0 (2026-12-25)
 
 - `pw.py directions` renders a model in 4, 8, 16 or any number of facings, with its animation, for a 2D game: one camera, one sun, one scale and one pivot pixel for the whole set; the shadow, part colours and normals as images of their own. This is how Factorio's sprites are made. pixelwright 1.49.0 (`rendersheet`) turns the folder into a pixel art sheet.
