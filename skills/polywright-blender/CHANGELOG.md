@@ -4,6 +4,10 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261225-3 · 2026-12-25 · Soil that gives way round objects
+- because: R-20261225-3 (harvest of Zambrini/squirrel-view-opus-5-6, MIT; idea only, code written fresh)
+- files: references/bpy-recipes-props.md "Soil that gives way round objects" (recipe `soil-round-objects`), SKILL.md (props line)
+
 ### C-20261225-2 · 2026-12-25 · What an independent check of the three found
 - because: R-20261225-2 (own tests of C-20261225-1 on a third scene, with real and simulated faults)
 - files: scripts/render_lots.py (a record of what made each frame, `--keep` and `--redo`, a lock, samples outside a range, braces in paths, own names for temporary files, plain error lines), scripts/temporal_clean.py (Depth before Mist, warnings for a short Mist range and a fixed seed), references/bpy-recipes-motion.md "First-person camera" (stride grows with speed), SKILL.md step 4, tests/fake_blender.py (new), tests/test_render_lots.py, tests/test_temporal_clean.py (repo root)

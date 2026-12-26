@@ -91,7 +91,8 @@ def load(spec, presets=None):
     """Check a shot and fill defaults. Returns (spec, problems)."""
     s, P = dict(spec), []
     vec = lambda v: isinstance(v, (list, tuple)) and len(v) == 3 and all(isinstance(x, (int, float)) for x in v)  # noqa: E731
-    s["fps"] = int(s.get("fps", 24))
+    s["fps"] = float(s.get("fps", 24))
+    s["fps"] = int(s["fps"]) if s["fps"] == int(s["fps"]) else s["fps"]
     s["duration_sec"] = float(s.get("duration_sec", 4))
     size = s.get("size", [1920, 1080])
     s["size"] = [int(v) for v in (size.lower().split("x") if isinstance(size, str) else size)]

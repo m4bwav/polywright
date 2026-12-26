@@ -2,6 +2,13 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.7.0 (2026-12-25)
+
+- New recipe `soil-round-objects` (polywright-blender): leaves, twigs and other thin things settle on uneven ground
+  and the ground gives way round them, so none of them is part buried.
+- `camplan`: a frame rate like 23.976 is kept; it was cut to 23, so picture and sound drifted 4 %.
+- The `camera.json` of a shot is also the listener of `sfx.py scene` in sfxwright 0.36, for sound that follows the camera.
+
 ## 1.6.0 (2026-12-25)
 
 - `pw.py camplan` pulls focus. A `Focus Pull` operation (also `Rack Focus`) goes to a subject, a point or a distance, and the camera takes `focus` and `f_stop`. The pull is eased in 1/distance, a subject in focus stays in focus while it or the camera moves, and `framing.json` says how many pixels the framed subject is blurred. In Cycles the predicted blur was within 0.1 pixels of the measured disc, 5 to 195 pixels wide. A focus target behind the camera is a FAIL.

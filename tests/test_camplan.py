@@ -236,13 +236,13 @@ class CamplanWithBlender(unittest.TestCase):
             with open(EXAMPLE, encoding="utf-8") as f:
                 s = json.load(f)
             s["operations"].append({"method": "Focus Pull", "start_sec": 1, "end_sec": 2, "parameters": {"target": 2.5}})
-            s["camera"]["f_stop"] = 2
+            s["camera"]["f_stop"], s["fps"] = 2, 23.976
             p, probe = os.path.join(tmp, "focus.json"), os.path.join(tmp, "probe.py")
             with open(p, "w", encoding="utf-8") as f:
                 json.dump(s, f)
             with open(probe, "w", encoding="utf-8") as f:
                 f.write("import bpy\nsc = bpy.context.scene\nd = sc.camera.data.dof\nr = []\nfor k in (1, 36, 60):\n    sc.frame_set(k)\n"
-                        "    r.append(round(d.focus_distance, 3))\nprint('[t]', d.use_dof, round(d.aperture_fstop, 2), *r)\n")
+                        "    r.append(round(d.focus_distance, 3))\nprint('[t]', d.use_dof, round(d.aperture_fstop, 2), *r, round(sc.render.fps / sc.render.fps_base, 3))\n")
             _, out = runpw("camplan", p, "--out", tmp, "--blend")
             with open(out["files"]["camera"], encoding="utf-8") as f:
                 want = [round(json.load(f)["frames"][k - 1]["focus_m"], 3) for k in (1,)]
@@ -252,7 +252,7 @@ class CamplanWithBlender(unittest.TestCase):
                 line = next(x for x in run.stdout.splitlines() if x.startswith("[t]")).split()
                 self.assertEqual(line[1:3], ["True", "2.0"])
                 self.assertAlmostEqual(float(line[3]), want[0], places=2)
-                self.assertEqual(float(line[5]), 2.5)
+                self.assertEqual([float(v) for v in line[5:]], [2.5, 23.976])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
