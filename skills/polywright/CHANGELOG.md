@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `C-YYYYMMDD-n · date · summary`, then `because:`, `files:` and what changed.
 
+### C-20261225-2 · 2026-12-25 · `camplan` pulls focus (1.6.0)
+- because: the `first-person-camera` recipe (1.5.0) showed that 1/distance is the even scale for a pull, and `camplan` had no focus at all: its `.blend` was sharp everywhere.
+- files: scripts/pw_camplan.py (`focus_at`, `blur_px`, `focus_problem`, method `focuspull`), scripts/pw_bpy.py (`act_camplan` keys the focus distance), scripts/pw.py, references/crowd-blockouts.md, references/cli.md, tests/test_camplan.py
+- Shots without focus write the same `camera.json` as before.
+
 ### C-20261225-1 · 2026-12-25 · `directions`: a model in N facings for a sprite sheet (1.4.0)
 - because: user request; R-20261225-1. `sprite` renders one facing and needs a camera fitted to a game's existing art.
 - files: scripts/pw.py (`cmd_directions`), scripts/pw_bpy.py (`act_directions`, `play_clip`, `direction_name`; `_normal_build` moved out of `act_sprite` unchanged), SKILL.md, references/pictures-from-models.md, references/cli.md, tests/test_pw.py, LEARNINGS.md (L-024, L-025, L-026)

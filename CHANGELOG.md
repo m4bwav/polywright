@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.6.0 (2026-12-25)
+
+- `pw.py camplan` pulls focus. A `Focus Pull` operation (also `Rack Focus`) goes to a subject, a point or a distance, and the camera takes `focus` and `f_stop`. The pull is eased in 1/distance, a subject in focus stays in focus while it or the camera moves, and `framing.json` says how many pixels the framed subject is blurred. In a rendered test the predicted blur was within 0.8 pixels of the measured disc wherever the disc was wider than 9 pixels. A focus target behind the camera is a FAIL.
+
 ## 1.5.0 (2026-12-25)
 
 Three ideas from [squirrel-view-opus-5-6](https://github.com/Zambrini/squirrel-view-opus-5-6) (MIT, a 30-second film made in Blender by code), measured and written fresh in polywright-blender:
