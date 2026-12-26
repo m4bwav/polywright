@@ -46,6 +46,13 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-blender-research.md).
 
+### R-20261225-3 · 2026-12-25 · Thin objects on uneven ground (squirrel-view-opus-5-6)
+- summary: Blender 5.2.1, own scenes, share of each object's underside, mean of 9 objects. Origin on the surface: 0.63 (twigs), 0.45 (3 cm leaves), 0.39 (7 cm leaves, rough ground) is more than 0.5 mm inside the soil. Tilted to the slope and lowered to first contact: 0, but 0.68, 0.75 and 0.95 hang more than 3 mm over it. Ground shaped round them as well: 0 inside, 0.44, 0.60 and 0.84 over 3 mm, within 1 mm 0.27, 0.15 and 0.09 against 0.11, 0.05 and 0.01 lowered; steepest bank 1.07 to 1.71 on ground of 0.98 to 1.93. For stones lowering is enough.
+- track: subject, practice
+- sources: https://github.com/Zambrini/squirrel-view-opus-5-6 (commit 58a137c, MIT)
+- magnitude: 0.2
+- applied: recipe soil-round-objects
+
 ### R-20261225-2 · 2026-12-25 · An independent check of the animation scripts
 - summary: Blender 5.3.1. Kills, 5 runs of 24 frames with 6 kills each, readable frames: `-a` with Placeholders 98 of 120, `-a` with Overwrite off 119, render_lots.py 120. temporal_clean.py on a third scene (hall, with a tumbling object): +1.1 dB at 4 samples, +0.6 at 16, +0.2 at 32, -0.4 at 64, so 1.1 to 3.1 dB at 4 and -0.4 to -1.7 at 64 over three scenes. Camera at rest: 42.27 to 42.25 dB with a fixed seed, +1.46 dB with an animated one; with a moving camera the fixed seed cost nothing (+1.09). Strong depth of field: +0.19 with Depth, +0.23 with Mist. No Vector pass and Blender's Mist range (5 to 30 m): +0.26 with Mist, +0.96 with Depth. With motion blur at 4 samples: Depth +0.96, Mist with a range past the scene +1.09, Mist with Blender's range -0.26; so Depth is the default. Blender 5 reads `{name}` in an output path as a template and `{{` as a brace: `{resolution_x}` in a folder name silently writes elsewhere, an unknown name is an error. It prints nothing while a frame renders. A thread of a script does run during a render, so a closed stdin can end Blender with its driver. Simulations that are not baked come out wrong when a new process starts in the middle.
 - track: subject, practice

@@ -78,3 +78,81 @@ print("[pw] ok prop parts", sorted(o.name for o in sc.objects), "tip direction",
 
 Check it from more than a true side view: mirror-image parts sit exactly behind each other there, so a reviewer
 sees one wing where there are two. Raise the side camera 10 to 15 degrees for the sheet (L-005).
+
+## Soil that gives way round objects
+
+A thin curved thing (leaf, twig, coin, cloth) put on uneven ground with its origin on the surface is part buried;
+lowered to its first contact it hangs over the ground on two or three points. This settles each object along the
+slope and then shapes the ground instead: up to the parts that rest on it, clear of the rest, with banks no steeper
+than loose soil holds. Measured on three scenes it was not tuned on (twigs, 3 cm leaves, 7 cm leaves on rough ground):
+0.63, 0.45 and 0.39 of the underside was in the soil with the origin on the surface, none after; more than 3 mm in the air 0.44, 0.60 and 0.84 of it against 0.68, 0.75 and 0.95 when only lowered. Stones
+need only `settle`. The ground is a height grid; the lengths suit things of 3 to 8 cm, so scale them all together.
+Idea from the Zambrini/squirrel-view-opus-5-6 repository (MIT), forest floor of a close-up shot.
+
+```python
+# recipe: soil-round-objects
+import bpy, numpy as np
+from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
+D, N, FAR = 0.00125, 241, 9.0            # adapt: grid step and cells a side; lengths below suit things of about 5 cm
+def over(A, r, op):                      # op (np.minimum, np.maximum) over a square of 2r + 1 cells
+    for ax in (0, 1):
+        P = np.pad(A, [(r, r) if a == ax else (0, 0) for a in (0, 1)], "edge")
+        A = op.reduce([np.take(P, range(i, i + N), ax) for i in range(2 * r + 1)])
+    return A
+def blur(A, s):
+    r = max(1, int(3 * s / D)); k = np.exp(-0.5 * (np.arange(-r, r + 1) * D / s) ** 2); k /= k.sum()
+    for ax in (0, 1):
+        P = np.pad(A, [(r, r) if a == ax else (0, 0) for a in (0, 1)], "edge")
+        A = sum(w * np.take(P, range(i, i + N), ax) for i, w in enumerate(k))
+    return A
+def underside(ob):                       # lowest surface of an object in every cell, FAR where there is none
+    V = [ob.matrix_world @ v.co for v in ob.data.vertices]; T = BVHTree.FromPolygons(V, [p.vertices[:] for p in ob.data.polygons])
+    U = np.full((N, N), FAR); c = np.array(V)[:, :2] / D + N // 2
+    (i0, j0), (i1, j1) = np.clip(np.floor(c.min(0)), 0, N - 1).astype(int), np.clip(np.ceil(c.max(0)), 0, N - 1).astype(int)
+    for i in range(i0, i1 + 1):
+        for j in range(j0, j1 + 1):
+            hit = T.ray_cast(Vector(((i - N // 2) * D, (j - N // 2) * D, -FAR)), Vector((0, 0, 1)))[0]
+            if hit: U[i, j] = hit.z
+    return U
+def settle(ob, G):                       # lie along the slope, then come down to the first contact
+    gx, gy = np.gradient(blur(G, max(ob.dimensions) / 3), D); i, j = (int(round(q / D)) + N // 2 for q in ob.location[:2])
+    M = ob.matrix_world.copy(); M.translation = (0, 0, 0); tilt = Vector((0, 0, 1)).rotation_difference(Vector((-gx[i, j], -gy[i, j], 1)))
+    ob.matrix_world = Matrix.Translation((*ob.location[:2], 0)) @ tilt.to_matrix().to_4x4() @ M
+    U = underside(ob); ob.location.z = (G - U)[U < FAR].max(); bpy.context.view_layer.update()
+def give_way(G, under, cap=0.006, slope=1.3):
+    """Soil heights G shaped round objects: up to the parts that rest on it, out of the way elsewhere."""
+    low = np.min(under, 0); lift, hold = np.zeros_like(G), np.zeros_like(G)
+    for U in under:                      # cells near the lowest part around them carry the object
+        rest = (U < FAR) & (U < over(U, 9, np.minimum) + 0.0032); hold += rest; lift[rest] = U[rest] + 0.0011
+    h = blur(hold, 0.006); k = np.clip((h - 0.02) / 0.28, 0, 1); k = k * k * (3 - 2 * k)
+    out = G + np.clip(blur(lift, 0.006) / np.maximum(h, 1e-9) - blur(G, 0.006), 0, cap) * k
+    out = blur(np.minimum(out, over(low, 1, np.minimum) - 0.0003), 0.0015)
+    for _ in range(3):                   # clear the underside, then no bank steeper than `slope`; a last blur rounds it
+        out = np.minimum(out, over(low, 1, np.minimum) - 0.0003)
+        for _ in range(12): out = np.minimum(out, over(out, 1, np.minimum) + slope * D)
+    edge = np.minimum.outer(*[np.minimum(np.arange(N), np.arange(N)[::-1]) * D / 0.02] * 2); return G + (out - G) * np.clip(edge, 0, 1)
+bpy.ops.wm.read_factory_settings(use_empty=True)
+def mesh(name, V, F):
+    me = bpy.data.meshes.new(name); me.from_pydata(V, [], F); me.shade_smooth(); ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob); return ob
+def sheet(n): return [(a * n + b, a * n + n + b, a * n + n + b + 1, a * n + b + 1) for a in range(n - 1) for b in range(n - 1)]
+rng = np.random.default_rng(3); ax = (np.arange(N) - N // 2) * D; X, Y = np.meshgrid(ax, ax, indexing="ij")
+G = sum(0.0017 * np.sin(rng.uniform(40, 130) * (X * np.cos(t) + Y * np.sin(t)) + p) for t, p in rng.uniform(0, 6.28, (12, 2)))
+leaves = []                              # adapt: your objects, each a mesh with its origin inside it
+for n in range(9):
+    a, b, t = *rng.uniform(-.35, .35, 2), rng.uniform(0, 6.28); u = np.linspace(-1, 1, 25)
+    V = [(.0275 * x * (1 - y * y / 2) ** .5, .015 * y * (1 - x * x / 2) ** .5, .0275 * (a * x * x + b * y * y)) for x in u for y in u]
+    ob = mesh("leaf%d" % n, V, sheet(25)); ob.rotation_euler.z = t; leaves.append(ob)
+    ob.location = (.08 * (n % 3 - 1), .08 * (n // 3 - 1), 0); i, j = (int(round(c / D)) + N // 2 for c in ob.location[:2]); ob.location.z = G[i, j]
+bpy.context.view_layer.update()
+def sunk(G, under): return np.mean([(U - G < -.0005)[U < FAR].mean() for U in under])
+def near(G, under): return np.mean([(abs(U - G) < .001)[U < FAR].mean() for U in under])
+before = [underside(o) for o in leaves]
+for o in leaves: settle(o, G)
+under = [underside(o) for o in leaves]; S = give_way(G, under)
+soil = mesh("soil", [(x, y, z) for x, r in zip(ax, S) for y, z in zip(ax, r)], sheet(N))
+steep = np.hypot(*np.gradient(S, D)).max()
+assert sunk(S, under) == 0 and near(S, under) > 3 * near(G, under) and steep < 2, (sunk(S, under), near(G, under), near(S, under), steep)
+print("[pw] ok soil: share of the leaves under it %.2f -> %.2f, within 1 mm of it %.2f -> %.2f lowered -> %.2f, steepest %.2f"
+      % (sunk(G, before), sunk(S, under), near(G, before), near(G, under), near(S, under), steep))
+```

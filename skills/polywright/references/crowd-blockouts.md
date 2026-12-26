@@ -19,7 +19,7 @@ lines meet all followed the blockout (608x352, 56 frames, 27 to 36 s). Wan is un
 | `pose/` `pose.mp4` | OpenPose COCO-18 skeletons, only figures taller than `--pose-min-px` (40) | pose input, for the front ranks; or blend over depth |
 | `mask/` `mask.mp4` | side A red, side B blue, all else black; exact colours only (Workbench anti-aliasing and dither off), so a colour key needs no tolerance | per-side masks for VACE inpainting, per-side prompts, grading |
 | `clay/` `clay.mp4` | lit grey render, sides tinted | repaint frame 1 with an image model as the start frame |
-| `camera.json` | per-frame `matrix_world`, lens, sensor | camera-control models, matching plates later |
+| `camera.json` | per-frame `matrix_world`, lens, sensor | camera-control models, matching plates later; the `"listener"` of `sfx.py scene` (sfxwright 0.36+) |
 | `joints.json` | 2D joints per frame | redrawing pose with other styles |
 | `sheet.png` | first, middle, last frame of each pass | read this one image to check the shot |
 

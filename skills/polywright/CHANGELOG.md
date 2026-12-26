@@ -4,6 +4,10 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `C-YYYYMMDD-n · date · summary`, then `because:`, `files:` and what changed.
 
+### C-20261225-3 · 2026-12-25 · `camera.json` as a listener (1.7.0)
+- because: sfxwright 0.36.0 reads the file as it is, so sound can follow a shot's camera without a conversion
+- files: references/crowd-blockouts.md (output table), scripts/pw.py (version)
+
 ### C-20261225-2 · 2026-12-25 · `camplan` pulls focus (1.6.0)
 - because: the `first-person-camera` recipe (1.5.0) showed that 1/distance is the even scale for a pull, and `camplan` had no focus at all: its `.blend` was sharp everywhere.
 - files: scripts/pw_camplan.py (`focus_at`, `blur_px`, `focus_problem`, method `focuspull`), scripts/pw_bpy.py (`act_camplan` keys the focus distance), scripts/pw.py, references/crowd-blockouts.md, references/cli.md, tests/test_camplan.py
