@@ -4,6 +4,10 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `C-YYYYMMDD-n · date · summary`, then `because:`, `files:` and what changed.
 
+### C-20261226-1 · 2026-12-26 · A painted model that rolls (1.8.1)
+- because: L-029. The page said that a model which turns needs lit materials; a round body does not, once the light is out of its paint.
+- files: references/pictures-from-models.md, LEARNINGS.md, version fields
+
 ### C-20261225-4 · 2026-12-25 · `project` paints every pose at once; `directions` renders one-shots (1.8.0)
 - because: L-027, L-028. A flat-material render looks like plastic beside painted sprites, and an image model asked for each frame draws a different object each time.
 - files: scripts/pw.py (`cmd_project`, `directions` flags), scripts/pw_bpy.py (`act_project`, `bleed_paint`, `act_directions`: `once`, and `pivot_m` and `turn_deg` in directions.json), SKILL.md, references/pictures-from-models.md, references/cli.md, tests/test_pw.py
