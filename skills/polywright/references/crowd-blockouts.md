@@ -173,7 +173,7 @@ Depth of field is on when the camera has `focus` (a subject name, a point or met
 runs in 1/distance because blur does: eased in metres, a pull from 0.4 to 12 m put 24 % of its blur change into one
 frame, this way 6 %. `camera.json` gets `focus_m` (along the view axis, as Blender measures it) and `f_stop` per frame,
 `framing.json` the framed subject's blur in pixels, and the `.blend` the focus keys. A focus target behind the camera
-is a FAIL. `crowd` and `duel` leave focus out: a blockout for a video model stays sharp.
+is a FAIL. The blur is Cycles'; EEVEE draws wide discs of small lights differently. `crowd` and `duel` leave focus out: a blockout for a video model stays sharp.
 
 Sources: Wan VACE (github.com/ali-vilab/VACE), ComfyUI WanVaceToVideo and Wan 2.2 Fun Control docs
 (docs.comfy.org, checked 2026-10-13); RunComfy Blender to ComfyUI AI Renderer 2.0 workflow (2026); smixs

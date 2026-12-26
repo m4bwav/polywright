@@ -4,7 +4,8 @@ Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG
 
 ## 1.6.0 (2026-12-25)
 
-- `pw.py camplan` pulls focus. A `Focus Pull` operation (also `Rack Focus`) goes to a subject, a point or a distance, and the camera takes `focus` and `f_stop`. The pull is eased in 1/distance, a subject in focus stays in focus while it or the camera moves, and `framing.json` says how many pixels the framed subject is blurred. In a rendered test the predicted blur was within 0.8 pixels of the measured disc wherever the disc was wider than 9 pixels. A focus target behind the camera is a FAIL.
+- `pw.py camplan` pulls focus. A `Focus Pull` operation (also `Rack Focus`) goes to a subject, a point or a distance, and the camera takes `focus` and `f_stop`. The pull is eased in 1/distance, a subject in focus stays in focus while it or the camera moves, and `framing.json` says how many pixels the framed subject is blurred. In Cycles the predicted blur was within 0.1 pixels of the measured disc, 5 to 195 pixels wide. A focus target behind the camera is a FAIL.
+- `camplan --blend` without a room starts from an empty scene, as documented: Blender's own cube, light and camera were left in it.
 
 ## 1.5.0 (2026-12-25)
 

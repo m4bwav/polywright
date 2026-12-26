@@ -132,6 +132,10 @@ class CamplanMaths(unittest.TestCase):
         s = shot(operations=[], subjects={"hero": {"pos": [0, 0, 0]}})
         s["camera"].update(aim=[0, 0, 1.6], f_stop=4)
         self.assertEqual(plan(s)[1][0][0]["focus_m"], 6)
+        s["operations"] = [{"method": "Position Follow"}]  # the aim point moves with the camera, and the focus with it
+        s["subjects"] = {"hero": {"path": [[0, [0, 0, 0]], [4, [-9, 0, 0]]]}}
+        self.assertEqual({x["focus_m"] for x in plan(s)[1][0]}, {6.0})
+        s["subjects"] = {"hero": {"pos": [0, 0, 0]}}
         pull = lambda a, b, m: {"method": "Focus Pull", "start_sec": a, "end_sec": b, "parameters": {"target": m}}  # noqa: E731
         s["operations"] = [pull(3, 4, 9), pull(0, 1, 2)]  # listed out of order
         f = [x["focus_m"] for x in plan(s)[1][0]]
@@ -148,9 +152,12 @@ class CamplanMaths(unittest.TestCase):
         self.assertGreater(rep["focus"]["frames_behind_camera"], 0)
         self.assertFalse(rep["pass"])
         for cam, want in (({"focus": "nobody"}, "'nobody' is not a subject"), ({"focus": 0}, "nearer than"),
-                          ({"focus": True}, "is not a distance"), ({"f_stop": 0}, "f_stop must be"), ({"f_stop": "wide"}, "f_stop must be")):
+                          ({"focus": True}, "is not a distance"), ({"focus": [0, float("nan"), 0]}, "is not a distance"),
+                          ({"focus": float("inf")}, "is not a distance"), ({"f_stop": float("inf")}, "f_stop must be"), ({"f_stop": 0}, "f_stop must be"), ({"f_stop": "wide"}, "f_stop must be")):
             self.assertIn(want, " ".join(cp.load(self.focus_shot(**cam))[1]))
-        s["operations"][0]["parameters"]["target"] = "nobody"
+        s["operations"][0]["parameters"] = {"metres": 3}
+        self.assertIn("takes a target, not metres", " ".join(cp.load(s)[1]))
+        s["operations"][0]["parameters"] = {"target": "nobody"}
         self.assertIn("Rack Focus target: 'nobody'", " ".join(cp.load(s)[1]))
 
     def test_load_reports_every_problem(self):

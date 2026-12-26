@@ -79,9 +79,10 @@ def focus_problem(v, subs):
     """Why v is no focus target (metres, [x, y, z] or a subject name), or None."""
     if isinstance(v, str):
         return None if v in subs else "%r is not a subject" % v
-    if isinstance(v, (int, float)) and not isinstance(v, bool):
+    real = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)  # noqa: E731
+    if real(v):
         return None if v >= NEAR else "%r m is nearer than %s m" % (v, NEAR)
-    if isinstance(v, (list, tuple)) and len(v) == 3 and all(isinstance(x, (int, float)) for x in v):
+    if isinstance(v, (list, tuple)) and len(v) == 3 and all(real(x) for x in v):
         return None
     return "%r is not a distance in metres, a point [x, y, z] or a subject name" % (v,)
 
@@ -145,6 +146,8 @@ def load(spec, presets=None):
         if m in ("aimfollow", "positionfollow", "heightfollow", "framesubject", "screenpositionlock") and who not in subs:
             P.append("operation %s: %s needs a subject" % (op.get("op_id", i + 1), op.get("method")))
         if m == "focuspull":
+            if set(par) - {"target", "subject"}:
+                P.append("operation %s: %s takes a target, not %s" % (op.get("op_id", i + 1), op.get("method"), ", ".join(sorted(set(par) - {"target", "subject"}))))
             if par["target"] is None:
                 par["target"] = who
             bad = "needs a target" if par["target"] is None else focus_problem(par["target"], subs)
@@ -155,15 +158,13 @@ def load(spec, presets=None):
     s["operations"] = ops
     s["dof"] = any(cam.get(k) is not None for k in ("focus", "f_stop")) or any(o["method"] == "focuspull" for o in ops)
     if s["dof"]:
-        if cam.get("focus") is None:
-            cam["focus"] = cam.get("aim")
-        elif focus_problem(cam["focus"], subs):
+        if cam.get("focus") is not None and focus_problem(cam["focus"], subs):
             P.append("camera focus: %s" % focus_problem(cam["focus"], subs))
         try:
             cam["f_stop"] = float(2.8 if cam.get("f_stop") is None else cam["f_stop"])
         except (TypeError, ValueError):
             cam["f_stop"] = 0.0
-        if not cam["f_stop"] > 0:
+        if not 0 < cam["f_stop"] < math.inf:
             P.append("camera f_stop must be a number above 0")
     return s, P
 
@@ -229,7 +230,8 @@ def focus_at(s, t, cam):
     ops = sorted((o for o in s["operations"] if o["method"] == "focuspull"), key=lambda o: (o["start_sec"], o["end_sec"]))
     pulls = [(progress(o, t), o["parameters"]["target"]) for o in ops]  # the later pull wins where two overlap
     done = [i for i, (k, _) in enumerate(pulls) if k >= 1]
-    q = inverse(pulls[done[-1]][1] if done else s["camera"]["focus"])
+    start = s["camera"].get("focus")
+    q = inverse(pulls[done[-1]][1] if done else cam["aim"] if start is None else start)  # the aim moves with the camera
     for k, v in pulls[done[-1] + 1 if done else 0:]:
         if k > 0:
             q += (inverse(v) - q) * k
