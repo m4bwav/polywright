@@ -6,6 +6,14 @@ Write an entry the moment a real signal happens: a user correction, the same err
 
 ## Active
 
+### L-029 · 2026-12-26 · `light-out-before-turning`: divide the painted light out, then turn the model
+- Trigger: a rocket painted by L-027 had to roll while landing. Turned as it was, its bright stripe went round with the hull.
+- Hypothesis: on a round body the painted light depends only on the angle to the camera, so a median over many rows gives it and leaves the details behind.
+- Rule: one light curve per painting and per colour channel, divided out, and the front's curve put back at the angle after the turn. A curve of brightness alone left the rim's blue in the paint. Paint the flanks with the style sprites as references, never with the finished front: its door came along and two plates vanished (outline overlap 0.90 to 0.94, against 0.96 and 0.97).
+- Evidence: 23 poses over 92 degrees; the highlight stayed left of the middle and the mean brightness changed by less than 3% per pose at the change to the front view.
+- Scope: skill (references/pictures-from-models.md)
+- Status: active · helpful 0 · harmful 0 · last_confirmed 2026-12-26
+
 ### L-028 · 2026-12-25 · `one-shot-needs-its-end`: loop sampling never renders the last pose
 - Trigger: a landing rendered with `--frames N` ended before its parts had arrived.
 - Hypothesis: samples at i/N are right for a loop, where the end equals the start, and wrong for a motion that stops.

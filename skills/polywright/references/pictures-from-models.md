@@ -94,7 +94,16 @@ game's sprites, and no frame is ever painted by itself.
    Travel, exhaust and dust are drawn on the pixel grid afterwards.
 
 The paint has its light in it: a part that turns far keeps the highlight it was painted with. Fine for legs and
-panels; a model that turns to other facings needs lit materials instead.
+panels. For a round body that rolls about its long axis (a rocket, a tank turret, a barrel), take the light out:
+
+- Paint the flanks too: `directions --offset-deg` 90 and 270 besides 180, same canvas and lamps. Style sprites as references;
+  the finished front as a reference leaks its layout into the flank.
+- Per painting, measure the light on a plain stretch: the median colour per column against the sine of the angle to the camera, for
+  each channel. Divide it out, blend the views by the angle each one saw, and multiply by the front's curve at the angle after the turn.
+- Use a neutral curve while the body turns, or a tinted rim colours a whole flank.
+- In Blender this is one emission material that reads the unturned position from a vertex attribute and a keyframed turn.
+
+A body that is not round, or turns end over end, needs lit materials instead.
 
 ## Scene illustrations from a model
 

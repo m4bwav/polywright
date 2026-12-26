@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.8.1 (2026-12-26)
+
+- Pictures from models: how a painted round body can roll about its long axis while its light stays put. No command changed.
+
 ## 1.8.0 (2026-12-25)
 
 - `pw.py project` puts paintings of a model back onto it. An image model repaints one render per pose, and every pose and frame then carries that paint, so the picture cannot change between frames. The camera is orthographic and known, so the placement is exact. Lamps can blend from an unlit picture to a lit one (`--glow`). Tried on a 38-pose lander: at most 9 of about 2,600 hull pixels changed between poses in which the hull stood still.
