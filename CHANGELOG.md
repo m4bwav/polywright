@@ -2,6 +2,13 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.8.0 (2026-12-25)
+
+- `pw.py project` puts paintings of a model back onto it. An image model repaints one render per pose, and every pose and frame then carries that paint, so the picture cannot change between frames. The camera is orthographic and known, so the placement is exact. Lamps can blend from an unlit picture to a lit one (`--glow`). Tried on a 38-pose lander: at most 9 of about 2,600 hull pixels changed between poses in which the hull stood still.
+- `pw.py directions --once` for one-shots such as a landing or a door: the last frame is the last keyframe. A loop's sampling, still the default, stops one step short.
+- `pw.py directions --pivot-px X,Y`: renders of one model with parts hidden or in other poses line up. With its legs hidden, the test model's fitted pivot moved by 2 pixels.
+- `pw.py directions --sun-energy` and `--ambient`: the even light was fixed at a level that leaves pixel art pale.
+
 ## 1.7.0 (2026-12-25)
 
 - New recipe `soil-round-objects` (polywright-blender): leaves, twigs and other thin things settle on uneven ground

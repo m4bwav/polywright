@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `C-YYYYMMDD-n · date · summary`, then `because:`, `files:` and what changed.
 
+### C-20261225-4 · 2026-12-25 · `project` paints every pose at once; `directions` renders one-shots (1.8.0)
+- because: L-027, L-028. A flat-material render looks like plastic beside painted sprites, and an image model asked for each frame draws a different object each time.
+- files: scripts/pw.py (`cmd_project`, `directions` flags), scripts/pw_bpy.py (`act_project`, `bleed_paint`, `act_directions`: `once`, and `pivot_m` and `turn_deg` in directions.json), SKILL.md, references/pictures-from-models.md, references/cli.md, tests/test_pw.py
+- Default renders are unchanged; directions.json only gained two keys. `project` needs renders made by this version.
+
 ### C-20261225-3 · 2026-12-25 · `camera.json` as a listener (1.7.0)
 - because: sfxwright 0.36.0 reads the file as it is, so sound can follow a shot's camera without a conversion
 - `camplan` keeps a frame rate like 23.976 (it was cut to 23), found by an independent check of the listener.

@@ -1647,6 +1647,75 @@ bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format="GLB")
         self.assertLess(meta["sun_dir"][1], 0)
 
 
+    def test_a_one_shot_ends_on_its_last_pose_and_a_loop_does_not(self):
+        glb = os.path.join(self.tmp, "once.blend")
+        script = os.path.join(self.tmp, "once.py")
+        with open(script, "w") as f:
+            f.write("""
+import bpy, sys
+src, out = sys.argv[sys.argv.index("--") + 1:][:2]
+bpy.ops.wm.open_mainfile(filepath=src)
+del bpy.context.scene["loop"]
+o = bpy.data.objects["nose_box"]; at = o.location.z
+for fr, d in ((0, 0), (10, 4.0)):
+    o.location.z = at + d; o.keyframe_insert("location", frame=fr)
+bpy.ops.wm.save_as_mainfile(filepath=out)
+""")
+        r = pw.run_blender_script(script, [self.blend, glb])
+        self.assertTrue(os.path.isfile(glb), r.get("stderr", "")[-800:])
+        base = ["directions", glb, "--directions", "1", "--offset-deg", "180", "--elevation", "10", "--canvas", "32x64", "--scale", "2",
+                "--px-per-m", "8", "--pivot-px", "15,60", "--passes", "id", "--frames", "3", "--frame-range", "0,10"]
+        tops = {}
+        for name, extra in (("loop", []), ("once", ["--once"])):
+            out = os.path.join(self.tmp, "o_" + name)
+            code, res = run(*base, "--out", out, *extra)
+            self.assertEqual((code, res["pivot_px"]), (0, [15, 60]), res)
+            with open(os.path.join(out, "directions.json")) as f:
+                nose = json.load(f)["parts"]["nose"]
+            tops[name] = [int((abs(self.image(out, "id_S_%03d.png" % i)[..., :3] - nose).max(-1) < 4).nonzero()[0].min()) for i in range(3)]
+        rise = lambda t: tops[t][0] - tops[t][2]
+        self.assertAlmostEqual(rise("once"), 4 * 8 * 2 * 0.985, delta=2)       # the whole way up
+        self.assertLess(rise("loop"), rise("once") - 10)                       # stops one step short of the seam
+
+    def test_a_painting_lands_back_on_the_model_and_follows_its_parts(self):
+        out = os.path.join(self.tmp, "p")
+        cam = ["--directions", "1", "--offset-deg", "180", "--elevation", "20", "--canvas", "48", "--scale", "4", "--px-per-m", "8",
+               "--pivot-px", "24,40", "--samples", "2"]
+        self.assertEqual(run("directions", self.blend, "--out", out, "--passes", "id", *cam)[0], 0)
+        ref = self.image(out, "id_S_000.png")
+        from PIL import Image
+        paint = os.path.join(self.tmp, "paint.png")   # a painting: the part colours over flat magenta, one corner marked
+        flat = ref.copy()
+        flat[ref[..., 3] < 128] = (255, 0, 255, 255)
+        ys, xs = (ref[..., 3] > 128).nonzero()
+        flat[ys.min():ys.max(), xs.min():xs.min() + 20][ref[ys.min():ys.max(), xs.min():xs.min() + 20, 3] > 128] = (20, 200, 220, 255)
+        Image.fromarray(flat.astype("uint8")).save(paint)
+        blend = os.path.join(self.tmp, "painted.blend")
+        code, res = run("project", self.blend, "--renders", out, "--layer", "0:" + paint, "--out", blend)
+        self.assertEqual((code, res["painted"]), (0, {"0": 3}), res)
+        back = os.path.join(self.tmp, "p2")
+        self.assertEqual(run("directions", blend, "--out", back, "--passes", "beauty", *cam)[0], 0)
+        got = self.image(back, "beauty_S_000.png")
+        inside = ref[..., 3] > 128
+        import numpy as np
+        step = lambda ax: abs(flat - np.roll(flat, 1, ax)).max(-1) > 0
+        inside &= ~(step(0) | step(1))
+        for _ in range(3):  # 3 px in from the outline and from every border between two colours, where the render blends
+            inside[1:-1, 1:-1] &= inside[:-2, 1:-1] & inside[2:, 1:-1] & inside[1:-1, :-2] & inside[1:-1, 2:]
+        off = abs(got[..., :3] - flat[..., :3]).max(-1)[inside]
+        self.assertGreater(float((off < 12).mean()), 0.99, "the paint is where it was painted, in its own colours")
+        solid = got[..., 3] > 200
+        pink = solid & (got[..., 0] > 200) & (got[..., 2] > 200) & (got[..., 1] < 60)
+        self.assertEqual(int(pink.sum()), 0, "no background at the edges")
+
+
+class ProjectRefusals(unittest.TestCase):
+    def test_a_layer_without_a_keyframe_and_a_missing_picture_are_refused(self):
+        for layer in ("paint.png", "3:none.png"):
+            code, res = run("project", "m.blend", "--renders", "r", "--layer", layer, "--out", "o.blend")
+            self.assertEqual((code, res["ok"]), (1, False), layer)
+
+
 class DirectionsRefusals(unittest.TestCase):
     def test_bad_sizes_and_angles_are_refused_before_blender_starts(self):
         for extra in (["--canvas", "4"], ["--directions", "0"], ["--elevation", "0"]):

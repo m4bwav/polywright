@@ -78,6 +78,7 @@ Save a numbered `.blend` per milestone (`work/<name>_v03.blend`) so a long job c
 When an image or video model keeps drawing a designed object wrong, build it and render it instead: compose a
 model into a still (`pw.py match`), game sprites through the game's own camera (`pw.py spritecam`, `pw.py sprite`),
 a unit in 4, 8 or 16 facings with its animation (`pw.py directions`, then pixelwright's `rendersheet` for pixel art),
+an animation in the style of painted sprites, from one painting per state (`pw.py project`),
 or a scene illustration (`pw.py framecam`, `pw.py scene`), then let the image model only paint. Steps, flags and
 checks: [references/pictures-from-models.md](references/pictures-from-models.md).
 

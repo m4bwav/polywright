@@ -5,6 +5,7 @@ Read on demand from the polywright hub (SKILL.md) when an image model keeps draw
 - [Compose a model into a picture](#compose-a-model-into-a-picture)
 - [Game sprites from a model](#game-sprites-from-a-model)
 - [A unit in every direction](#a-unit-in-every-direction)
+- [Paint a model once, animate it for ever](#paint-a-model-once-animate-it-for-ever)
 - [Scene illustrations from a model](#scene-illustrations-from-a-model)
 
 ## Compose a model into a picture
@@ -71,6 +72,29 @@ linearly. Many smooth rotations cost memory: for tumbling asteroids Factorio's t
 normal maps with a shader for the light instead, turning few images in the engine.
 
 A model to try it on: [examples/tank.py](../examples/tank.py). Cost: 32 images at 512 x 512 (8 facings, 4 passes) took 23 to 41 seconds on a desktop processor.
+
+## Paint a model once, animate it for ever
+
+For a building that unfolds, a door, a landing: the model holds the shape, an image model gives it the look of the
+game's sprites, and no frame is ever painted by itself.
+
+1. Key every distinct pose on its own keyframe and nothing else: no travel, no holds, no fire. Details must span 2
+   game pixels or more; finer slats, cells and rods scramble in the reduction. Movement that shows (a hull settling on
+   its legs) goes in steps of whole game pixels.
+2. Render the states that show different surfaces with one camera, `--pivot-px` the same for all:
+   `pw.py directions m.blend --out renders/open --directions 1 --offset-deg 180 --elevation 6 --canvas 96x216
+   --px-per-m 8 --pivot-px 48,206 --frames 2 --once --frame-range 0,37 --ambient 0.35`, and the closed pose with
+   `--hide` for the parts that stand in front of the hull.
+3. Repaint each at the same size: the game's sprites as style references, the render as the last one, on a flat key
+   colour the model does not use. Compare outlines: an overlap under 0.96 shifts the details.
+4. `pw.py project m.blend --renders renders/open --layer "37:open.png:leg_,door_" --layer 13:closed.png
+   --glow "window_=13:closed.png" --out painted.blend`. The layer without prefixes takes the rest; `--glow` names lamps
+   whose material has a keyframed emission strength.
+5. `pw.py directions painted.blend --frames 38 --once` with the camera of step 2, then pixelwright's `rendersheet`.
+   Travel, exhaust and dust are drawn on the pixel grid afterwards.
+
+The paint has its light in it: a part that turns far keeps the highlight it was painted with. Fine for legs and
+panels; a model that turns to other facings needs lit materials instead.
 
 ## Scene illustrations from a model
 

@@ -6,6 +6,22 @@ Write an entry the moment a real signal happens: a user correction, the same err
 
 ## Active
 
+### L-028 · 2026-12-25 · `one-shot-needs-its-end`: loop sampling never renders the last pose
+- Trigger: a landing rendered with `--frames N` ended before its parts had arrived.
+- Hypothesis: samples at i/N are right for a loop, where the end equals the start, and wrong for a motion that stops.
+- Rule: `--once` for anything that ends on a pose. Render each distinct pose once and let the 2D side repeat, hold and move it in whole pixels; travel in 3D shifts every edge by a fraction of a pixel and the sprite shimmers.
+- Evidence: test_a_one_shot_ends_on_its_last_pose_and_a_loop_does_not.
+- Scope: skill (pw.py directions)
+- Status: active · helpful 0 · harmful 0 · last_confirmed 2026-12-25
+
+### L-027 · 2026-12-25 · `paint-once-project`: let the image model paint one picture per state, then project it
+- Trigger: a render with flat materials looked like plastic next to a game's painted sprites; repainting it matched them, but only as a single still.
+- Hypothesis: an image model given the render as its last reference keeps the shape (outline overlap 0.95 to 0.99 with FLUX.2 Klein 4B, 4 steps) but draws new details on every run, so frames painted one by one crawl.
+- Rule: one painting per state that shows other surfaces: the closed model with the parts in front hidden, and the open one. Hidden parts must be left out of the render, or their paint lands on the hull behind them. Pick a painting by its overlap first, its look second.
+- Evidence: 38 poses from two paintings; at most 9 of about 2,600 hull pixels changed between poses with a still hull; test_a_painting_lands_back_on_the_model_and_follows_its_parts.
+- Scope: skill (pw.py project)
+- Status: active · helpful 0 · harmful 0 · last_confirmed 2026-12-25
+
 ### L-026 · 2026-12-25 · `bone-sphere`: a rigged glTF brings a 2 m sphere into the scene
 - Trigger: a walking figure came out small, 9 px above its own shadow, with every gate green. `inspect` called the 1.81 m figure 2.81 m tall.
 - Hypothesis: Blender's importer draws bones as an "Icosphere" kept in the collection glTF_not_exported, which is hidden from renders but not from a list of the scene's meshes.
