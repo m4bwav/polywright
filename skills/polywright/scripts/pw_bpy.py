@@ -3436,8 +3436,10 @@ def act_directions(p):
     if not body:
         raise ValueError("nothing to render in %s" % p["file"])
 
-    # motion: the scene's loop, else its keyframes; the last sample stops one step short, so the loop does not stutter
+    # motion: the scene's loop, else its keyframes; the last sample stops one step short, so the loop does not stutter.
+    # A one-shot (a landing, a door) must end on its last pose, so there the samples include both ends.
     frames = max(1, int(p.get("frames") or 1))
+    steps = frames - 1 if p.get("once") and frames > 1 else frames
     clips, span = ([], None) if loop else play_clip(p.get("clip"))
     tracks = {t.name for o in sc.objects if o.animation_data for t in o.animation_data.nla_tracks if t.strips}
     if frames > 1 and len(tracks) > 1 and not p.get("clip"):
@@ -3501,7 +3503,7 @@ def act_directions(p):
         b = box[key]
         box[key] = [min(b[0], x.min()), max(b[1], x.max()), min(b[2], y.min()), max(b[3], y.max())]
     for i in range(frames):
-        phase(i / frames)
+        phase(i / steps)
         q0 = points() - pivot
         for t in turns:
             c, s = math.cos(t), math.sin(t)
@@ -3619,7 +3621,7 @@ def act_directions(p):
             raise ValueError("unknown pass %s (beauty, clay, normal, id, shadow)" % name)
         setup(name)
         for i in range(frames):
-            phase(i / frames)
+            phase(i / steps)
             for label, t in zip(labels, turns):
                 spin.rotation_euler = (0.0, 0.0, t)
                 path = os.path.join(out, "%s_%s_%03d.png" % (name, label, i))
@@ -3633,6 +3635,7 @@ def act_directions(p):
             "passes": names, "canvas_px": [w, h], "render_scale": k, "pivot_px": px, "px_per_m": round(ppm, 4),
             "elevation_deg": p["elevation_deg"], "sun_dir": [round(v, 4) for v in sun],
             "directions": [{"name": n, "facing_deg": round(f, 3)} for n, f in zip(labels, facings)],
+            "pivot_m": [round(float(v), 6) for v in pivot], "turn_deg": [round(math.degrees(t), 4) for t in turns],
             "frames": frames, "parts": {n: [enc(c) for c in v] for n, v in ids.items()}}
     if "shadow" in names:
         meta["shadow"] = {"canvas_px": shadow_canvas, "pivot_px": shadow_px}
@@ -3927,9 +3930,152 @@ def act_light(p):
             "total_seconds": round(time.time() - t0, 1)}
 
 
+def bleed_paint(path, out):
+    """Cut a painting's flat background off and grow the colours outward, so a projection that lands a pixel past the
+    outline finds paint there. The background is what is transparent, or near the colour of the picture's corners."""
+    im = bpy.data.images.load(path, check_existing=False)
+    w, h = im.size
+    px = np.empty(w * h * 4, np.float32)
+    im.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)
+    corners = px[[0, 0, -1, -1], [0, -1, 0, -1]]
+    bad = px[..., 3] < 0.5
+    if corners[:, 3].min() >= 0.5:
+        bad |= np.linalg.norm(px[..., :3] - np.median(corners[:, :3], 0), axis=2) < 0.35
+    if bad.all():
+        raise ValueError("nothing but background in %s" % path)
+
+    def near(m):  # the mask grown by one pixel
+        g = m.copy()
+        g[1:] |= m[:-1]; g[:-1] |= m[1:]; g[:, 1:] |= m[:, :-1]; g[:, :-1] |= m[:, 1:]
+        return g
+    for _ in range(2):  # the outermost pixels are mixed with the background
+        bad = near(bad)
+    todo = bad
+    for _ in range(w + h):  # steps run along rows and columns: a far corner is this many away
+        if not todo.any():
+            break
+        total, count = np.zeros((h, w, 3), np.float32), np.zeros((h, w), np.float32)
+        for a, b in (((slice(1, None), slice(None)), (slice(None, -1), slice(None))), ((slice(None, -1), slice(None)), (slice(1, None), slice(None))),
+                     ((slice(None), slice(1, None)), (slice(None), slice(None, -1))), ((slice(None), slice(None, -1)), (slice(None), slice(1, None)))):
+            ok = ~todo[b]
+            total[a] += px[b][..., :3] * ok[..., None]
+            count[a] += ok
+        new = todo & (count > 0)
+        px[new, :3] = total[new] / count[new][:, None]
+        todo = todo & ~new
+    px[..., 3] = 1.0
+    im.pixels.foreach_set(px.ravel())
+    im.filepath_raw, im.file_format = out, "PNG"
+    im.save()
+    im.colorspace_settings.name = "sRGB"
+    return im
+
+
+def act_project(p):
+    """Put paintings of a model back onto it, so every pose carries the same paint.
+
+    Each painting is a repainted `directions` render of one pose. The camera is orthographic and known, so a vertex's
+    place in the picture is an affine map: the UVs are exact, not fitted. The paint is written as emission, with its
+    own light in it, and `directions` renders it back unchanged. A lamp gets a second, unlit picture and blends by the
+    keyframed emission strength of the material it had."""
+    load(p["file"])
+    sc = bpy.context.scene
+    with open(os.path.join(p["renders"], "directions.json"), encoding="utf-8") as fh:
+        D = json.load(fh)
+    if len(D["directions"]) != 1:
+        raise ValueError("the renders have %d facings; a painting is projected from one" % len(D["directions"]))
+    (w, h), (px, py), ppm = D["canvas_px"], D["pivot_px"], D["px_per_m"]
+    e, turn, piv = math.radians(D["elevation_deg"]), math.radians(D["turn_deg"][0]), np.array(D["pivot_m"])
+    os.makedirs(os.path.dirname(p["out"]) or ".", exist_ok=True)
+    stem = os.path.splitext(p["out"])[0]
+    pictures = {}
+
+    def picture(path):
+        if path not in pictures:
+            pictures[path] = bleed_paint(path, "%s_paint%d.png" % (stem, len(pictures)))
+        return pictures[path]
+
+    def place(ob, frame, name):
+        sc.frame_set(frame)
+        bpy.context.view_layer.update()
+        q = world_coords(ob, ob.data) - piv
+        x = q[:, 0] * math.cos(turn) - q[:, 1] * math.sin(turn)
+        y = (q[:, 0] * math.sin(turn) + q[:, 1] * math.cos(turn)) * math.sin(e) + q[:, 2] * math.cos(e)
+        li = np.empty(len(ob.data.loops), np.int64)
+        ob.data.loops.foreach_get("vertex_index", li)
+        uv = np.stack([(px + x * ppm) / w, 1 - (py - y * ppm) / h], 1)[li].astype(np.float32)
+        ob.data.uv_layers.new(name=name).data.foreach_set("uv", uv.ravel())
+
+    def texture(nt, uv_name, path):
+        u, t = nt.nodes.new("ShaderNodeUVMap"), nt.nodes.new("ShaderNodeTexImage")
+        u.uv_map, t.image, t.extension = uv_name, picture(path), "EXTEND"
+        nt.links.new(u.outputs["UV"], t.inputs["Vector"])
+        return t.outputs["Color"]
+
+    def strengths(m):
+        out = []
+        for f in range(sc.frame_start, sc.frame_end + 1):
+            sc.frame_set(f)
+            me = m.evaluated_get(bpy.context.evaluated_depsgraph_get())
+            b = next(n for n in me.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+            out.append(b.inputs["Emission Strength"].default_value)
+        lo, hi = min(out), max(out)
+        return [(v - lo) / (hi - lo) if hi > lo else 1.0 for v in out]
+
+    made, counts, lamps = {}, {}, {}
+    seen = {}
+    for ob in mesh_objects():
+        if ob.data.users > 1:
+            ob.data = ob.data.copy()  # a shared mesh cannot hold two places in the picture
+        layer = next((v for v in p["layers"] if any(ob.name.startswith(q) for q in v["prefixes"])), None) or \
+            next((v for v in p["layers"] if not v["prefixes"]), None)
+        if layer is None:
+            raise ValueError("%s matches no --layer; give one layer without prefixes" % ob.name)
+        old = ob.data.materials[0] if ob.data.materials else None
+        glow = next((g for g in p["glows"] if ob.name.startswith(g["prefix"])), None) if old else None
+        key = (layer["frame"], layer["image"], old.name if glow else None, glow["image"] if glow else None)
+        if key not in made:
+            m = bpy.data.materials.new("paint_%d%s" % (layer["frame"], "_" + old.name if glow else ""))
+            if not m.node_tree:
+                m.use_nodes = True
+            nt = m.node_tree
+            nt.nodes.clear()
+            em, op = nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeOutputMaterial")
+            nt.links.new(em.outputs[0], op.inputs["Surface"])
+            col = texture(nt, "pw_paint", layer["image"])
+            if glow:
+                if old.name not in seen:
+                    seen[old.name] = strengths(old)
+                mix = nt.nodes.new("ShaderNodeMix")
+                mix.data_type = "RGBA"
+                fac = mix.inputs[0]
+                nt.links.new(texture(nt, "pw_unlit", glow["image"]), mix.inputs[6])
+                nt.links.new(col, mix.inputs[7])
+                for f, v in enumerate(seen[old.name], sc.frame_start):
+                    fac.default_value = v
+                    fac.keyframe_insert("default_value", frame=f)
+                col = mix.outputs[2]
+                lamps[old.name] = lamps.get(old.name, 0)
+            nt.links.new(col, em.inputs["Color"])
+            made[key] = m
+        place(ob, layer["frame"], "pw_paint")
+        if glow:
+            place(ob, glow["frame"], "pw_unlit")
+            lamps[old.name] += 1
+        ob.data.materials.clear()
+        ob.data.materials.append(made[key])
+        for poly in ob.data.polygons:
+            poly.material_index = 0
+        counts[str(layer["frame"])] = counts.get(str(layer["frame"]), 0) + 1
+    sc.frame_set(sc.frame_end)
+    bpy.ops.wm.save_as_mainfile(filepath=p["out"])
+    return {"out": p["out"], "painted": counts, "lamps": lamps, "pictures": len(pictures)}
+
+
 ACTIONS = {"inspect": act_inspect, "encode": act_encode, "render": act_render, "match": act_match, "worldmask": act_worldmask, "convert": act_convert,
            "printable": act_printable, "union": act_union, "crowd": act_crowd, "duel": act_duel, "turnaround": act_turnaround,
-           "mark": act_mark, "lineup": act_lineup, "sprite": act_sprite, "directions": act_directions,
+           "mark": act_mark, "lineup": act_lineup, "sprite": act_sprite, "directions": act_directions, "project": act_project,
            "camtrack": act_camtrack, "camplan": act_camplan,
            "light": act_light, "snap": act_snap}
 

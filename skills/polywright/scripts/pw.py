@@ -52,7 +52,7 @@ import urllib.request
 import uuid
 import zlib
 
-VERSION = "1.7.0"
+VERSION = "1.8.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BPY_SCRIPT = os.path.join(HERE, "pw_bpy.py")
 SCENE_SCRIPT = os.path.join(HERE, "pw_scene.py")
@@ -390,7 +390,9 @@ def cmd_directions(a):
               "directions": a.directions, "offset_deg": a.offset_deg, "front": a.front, "frames": a.frames,
               "passes": split(a.passes), "samples": a.samples, "pad": a.pad, "hide": split(a.hide), "gpu": a.gpu,
               "elevation_deg": 45.0, "sun_dir": [-0.75, -0.35, 0.85], "px_per_m": a.px_per_m, "ground": a.ground,
-              "clip": a.clip, "pivot": a.pivot if a.pivot in ("centre", "origin") else floats(a.pivot, 2)}
+              "clip": a.clip, "pivot": a.pivot if a.pivot in ("centre", "origin") else floats(a.pivot, 2),
+              "once": a.once, "sun_energy": a.sun_energy, "ambient": a.ambient,
+              "pivot_px": floats(a.pivot_px, 2) if a.pivot_px else None}
     if a.camera:
         with open(a.camera, encoding="utf-8") as f:
             cam = json.load(f)
@@ -416,6 +418,33 @@ def cmd_directions(a):
     if res.get("ok"):
         res["next"] = ("pixelwright turns the folder into one pixel art sheet: pxw.py rendersheet %s <outdir>. Without "
                        "it, downscale every image by render_scale with one shared palette and keep pivot_px" % a.out)
+    return emit(res, 0 if res.get("ok") else 1)
+
+
+def cmd_project(a):
+    def pose(v):
+        """POSE:picture[:prefix,prefix], minding a Windows drive letter in the path."""
+        m = re.match(r"(\d+):(.+?\.(?:png|webp|jpe?g|tiff?))(?::(.*))?$", v, re.I)
+        if not m:
+            raise ValueError("%s is not KEYFRAME:picture.png[:prefix,...]" % v)
+        return {"frame": int(m[1]), "image": os.path.abspath(m[2]), "prefixes": [q for q in (m[3] or "").split(",") if q]}
+    try:
+        layers, glows = [pose(v) for v in a.layer], []
+        for v in a.glow:
+            prefix, _, rest = v.partition("=")
+            glows.append({**pose(rest), "prefix": prefix})
+    except ValueError as e:
+        return emit({"ok": False, "error": str(e)}, 1)
+    for p in [v["image"] for v in layers + glows] + [a.file, os.path.join(a.renders, "directions.json")]:
+        if not os.path.isfile(p):
+            return emit({"ok": False, "error": "no such file: %s" % p}, 1)
+    if not a.out.lower().endswith(".blend"):
+        return emit({"ok": False, "error": "--out is a .blend"}, 1)
+    res = bpy_action("project", {"file": os.path.abspath(a.file), "renders": os.path.abspath(a.renders), "layers": layers,
+                                 "glows": glows, "out": os.path.abspath(a.out)}, timeout=a.timeout)
+    if res.get("ok"):
+        res["next"] = ("render the poses with the same camera: pw.py directions %s --pivot-px X,Y --px-per-m ... --once; "
+                       "the paint holds its own light, so sun and ambient change nothing" % a.out)
     return emit(res, 0 if res.get("ok") else 1)
 
 
@@ -5080,8 +5109,12 @@ def main(argv=None):
     p.add_argument("--frames", type=int, default=1, help="animation frames per facing, from the scene's loop property or its keyframes")
     p.add_argument("--clip", help="which animation to play when the file has several (walk, idle); all plays every one together")
     p.add_argument("--frame-range", help="FIRST,LAST keyframes to sample (default: the clip's whole range)")
+    p.add_argument("--once", action="store_true", help="a one-shot, not a loop: the last frame is the last keyframe (a landing, a door)")
+    p.add_argument("--sun-energy", type=float, default=3.2, help="strength of the sun")
+    p.add_argument("--ambient", type=float, default=0.9, help="strength of the even light from all sides; 0.3 gives the deep shade of gritty pixel art")
     p.add_argument("--parts", help="comma list of NAME=PREFIX object-name prefixes for the id pass (default: the scene's sprite_parts)")
     p.add_argument("--pivot", default="centre", help="the turning axis: centre (of the bounds), origin, or X,Y in metres")
+    p.add_argument("--pivot-px", help="X,Y: put the pivot on this pixel of the canvas instead of fitting it, so renders of one model with parts hidden or in other poses line up")
     p.add_argument("--ground", type=float, help="ground height in metres (default: the model's lowest point)")
     p.add_argument("--pad", type=float, default=2.0, help="clear pixels around the largest facing (an outline needs 1)")
     p.add_argument("--samples", type=int, default=32)
@@ -5089,6 +5122,15 @@ def main(argv=None):
     p.add_argument("--gpu", action="store_true")
     p.add_argument("--timeout", type=int, default=3600)
     p.set_defaults(fn=cmd_directions)
+
+    p = sub.add_parser("project", help="put paintings of a model back onto it, so every pose and frame carries the same paint: repaint one directions render per pose, project, render again")
+    p.add_argument("file", help="the model the pictures were rendered from")
+    p.add_argument("--renders", required=True, help="the directions folder of those renders (one facing): its camera, scale and pivot")
+    p.add_argument("--layer", action="append", required=True, help="KEYFRAME:painting.png[:prefix,...]: the painting of that pose, for objects with these name prefixes; one layer without prefixes takes the rest; repeatable, the first match wins")
+    p.add_argument("--glow", action="append", default=[], help="PREFIX=KEYFRAME:unlit.png: lamps that blend from this picture to their layer's by the material's keyframed emission strength; repeatable")
+    p.add_argument("--out", required=True, help="the painted .blend (the pictures are saved beside it)")
+    p.add_argument("--timeout", type=int, default=1800)
+    p.set_defaults(fn=cmd_project)
 
     p = sub.add_parser("framecam", help="grid-search perspective cameras that put named points in screen boxes and keep text bands clear")
     p.add_argument("problem", help="JSON: points, boxes, keep_in_frame, bands, keep_out_of_bands, size_measure, search (cli.md)")
