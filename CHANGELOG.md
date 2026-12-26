@@ -6,6 +6,7 @@ Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG
 
 - New recipe `soil-round-objects` (polywright-blender): leaves, twigs and other thin things settle on uneven ground
   and the ground gives way round them, so none of them is part buried.
+- `camplan`: a frame rate like 23.976 is kept; it was cut to 23, so picture and sound drifted 4 %.
 - The `camera.json` of a shot is also the listener of `sfx.py scene` in sfxwright 0.36, for sound that follows the camera.
 
 ## 1.6.0 (2026-12-25)

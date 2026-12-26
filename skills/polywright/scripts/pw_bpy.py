@@ -3671,7 +3671,7 @@ def _open_room(p):
 def act_camtrack(p):
     """Feet (bottom centre of the world bounding box) and height of named objects per shot frame, for pw.py camplan."""
     sc = _open_room(p)
-    n, fps, f0 = int(p["frames"]), int(p["fps"]), sc.frame_start
+    n, fps, f0 = int(p["frames"]), float(p["fps"]), sc.frame_start
     paths, heights = {}, {}
     for name in p["objects"]:
         if bpy.data.objects.get(name) is None:
@@ -3701,7 +3701,8 @@ def act_camplan(p):
     sc.collection.objects.link(cam)
     sc.camera = cam
     sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = W, H, 100
-    sc.render.fps = int(p["fps"])
+    sc.render.fps = round(p["fps"])
+    sc.render.fps_base = round(p["fps"]) / p["fps"]             # 23.976 is 24 over 1.001
     f0 = sc.frame_start if p.get("blend") else 1
     sc.frame_start, sc.frame_end = f0, f0 + len(p["frames"]) - 1
     cf = {"sensor_mm": p["sensor_mm"], "frames": [{"m": f["matrix_world"], "lens": f["lens_mm"]} for f in p["frames"]]}

@@ -83,10 +83,10 @@ sees one wing where there are two. Raise the side camera 10 to 15 degrees for th
 
 A thin curved thing (leaf, twig, coin, cloth) put on uneven ground with its origin on the surface is part buried;
 lowered to its first contact it hangs over the ground on two or three points. This settles each object along the
-slope and then shapes the ground instead: up to the parts that rest on it, clear of the rest, with banks no steeper
-than loose soil holds. Measured on three scenes it was not tuned on (twigs, 3 cm leaves, 7 cm leaves on rough ground):
-0.63, 0.45 and 0.39 of the underside was in the soil with the origin on the surface, none after; more than 3 mm in the air 0.44, 0.60 and 0.84 of it against 0.68, 0.75 and 0.95 when only lowered. Stones
-need only `settle`. The ground is a height grid; the lengths suit things of 3 to 8 cm, so scale them all together.
+slope and then shapes the ground instead: up to the parts that rest on it, clear of the rest, with banks at
+most 45 degrees on top of the ground's own slope. Measured on three scenes it was not tuned on (twigs, 3 cm leaves, 7 cm leaves on rough ground):
+0.63, 0.45 and 0.39 of the underside was in the soil with the origin on the surface, none after; more than 3 mm in the air 0.44, 0.60 and 0.83 of it against 0.68, 0.75 and 0.95 when only lowered. Stones
+need only `settle`. Call it once per object, standing upright; it does not keep two objects apart. The ground is a height grid; the lengths suit things of 3 to 8 cm, so scale them all together.
 Idea from the Zambrini/squirrel-view-opus-5-6 repository (MIT), forest floor of a close-up shot.
 
 ```python
@@ -94,7 +94,7 @@ Idea from the Zambrini/squirrel-view-opus-5-6 repository (MIT), forest floor of 
 import bpy, numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
-D, N, FAR = 0.00125, 241, 9.0            # adapt: grid step and cells a side; lengths below suit things of about 5 cm
+D, N, FAR = 0.00125, 241, 1e6            # adapt: grid step and cells a side; lengths below suit things of about 5 cm
 def over(A, r, op):                      # op (np.minimum, np.maximum) over a square of 2r + 1 cells
     for ax in (0, 1):
         P = np.pad(A, [(r, r) if a == ax else (0, 0) for a in (0, 1)], "edge")
@@ -107,20 +107,21 @@ def blur(A, s):
         A = sum(w * np.take(P, range(i, i + N), ax) for i, w in enumerate(k))
     return A
 def underside(ob):                       # lowest surface of an object in every cell, FAR where there is none
-    V = [ob.matrix_world @ v.co for v in ob.data.vertices]; T = BVHTree.FromPolygons(V, [p.vertices[:] for p in ob.data.polygons])
-    U = np.full((N, N), FAR); c = np.array(V)[:, :2] / D + N // 2
-    (i0, j0), (i1, j1) = np.clip(np.floor(c.min(0)), 0, N - 1).astype(int), np.clip(np.ceil(c.max(0)), 0, N - 1).astype(int)
-    for i in range(i0, i1 + 1):
-        for j in range(j0, j1 + 1):
-            hit = T.ray_cast(Vector(((i - N // 2) * D, (j - N // 2) * D, -FAR)), Vector((0, 0, 1)))[0]
+    me = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).data; V = [ob.matrix_world @ v.co for v in me.vertices]
+    T = BVHTree.FromPolygons(V, [p.vertices[:] for p in me.polygons]); U = np.full((N, N), FAR); a = np.array(V)
+    lo, hi = (np.clip(np.rint(f(a[:, :2], 0) / D) + N // 2 + e, 0, N - 1).astype(int) for f, e in ((np.min, -1), (np.max, 1)))
+    for i in range(lo[0], hi[0] + 1):
+        for j in range(lo[1], hi[1] + 1):
+            hit = T.ray_cast(Vector(((i - N // 2) * D, (j - N // 2) * D, a[:, 2].min() - D)), Vector((0, 0, 1)))[0]
             if hit: U[i, j] = hit.z
-    return U
-def settle(ob, G):                       # lie along the slope, then come down to the first contact
-    gx, gy = np.gradient(blur(G, max(ob.dimensions) / 3), D); i, j = (int(round(q / D)) + N // 2 for q in ob.location[:2])
-    M = ob.matrix_world.copy(); M.translation = (0, 0, 0); tilt = Vector((0, 0, 1)).rotation_difference(Vector((-gx[i, j], -gy[i, j], 1)))
-    ob.matrix_world = Matrix.Translation((*ob.location[:2], 0)) @ tilt.to_matrix().to_4x4() @ M
-    U = underside(ob); ob.location.z = (G - U)[U < FAR].max(); bpy.context.view_layer.update()
-def give_way(G, under, cap=0.006, slope=1.3):
+    assert (U < FAR).any(), ob.name + ": covers no point of the grid (off it, or thinner than a cell)"; return U
+def settle(ob, G):                       # once per object, z up: lie along the slope, then down to the first contact
+    M = ob.matrix_world.copy(); at = M.translation.copy(); M.translation = (0, 0, 0); g = np.gradient(blur(G, max(ob.dimensions) / 3), D)
+    i, j = (int(np.clip(round(q / D) + N // 2, 0, N - 1)) for q in at[:2]); up = Vector((-g[0][i, j], -g[1][i, j], 1))
+    M = Vector((0, 0, 1)).rotation_difference(up).to_matrix().to_4x4() @ M; M.translation = at
+    ob.matrix_world = M; bpy.context.view_layer.update(); U = underside(ob)
+    M.translation.z += (G - U)[U < FAR].max(); ob.matrix_world = M; bpy.context.view_layer.update()
+def give_way(G, under, cap=0.006, slope=1.0):
     """Soil heights G shaped round objects: up to the parts that rest on it, out of the way elsewhere."""
     low = np.min(under, 0); lift, hold = np.zeros_like(G), np.zeros_like(G)
     for U in under:                      # cells near the lowest part around them carry the object
@@ -128,10 +129,9 @@ def give_way(G, under, cap=0.006, slope=1.3):
     h = blur(hold, 0.006); k = np.clip((h - 0.02) / 0.28, 0, 1); k = k * k * (3 - 2 * k)
     out = G + np.clip(blur(lift, 0.006) / np.maximum(h, 1e-9) - blur(G, 0.006), 0, cap) * k
     out = blur(np.minimum(out, over(low, 1, np.minimum) - 0.0003), 0.0015)
-    for _ in range(3):                   # clear the underside, then no bank steeper than `slope`; a last blur rounds it
-        out = np.minimum(out, over(low, 1, np.minimum) - 0.0003)
-        for _ in range(12): out = np.minimum(out, over(out, 1, np.minimum) + slope * D)
-    edge = np.minimum.outer(*[np.minimum(np.arange(N), np.arange(N)[::-1]) * D / 0.02] * 2); return G + (out - G) * np.clip(edge, 0, 1)
+    dig = np.minimum(out, over(low, 1, np.minimum) - 0.0003) - G
+    for _ in range(36): dig = np.minimum(dig, over(dig, 1, np.minimum) + slope * D)   # banks: `slope` on top of the ground's own
+    edge = np.minimum.outer(*[np.minimum(np.arange(N), np.arange(N)[::-1]) * D / 0.02] * 2); return G + dig * np.clip(edge, 0, 1)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 def mesh(name, V, F):
     me = bpy.data.meshes.new(name); me.from_pydata(V, [], F); me.shade_smooth(); ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob); return ob
