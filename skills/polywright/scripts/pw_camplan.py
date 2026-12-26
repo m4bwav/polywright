@@ -7,6 +7,9 @@ after that, pan, tilt and roll angles add to the aim, zoom and frame-subject rat
 projection (Blender's: sensor fitted to the width) checks the framing: the subject's screen height as a fraction of
 the frame height, its centre against a screen position, and whether any of its points leaves the frame.
 
+Focus is planned in 1/distance, because a lens blurs in proportion to |1/focus - 1/depth|: a pull eased in metres
+puts most of the change into a few frames near the camera. Distances run along the view axis, as Blender's do.
+
 The operation names, defaults (dolly in 0.72, dolly out 1.35, orbit 28 deg, pan 20, tilt 15, zoom to 50 mm,
 frame subject 0.65), the overlap rules and the smoothstep easing follow FilmFlow (arXiv:2610.30753, CC BY 4.0); the
 paper released no code and gives no framing metric, so this executor and the framing check are written fresh.
@@ -23,9 +26,11 @@ DEFAULTS = {  # canonical method -> parameter defaults
     "aimfollow": {}, "positionfollow": {"strength": 1.0}, "heightfollow": {"strength": 1.0},
     "framesubject": {"height_fraction": 0.65}, "screenpositionlock": {"uv": [0.5, 0.5]},
     "handheld": {"amplitude_deg": 0.5, "amplitude_m": 0.01, "frequency_hz": 1.2, "seed": 1}, "horizonlock": {},
+    "focuspull": {"target": None},
 }
 ALIASES = {"shake": "handheld", "follow": "positionfollow", "crane": "pedestal", "pushin": "dollyin", "pullout": "dollyout",
-           "arc": "orbit", "boom": "pedestal"}
+           "arc": "orbit", "boom": "pedestal", "rackfocus": "focuspull", "pullfocus": "focuspull", "focus": "focuspull"}
+NEAR = 0.05  # metres; a focus target nearer than this, or behind the camera, is a mistake in the shot
 
 
 def canon(method):
@@ -68,6 +73,18 @@ def subject_at(s, t):
             u = (t - t0) / (t1 - t0) if t1 > t0 else 1.0
             return [p0[i] + (p1[i] - p0[i]) * u for i in range(3)]
     return list(keys[-1][1])
+
+
+def focus_problem(v, subs):
+    """Why v is no focus target (metres, [x, y, z] or a subject name), or None."""
+    if isinstance(v, str):
+        return None if v in subs else "%r is not a subject" % v
+    real = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)  # noqa: E731
+    if real(v):
+        return None if v >= NEAR else "%r m is nearer than %s m" % (v, NEAR)
+    if isinstance(v, (list, tuple)) and len(v) == 3 and all(real(x) for x in v):
+        return None
+    return "%r is not a distance in metres, a point [x, y, z] or a subject name" % (v,)
 
 
 def load(spec, presets=None):
@@ -128,9 +145,27 @@ def load(spec, presets=None):
         who = op.get("subject") or par.get("subject") or fr["subject"]
         if m in ("aimfollow", "positionfollow", "heightfollow", "framesubject", "screenpositionlock") and who not in subs:
             P.append("operation %s: %s needs a subject" % (op.get("op_id", i + 1), op.get("method")))
+        if m == "focuspull":
+            if set(par) - {"target", "subject"}:
+                P.append("operation %s: %s takes a target, not %s" % (op.get("op_id", i + 1), op.get("method"), ", ".join(sorted(set(par) - {"target", "subject"}))))
+            if par["target"] is None:
+                par["target"] = who
+            bad = "needs a target" if par["target"] is None else focus_problem(par["target"], subs)
+            if bad:
+                P.append("operation %s: %s target: %s" % (op.get("op_id", i + 1), op.get("method"), bad))
         ops.append({"op_id": op.get("op_id", i + 1), "method": m, "start_sec": a, "end_sec": b, "parameters": par,
                     "subject": who, "easing": op.get("easing", "step" if m in ("screenpositionlock", "horizonlock") else "smoothstep")})
     s["operations"] = ops
+    s["dof"] = any(cam.get(k) is not None for k in ("focus", "f_stop")) or any(o["method"] == "focuspull" for o in ops)
+    if s["dof"]:
+        if cam.get("focus") is not None and focus_problem(cam["focus"], subs):
+            P.append("camera focus: %s" % focus_problem(cam["focus"], subs))
+        try:
+            cam["f_stop"] = float(2.8 if cam.get("f_stop") is None else cam["f_stop"])
+        except (TypeError, ValueError):
+            cam["f_stop"] = 0.0
+        if not 0 < cam["f_stop"] < math.inf:
+            P.append("camera f_stop must be a number above 0")
     return s, P
 
 
@@ -177,6 +212,36 @@ def noise(seed, t, freq):
         ph = [rng.uniform(0, 2 * math.pi) for _ in range(3)]
         out.append(sum(w * math.sin(2 * math.pi * freq * m * t + p) for w, m, p in zip((1, 0.5, 0.25), (1, 2.13, 3.71), ph)) / 1.75)
     return out
+
+
+def focus_at(s, t, cam):
+    """(focus distance in metres along the view axis, whether a target in use is behind or on the camera)."""
+    lost = []
+
+    def inverse(v):
+        if not isinstance(v, (int, float)):
+            p = centre(s["subjects"][v], t) if isinstance(v, str) else v
+            v = dot(sub(p, cam["pos"]), cam["fwd"])
+            if v < NEAR:
+                lost.append(v)
+                v = NEAR
+        return 1.0 / v
+
+    ops = sorted((o for o in s["operations"] if o["method"] == "focuspull"), key=lambda o: (o["start_sec"], o["end_sec"]))
+    pulls = [(progress(o, t), o["parameters"]["target"]) for o in ops]  # the later pull wins where two overlap
+    done = [i for i, (k, _) in enumerate(pulls) if k >= 1]
+    start = s["camera"].get("focus")
+    q = inverse(pulls[done[-1]][1] if done else cam["aim"] if start is None else start)  # the aim moves with the camera
+    for k, v in pulls[done[-1] + 1 if done else 0:]:
+        if k > 0:
+            q += (inverse(v) - q) * k
+    return 1.0 / q, bool(lost)
+
+
+def blur_px(s, cam, depth):
+    """Diameter in pixels of the disc that a point at this depth becomes, for Blender's thin lens."""
+    lens = cam["lens_mm"]
+    return lens * lens / s["camera"]["f_stop"] / 1000 * abs(1 / cam["focus_m"] - 1 / depth) / s["sensor_mm"] * s["size"][0]
 
 
 def camera_at(s, t):
@@ -252,6 +317,8 @@ def camera_at(s, t):
                 cam["lens_mm"] *= 1 + (float(op["parameters"]["height_fraction"]) / h - 1) * progress(op, t)
     cam["aim"] = aim
     cam["roll_deg"] = math.degrees(roll)
+    if s.get("dof"):
+        cam["focus_m"], cam["focus_lost"] = focus_at(s, t, cam)
     return cam
 
 
@@ -288,13 +355,18 @@ def plan(s):
     sj = s["subjects"].get(fr["subject"])
     target, tol = float(fr["height_fraction"]), float(fr["tolerance"])
     uv_t, uv_tol = fr.get("screen_uv"), fr.get("uv_tolerance")
-    frames, rows = [], []
+    frames, rows, focus, lost, blurs = [], [], [], [], []
     for i in range(n):
         t = i / fps
         cam = camera_at(s, t)
         frames.append({"frame": i + 1, "t": round(t, 4), "pos": [round(v, 5) for v in cam["pos"]],
                        "aim": [round(v, 5) for v in cam["aim"]], "lens_mm": round(cam["lens_mm"], 4),
                        "roll_deg": round(cam["roll_deg"], 4), "matrix_world": matrix_rows(cam)})
+        if s.get("dof"):
+            frames[-1].update({"focus_m": round(cam["focus_m"], 5), "f_stop": s["camera"]["f_stop"]})
+            focus.append(cam["focus_m"])
+            if cam["focus_lost"]:
+                lost.append(i + 1)
         if sj:
             m = measure(cam, sj, t, s)
             h = m["height_fraction"]
@@ -303,6 +375,10 @@ def plan(s):
                    "centre_uv": m["centre_uv"] and [round(v, 4) for v in m["centre_uv"]], "out": m["out"]}
             if uv_t and m["centre_uv"]:
                 row["uv_error"] = round(math.hypot(m["centre_uv"][0] - uv_t[0], m["centre_uv"][1] - uv_t[1]), 4)
+            if s.get("dof"):
+                z = dot(sub(centre(sj, t), cam["pos"]), cam["fwd"])
+                row["blur_px"] = round(blur_px(s, cam, z), 2) if z >= NEAR else None
+                blurs.append(row["blur_px"])
             rows.append(row)
     report = {"frames": n, "subject": fr["subject"]}
     if rows:
@@ -320,4 +396,14 @@ def plan(s):
             report["max_uv_error"] = max(ue) if ue else None
             ok = ok and bool(ue) and max(ue) <= float(uv_tol)
         report["pass"] = ok
+    if focus:
+        steps = [abs(1 / b - 1 / a) for a, b in zip(focus, focus[1:])]
+        report["focus"] = {"f_stop": s["camera"]["f_stop"], "first_m": round(focus[0], 3), "last_m": round(focus[-1], 3),
+                           "min_m": round(min(focus), 3), "max_m": round(max(focus), 3),
+                           "largest_step_share": round(max(steps) / sum(steps), 3) if steps and sum(steps) > 1e-6 else 0.0,
+                           "frames_behind_camera": len(lost), "first_behind": lost[:5]}
+        if blurs:
+            report["focus"].update({"subject_blur_px_first": blurs[0], "subject_blur_px_last": blurs[-1]})
+        if lost:
+            report["pass"] = False
     return frames, rows, report

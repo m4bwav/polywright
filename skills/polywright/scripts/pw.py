@@ -52,7 +52,7 @@ import urllib.request
 import uuid
 import zlib
 
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BPY_SCRIPT = os.path.join(HERE, "pw_bpy.py")
 SCENE_SCRIPT = os.path.join(HERE, "pw_scene.py")
@@ -4042,7 +4042,9 @@ def cmd_camplan(a):
             if not br.get("ok"):
                 return emit(dict(res, ok=False, error=br.get("error"), log=br.get("log") or br.get("trace")), 1)
             res["blend"] = {k: br[k] for k in ("blend", "camera", "frame_start", "frame_end", "max_uv_diff")}
-    res["next"] = ("FAIL: change the move (a smaller dolly, a later orbit), the lens or the start camera, or add Frame "
+    res["next"] = ("FAIL: a focus target is behind the camera from frame %s: end the pull earlier or give it another target" %
+                   rep["focus"]["first_behind"][0] if (rep.get("focus") or {}).get("first_behind") else
+                   "FAIL: change the move (a smaller dolly, a later orbit), the lens or the start camera, or add Frame "
                    "Subject, and run again" if res["verdict"] == "FAIL" else
                    "Feed camera.json to `pw.py crowd` or `pw.py duel` with --camera-file, or render the .blend's camera")
     return emit(res, 0 if res["verdict"] != "FAIL" else 1)

@@ -10,6 +10,7 @@ import json
 import math
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -106,6 +107,59 @@ class CamplanMaths(unittest.TestCase):
         s["operations"].append({"method": "Horizon Lock"})
         self.assertAlmostEqual(plan(s)[1][0][-1]["roll_deg"], 0, places=6)
 
+    def focus_shot(self, **cam):
+        return shot(camera=dict({"pos": [6, 0, 0.9], "aim": [0, 0, 0.9], "focus": "near", "f_stop": 1.4}, **cam), duration_sec=1,
+                    subjects={"near": {"pos": [5, 0, 0]}, "far": {"path": [[0, [0, 0, 0]], [1, [-2, 0, 0]]]}},
+                    framing={"subject": "far", "height_fraction": 0.3, "tolerance": 1},
+                    operations=[{"method": "Rack Focus", "start_sec": 0.25, "end_sec": 0.75, "parameters": {"target": "far"}}])
+
+    def test_focus_pull_is_even_in_blur_and_follows_a_moving_subject(self):
+        frames, rows, rep = plan(self.focus_shot())[1]
+        f = [x["focus_m"] for x in frames]
+        self.assertEqual((f[0], f[6], f[-1]), (1.0, 1.0, 8.0))
+        self.assertAlmostEqual(f[12], 1 / ((1 + 1 / 7) / 2), places=4)  # half way in 1/distance; the subject is 7 m off
+        self.assertAlmostEqual(f[20], 6 + 2 * 20 / 24, places=4)  # after the pull it stays on the walker
+        self.assertLess(rep["focus"]["largest_step_share"], 0.13)
+        self.assertEqual(rows[-1]["blur_px"], 0)
+        # Blender's thin lens: 35 mm at f/1.4 on 36 mm and 1920 px, focus 1 m, subject 6 m
+        self.assertAlmostEqual(rows[0]["blur_px"], 35 * 35 / 1.4 / 1000 * (1 - 1 / 6) / 36 * 1920, places=1)
+
+    def test_focus_is_opt_in_defaults_to_the_aim_and_the_later_pull_wins(self):
+        frames, rows, rep = plan(shot())[1]
+        self.assertNotIn("focus_m", frames[0])
+        self.assertNotIn("blur_px", rows[0])
+        self.assertNotIn("focus", rep)
+        s = shot(operations=[], subjects={"hero": {"pos": [0, 0, 0]}})
+        s["camera"].update(aim=[0, 0, 1.6], f_stop=4)
+        self.assertEqual(plan(s)[1][0][0]["focus_m"], 6)
+        s["operations"] = [{"method": "Position Follow"}]  # the aim point moves with the camera, and the focus with it
+        s["subjects"] = {"hero": {"path": [[0, [0, 0, 0]], [4, [-9, 0, 0]]]}}
+        self.assertEqual({x["focus_m"] for x in plan(s)[1][0]}, {6.0})
+        s["subjects"] = {"hero": {"pos": [0, 0, 0]}}
+        pull = lambda a, b, m: {"method": "Focus Pull", "start_sec": a, "end_sec": b, "parameters": {"target": m}}  # noqa: E731
+        s["operations"] = [pull(3, 4, 9), pull(0, 1, 2)]  # listed out of order
+        f = [x["focus_m"] for x in plan(s)[1][0]]
+        self.assertEqual((f[0], f[24], f[72], f[96]), (6, 2, 2, 9))
+        s["operations"] = [pull(0, 4, 9), pull(1, 2, 2)]
+        f = [x["focus_m"] for x in plan(s)[1][0]]
+        self.assertEqual((f[48], f[96]), (2, 2))
+        self.assertLess(max(abs(1 / b - 1 / a) for a, b in zip(f, f[1:])), 0.04)  # no jump where one takes over
+
+    def test_a_focus_target_behind_the_camera_fails_and_bad_ones_are_named(self):
+        s = self.focus_shot()
+        s["subjects"]["far"]["path"] = [[0, [0, 0, 0]], [1, [8, 0, 0]]]  # walks past the camera
+        rep = plan(s)[1][2]
+        self.assertGreater(rep["focus"]["frames_behind_camera"], 0)
+        self.assertFalse(rep["pass"])
+        for cam, want in (({"focus": "nobody"}, "'nobody' is not a subject"), ({"focus": 0}, "nearer than"),
+                          ({"focus": True}, "is not a distance"), ({"focus": [0, float("nan"), 0]}, "is not a distance"),
+                          ({"focus": float("inf")}, "is not a distance"), ({"f_stop": float("inf")}, "f_stop must be"), ({"f_stop": 0}, "f_stop must be"), ({"f_stop": "wide"}, "f_stop must be")):
+            self.assertIn(want, " ".join(cp.load(self.focus_shot(**cam))[1]))
+        s["operations"][0]["parameters"] = {"metres": 3}
+        self.assertIn("takes a target, not metres", " ".join(cp.load(s)[1]))
+        s["operations"][0]["parameters"] = {"target": "nobody"}
+        self.assertIn("Rack Focus target: 'nobody'", " ".join(cp.load(s)[1]))
+
     def test_load_reports_every_problem(self):
         s, P = cp.load({"camera": {"pos": [0, 0, 1]}, "subjects": {"x": {}},
                         "operations": [{"method": "Warp"}, {"method": "Pan", "start_sec": 3, "end_sec": 1}]})
@@ -179,6 +233,26 @@ class CamplanWithBlender(unittest.TestCase):
             self.assertTrue(os.path.isfile(out["blend"]["blend"]))
             self.assertEqual((out["blend"]["frame_start"], out["blend"]["frame_end"]), (1, 97))
             self.assertLess(out["blend"]["max_uv_diff"], 0.01)
+            with open(EXAMPLE, encoding="utf-8") as f:
+                s = json.load(f)
+            s["operations"].append({"method": "Focus Pull", "start_sec": 1, "end_sec": 2, "parameters": {"target": 2.5}})
+            s["camera"]["f_stop"] = 2
+            p, probe = os.path.join(tmp, "focus.json"), os.path.join(tmp, "probe.py")
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump(s, f)
+            with open(probe, "w", encoding="utf-8") as f:
+                f.write("import bpy\nsc = bpy.context.scene\nd = sc.camera.data.dof\nr = []\nfor k in (1, 36, 60):\n    sc.frame_set(k)\n"
+                        "    r.append(round(d.focus_distance, 3))\nprint('[t]', d.use_dof, round(d.aperture_fstop, 2), *r)\n")
+            _, out = runpw("camplan", p, "--out", tmp, "--blend")
+            with open(out["files"]["camera"], encoding="utf-8") as f:
+                want = [round(json.load(f)["frames"][k - 1]["focus_m"], 3) for k in (1,)]
+            kind, exe = pw.backend()[:2]
+            if kind == "blender":
+                run = subprocess.run([exe, "-b", out["blend"]["blend"], "--python", probe], capture_output=True, text=True, timeout=300)
+                line = next(x for x in run.stdout.splitlines() if x.startswith("[t]")).split()
+                self.assertEqual(line[1:3], ["True", "2.0"])
+                self.assertAlmostEqual(float(line[3]), want[0], places=2)
+                self.assertEqual(float(line[5]), 2.5)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 

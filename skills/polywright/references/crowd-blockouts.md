@@ -156,6 +156,7 @@ The file holds `fps`, `duration_sec`, `size`, a start `camera` (`pos`, `aim` as 
 | Pan, Tilt, Roll | 20, 15, 10 degrees | angles add on the aim |
 | Aim Follow, Screen Position Lock | lock `uv` [0.5, 0.5] | the lock holds from its start |
 | Zoom, Frame Subject | `focal_target` 50 mm; `height_fraction` 0.65 | lens ratios multiply |
+| Focus Pull (Rack Focus) | `target`: a subject name, a point or metres; the operation's subject | eased in 1/distance; the later pull wins |
 | Handheld, Horizon Lock, Static | 0.5 degrees, 0.01 m, 1.2 Hz, `seed` | noise is seeded; the lock levels roll |
 
 Each operation eases with smoothstep over its own interval (`"easing": "linear"` per operation). The check projects
@@ -166,6 +167,13 @@ frame `pos`, `aim`, `lens_mm`, `roll_deg`, `matrix_world`) and `framing.json`; `
 `crowd ... --camera-file DIR/camera.json` or `duel shot.json --camera-file DIR/camera.json`; a shorter file holds
 its last frame. Names, defaults and overlap rules follow FilmFlow (arXiv:2610.30753), whose agent loop and VLM
 critic are left out; the framing check is ours.
+
+Depth of field is on when the camera has `focus` (a subject name, a point or metres; the aim by default) or `f_stop`
+(2.8 by default), or when the shot has a Focus Pull. A subject stays in focus while it or the camera moves. The pull
+runs in 1/distance because blur does: eased in metres, a pull from 0.4 to 12 m put 24 % of its blur change into one
+frame, this way 6 %. `camera.json` gets `focus_m` (along the view axis, as Blender measures it) and `f_stop` per frame,
+`framing.json` the framed subject's blur in pixels, and the `.blend` the focus keys. A focus target behind the camera
+is a FAIL. The blur is Cycles'; EEVEE draws wide discs of small lights differently. `crowd` and `duel` leave focus out: a blockout for a video model stays sharp.
 
 Sources: Wan VACE (github.com/ali-vilab/VACE), ComfyUI WanVaceToVideo and Wan 2.2 Fun Control docs
 (docs.comfy.org, checked 2026-10-13); RunComfy Blender to ComfyUI AI Renderer 2.0 workflow (2026); smixs

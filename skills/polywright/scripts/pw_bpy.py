@@ -3693,6 +3693,9 @@ def act_camplan(p):
     check Blender's projection of the subject points against the planner's."""
     from bpy_extras.object_utils import world_to_camera_view
     sc = _open_room(p)
+    if not p.get("blend"):  # Blender's own cube, light and camera stand where the subjects do
+        for o in list(sc.objects):
+            bpy.data.objects.remove(o)
     W, H = p["size"]
     cam = bpy.data.objects.new("pw_camplan", bpy.data.cameras.new("pw_camplan"))
     sc.collection.objects.link(cam)
@@ -3713,6 +3716,10 @@ def act_camplan(p):
         for path in ("location", "rotation_euler"):
             cam.keyframe_insert(path, frame=f0 + i)
         cam.data.keyframe_insert("lens", frame=f0 + i)
+        if "focus_m" in p["frames"][i]:
+            dof = cam.data.dof
+            dof.use_dof, dof.aperture_fstop, dof.focus_distance = True, p["frames"][i]["f_stop"], p["frames"][i]["focus_m"]
+            dof.keyframe_insert("focus_distance", frame=f0 + i)
     worst = 0.0
     for i, pts in enumerate(p.get("checks", [])):
         sc.frame_set(f0 + i)
