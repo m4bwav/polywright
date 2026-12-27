@@ -6,6 +6,14 @@ Write an entry the moment a real signal happens: a user correction, the same err
 
 ## Active
 
+### L-030 · 2026-12-26 · `name-the-pose`: the text can beat the reference picture
+- Trigger: an upright rocket's side render was repainted lying flat by all four seeds (overlap 0.21 to 0.31) when the text called it "a small space shuttle seen from its side".
+- Hypothesis: a named thing brings its usual pose with it, and the words win over the picture.
+- Rule: describe what stands in the picture ("tall, narrow, upright, nose at the top, engine bells at the bottom"), not the thing's name and view. Then compare outlines before projecting.
+- Evidence: the same render, seeds and model with the new text: overlap 0.98 to 0.99 in all four.
+- Scope: skill (repainting a render before pw.py project)
+- Status: active · helpful 0 · harmful 0 · last_confirmed 2026-12-26
+
 ### L-029 · 2026-12-26 · `light-out-before-turning`: divide the painted light out, then turn the model
 - Trigger: a rocket painted by L-027 had to roll while landing. Turned as it was, its bright stripe went round with the hull.
 - Hypothesis: on a round body the painted light depends only on the angle to the camera, so a median over many rows gives it and leaves the details behind.

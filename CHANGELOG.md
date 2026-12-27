@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.8.2 (2026-12-26)
+
+- Pictures from models: paint that turns now covers a body of many parts, with swinging parts, from two paintings. No command changed.
+
 ## 1.8.1 (2026-12-26)
 
 - Pictures from models: how a painted round body can roll about its long axis while its light stays put. No command changed.
