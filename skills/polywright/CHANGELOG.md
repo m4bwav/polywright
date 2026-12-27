@@ -4,6 +4,10 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `C-YYYYMMDD-n · date · summary`, then `because:`, `files:` and what changed.
 
+### C-20261227-1 · 2026-12-27 · Paint that turns: open bays, prompt words, hidden backs (1.8.3)
+- What: `references/pictures-from-models.md`: a third painting for the inside of an open bay, words that paint blotches or stray parts, and a look at the middle of the turn.
+- Why: a rocket with a cargo bay and sliding doors showed all three faults in its first round; a second round without them came out clean.
+
 ### C-20261226-2 · 2026-12-26 · Paint that turns, for a body of many parts (1.8.2)
 - What: `references/pictures-from-models.md`: a cut-out per part, light over the surface direction, the second painting from the last pose, and a prompt that names the pose.
 - Why: the reference said a body that is not round needs lit materials. A winged rocket with side tanks rolled 70 degrees with two paintings and kept its paint and light.

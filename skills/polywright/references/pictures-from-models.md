@@ -113,6 +113,9 @@ A body of many parts (a winged rocket with side tanks) works too, tried on a 70 
 - Blend to the untouched painting where the turn starts and ends, so the lines between parts are there at rest.
 - The text can beat the reference picture: "a shuttle seen from its side" drew one lying flat (overlap 0.3); "a tall upright rocket standing vertically, nose at
   the top" kept the render (0.98). Describe the pose in the picture, not what the thing usually does.
+- An open bay or hatch needs a painting of its own, with everything in front hidden. Without it the back wall inside takes the front's paint.
+- Adjectives land as texture: "weathered" gave blotches over the whole hull. Name no part the model lacks either: "a pipe up the side" painted a stray pipe beside it.
+- Look at the poses in the middle of the turn, too. What only they show (the back of a hull) stays black until it is a separate part with paint of its own.
 
 A body that turns end over end needs its light read again for the tip, or lit materials.
 
