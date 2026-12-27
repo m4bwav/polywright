@@ -103,7 +103,18 @@ panels. For a round body that rolls about its long axis (a rocket, a tank turret
 - Use a neutral curve while the body turns, or a tinted rim colours a whole flank.
 - In Blender this is one emission material that reads the unturned position from a vertex attribute and a keyframed turn.
 
-A body that is not round, or turns end over end, needs lit materials instead.
+A body of many parts (a winged rocket with side tanks) works too, tried on a 70 degree roll:
+
+- Make the second painting from the pose the turn ends in, not at 90 degrees. Two paintings then cover the whole turn.
+- Cast a ray per pixel of each render: it names the part and its surface direction there. Give every part its own cut-out of each
+  painting, without the dark line at its edge and grown outwards, or a hull that comes out from behind a tank carries the tank's paint.
+- Store the unturned position and normal per painting as attributes. The light is a curve over the sideways share of the normal, measured on the
+  round parts only. Parts that swing on a hinge shade by the same rule. Cap the brightening near 1.45: dark paint turns to white dashes above it.
+- Blend to the untouched painting where the turn starts and ends, so the lines between parts are there at rest.
+- The text can beat the reference picture: "a shuttle seen from its side" drew one lying flat (overlap 0.3); "a tall upright rocket standing vertically, nose at
+  the top" kept the render (0.98). Describe the pose in the picture, not what the thing usually does.
+
+A body that turns end over end needs its light read again for the tip, or lit materials.
 
 ## Scene illustrations from a model
 

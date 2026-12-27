@@ -4,6 +4,10 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `C-YYYYMMDD-n · date · summary`, then `because:`, `files:` and what changed.
 
+### C-20261226-2 · 2026-12-26 · Paint that turns, for a body of many parts (1.8.2)
+- What: `references/pictures-from-models.md`: a cut-out per part, light over the surface direction, the second painting from the last pose, and a prompt that names the pose.
+- Why: the reference said a body that is not round needs lit materials. A winged rocket with side tanks rolled 70 degrees with two paintings and kept its paint and light.
+
 ### C-20261226-1 · 2026-12-26 · A painted model that rolls (1.8.1)
 - because: L-029. The page said that a model which turns needs lit materials; a round body does not, once the light is out of its paint.
 - files: references/pictures-from-models.md, LEARNINGS.md, version fields
