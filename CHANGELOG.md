@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.8.3 (2026-12-27)
+
+- Pictures from models: paint for the inside of an open bay, prompt words that paint blotches or stray parts, and a check of the middle of a turn. No command changed.
+
 ## 1.8.2 (2026-12-26)
 
 - Pictures from models: paint that turns now covers a body of many parts, with swinging parts, from two paintings. No command changed.
