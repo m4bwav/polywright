@@ -83,7 +83,7 @@ shows the whole film coarsely after about 30 % of the time, catches black frames
 Flicker at 16 samples or fewer: `scripts/temporal_clean.py` after Cycles' denoiser: 1.1 to 3.1 dB at 4 samples, 0.6 at 16, a loss at 64.
 Render with `cycles.use_animated_seed` on (a fixed seed and a still camera gain nothing); strong depth of field leaves 0.2 dB.
 Parts that wobble in a game (tail, ear, belly, jelly, antenna): [references/soft-modes.md](references/soft-modes.md). `scripts/soft_sim.py` simulates the part once, `scripts/soft_modes.py`
-turns that into 6 to 8 shape keys with springs, and `SoftModes.cs` plays them in Unity for about a microsecond a frame. Not for contact or fast spins.
+turns that into shape keys with springs, `SoftModes.cs` plays them in Unity. Not for contact or fast spins.
 Physics and rigs: [references/bpy-recipes-physics.md](references/bpy-recipes-physics.md): rigid-body and cloth
 bakes, why a Rigify rig is not a game skeleton, binding to an armature by hand, volume remesh, volumes from numpy (`scripts/vdb_from_numpy.py`). Parenting, F-modifier
 motion, a first-person camera (glances, focus pulls in 1/distance, step-locked bob), drivers, Array-then-Curve repeats: [references/bpy-recipes-motion.md](references/bpy-recipes-motion.md); edge-wear and hand-painted bakes: [references/bpy-recipes-texture.md](references/bpy-recipes-texture.md). Sheets of

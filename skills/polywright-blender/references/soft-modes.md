@@ -24,8 +24,8 @@ Measured on three shapes against the simulation itself, as RMS vertex error over
 Put the vertices that stick to the bone into a vertex group `pin` with weight 1. The mesh must be closed. Remove physics from the part.
 
 1. Animate the bone (or an empty) for training, 60 fps, 4 to 6 s a clip. Clip A: smooth random sways on all six axes. Clip B: straight
-   dashes between random poses, about three a second, so every axis gets hard stops. Without clip B a landing came out worse than
-   no wobble at all (up to four times the error). Start each clip upright and still. Make a third clip of real game motion, for the check only.
+   dashes between random poses, about three a second, so every axis gets hard stops. Without clip B the
+   block's hard landing came out at 2.4 times the error of no wobble (0.34 with it) and the dome's at 0.66 (0.28); `check` flags such kicks. A part that only ever sways can do without clip B: walks came out slightly better. Start each clip upright and still. Make a third clip of real game motion, for the check only.
 2. `blender -b scene.blend --python scripts/soft_modes.py -- bake --object Tail --base Rig --bone tail_01 --out a.npz`
 3. `python scripts/soft_sim.py a.npz --out a-sim.npz --young 50000` (needs scipy). Aim for `largest_swing_of_size` 0.1 to 0.4;
    change `--young` until it is there. Another simulator is fine: write its vertices to the same `.npz` (`verts`, `base`, `fps`, `faces`).
