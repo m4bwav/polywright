@@ -109,6 +109,16 @@ class SoftModes(unittest.TestCase):
             self.assertGreater(max(abs(Q[:, m] @ x) for x in a), .995)
         self.assertLess(np.abs(P.T @ P - np.eye(2)).max(), 1e-9)
 
+    def test_three_swings_of_like_size_are_told_apart_when_every_pair_may_turn(self):
+        rng = np.random.default_rng(5)
+        us = [np.stack([np.zeros((500, 6)), rng.normal(0, 1, (500, 6)) * (rng.random((500, 6)) < .05)])]
+        a = np.stack([S.spring(us[0], hz, .05, 1 / 60)[:, ch] for hz, ch in ((3.0, 0), (4.0, 1), (5.5, 2))], 1)
+        a = np.linalg.qr(a)[0]
+        turn = np.linalg.qr(rng.normal(0, 1, (3, 3)))[0]
+        Q = S.untangle(us, a @ turn, np.eye(3), 2, 60.0, mix_all=True)[0]
+        for m in range(3):
+            self.assertGreater(np.abs(Q[:, m] @ a).max(), .99)
+
     def test_gravity_reaches_the_engine_and_a_bad_rig_spares_the_old_json(self):
         fake(self.p("g.npz"), 1, gravity=np.array([0, -9.81, 0]))
         cli("soft_modes.py", "fit", self.p("g.npz"), "--out", self.p("rig"))  # .npz is added

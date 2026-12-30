@@ -6,7 +6,7 @@ Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG
 
 - Soft parts that wobble in a game (polywright-blender): `soft_sim.py` simulates a tail, ear or blob with finite elements, `soft_modes.py`
   boils the clip down to a few shape keys with one spring each, and `SoftModes.cs` plays them in Unity. For walks and hard landings it left 18 to
-  32 % of the swing wrong, where a jiggle bone at its best left 33 to 100 %. It knows nothing of contact and fails in
+  32 % of the swing wrong, where a jiggle bone at its best left 28 % to more than all of it. It knows nothing of contact and fails in
   fast spins; `check` says when a clip goes there.
 
 ## 1.8.3 (2026-12-27)

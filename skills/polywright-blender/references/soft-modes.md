@@ -10,19 +10,21 @@ CPU per part, plus the blend shapes themselves on the GPU.
 
 | Part | Take |
 |---|---|
-| Squat and springy: jelly, belly, hump, ear, cushion, antenna | this. 19 to 32 % of the swing left wrong for a walk and a hard landing; a jiggle bone left 33 to 98 % |
-| Long and floppy: tail, tentacle | this for walks and landings (18 to 25 %; a tuned four-bone spring chain left 80 % or more). Not for fast turns (65 to 78 %) |
+| Squat and springy: jelly, belly, hump, ear, cushion, antenna | this. 19 to 32 % of the swing left wrong for a walk and a hard landing; a jiggle bone left 28 to 110 % |
+| Long and floppy: tail, tentacle | this for walks and landings (18 to 25 %; a tuned four-bone spring chain left 80 % or more), though `fit` warns about the swing. Not for fast turns (65 to 78 %) |
 | Falls over, folds, swings through more than 0.6 of its size | a bone chain or a live simulation |
 | Must react to touch: pressed, squeezed, lying on something | live physics. These springs know the bone's motion and nothing else |
-| Small, far away, or only ever walking | one jiggle bone may do: with its own gain on each axis it left 33 to 48 % on squat parts for a walk |
+| Small, far away, or only ever walking | one jiggle bone may do: with its own gain on each axis it left 28 to 48 % on squat parts for a walk |
 
 Measured against the simulation itself, as RMS vertex error over the RMS swing of the part held stiff. The jiggle bone is a strong one:
-best frequency, best weight per vertex, its own gain on each axis.
+best frequency, best weight per vertex, its own gain on each axis. On four more parts and two busier motions, made by someone else after the tool was finished, it left 15 to 48 %
+and the jiggle bone 52 to 91 %; the worst cases were pushed harder than their training, and `check` had said so.
 **Turning speed is the limit to check first**: turning at 0.4 of the slowest spring's rate (2 pi x Hz, in rad/s) was fine, at 0.7 it failed (a squat block: 71 %).
 
 ## Steps
 
-Put the vertices that stick to the bone into a vertex group `pin` with weight 1. The mesh must be closed. Remove physics from the part.
+Put the vertices that stick to the bone into a vertex group `pin` with weight 1. The mesh must be closed. Remove physics from the part
+and turn off modifiers that add vertices (Subdivision, Mirror).
 
 1. Animate the bone (or an empty) for training, 60 fps, 4 to 6 s a clip. Clip A: smooth random sways on all six axes. Clip B: straight
    dashes between random poses, about three a second, so every axis gets hard stops. For a part of 0.2 to 0.8 m, 0.2 m and 15 degrees
@@ -35,8 +37,8 @@ Put the vertices that stick to the bone into a vertex group `pin` with weight 1.
 4. `python scripts/soft_modes.py fit a-sim.npz b-sim.npz --out rig.npz`, then `check rig.npz game-sim.npz`. Read `error` and
    `past_training`. `shapes_alone` is the error with perfect springs: when it is high add `--modes`, when it is low more shapes will not help.
 5. `blender -b scene.blend --python scripts/soft_modes.py -- shapes rig.npz --object Tail --out tail.glb` puts the shapes on the real mesh
-   as shape keys and keeps its UVs, materials and skin (`--out copy.blend` saves the file instead of exporting). The first training frame must be the
-   rest pose. Without `--object` it writes a bare mesh in the bone's frame. Then `python scripts/soft_modes.py json rig.npz --out rig.json`
+   as shape keys and keeps its UVs, materials and skin (`--out copy.blend` saves the file instead of exporting). On a part that is not skinned to the
+   bone, the first training frame must be the rest pose. Without `--object` it writes a bare mesh in the bone's frame. Then `python scripts/soft_modes.py json rig.npz --out rig.json`
 
 ## Playing it
 

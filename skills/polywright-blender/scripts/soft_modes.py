@@ -20,13 +20,14 @@ velocity and turning speed as a kick, so a landing keeps its timing. The first t
 squares (a tail that swings gets shorter); squares stop growing at the largest swing seen in training.
 
 Error left, against a finite-element simulation: 18 to 32 % for a walk and a hard landing on three shapes, where a jiggle
-bone with the best weights and its own gain on each axis left 33 to 100 %.
+bone with the best weights and its own gain on each axis left 28 % to more than all of it.
 Not for: touching things (nothing here knows about contact), or turning fast against the part's own swing. Turning at 0.4 of
 the slowest spring (in rad/s) was fine (24 %), at 0.7 and above it left 65 to 78 %; `check` says so in `past_training`.
 """
 import argparse
 import json
 import os
+import re
 import sys
 import zipfile
 
@@ -126,10 +127,11 @@ def squares(y, lead):
     return y[:, i] * y[:, j]
 
 
-def untangle(us, Q, P, lead, fps):
+def untangle(us, Q, P, lead, fps, mix_all=False):
     """Principal components mix two swings of like size (an ear bending both ways), and a mix follows no spring. Turn the
     leading pair, and the pairs behind them, to the angle at which single springs leave least. Turning inside these groups
-    changes neither what the shapes span nor what the squares can say, so one table of leftovers per grid point serves every angle."""
+    changes neither what the shapes span nor what the squares can say, so one table of leftovers per grid point serves every angle.
+    With mix_all every pair may turn, which three like-sized swings need; the squares are then only nearly right, so `fit` tries both."""
     k = Q.shape[1]
     H, Z = (a.ravel() for a in np.meshgrid(np.geomspace(min(0.4, fps / 10), fps / 2.5, 70), np.geomspace(0.02, 0.9, 9), indexing="ij"))
     sq = squares(Q / np.maximum(np.abs(Q).max(0), 1e-30), lead)
@@ -140,7 +142,7 @@ def untangle(us, Q, P, lead, fps):
         L = Q - A @ np.linalg.solve(A.T @ A + 1e-3 * len(Q) * np.eye(A.shape[1]), A.T @ Q)
         E[g] = L.T @ L
     T, th = np.eye(k), np.radians(np.arange(0, 90, 1.0))
-    pairs = [(a, b) for grp in (range(min(lead, k)), range(lead, k)) for a in grp for b in grp if a < b]
+    pairs = [(a, b) for grp in ((range(k),) if mix_all else (range(min(lead, k)), range(lead, k))) for a in grp for b in grp if a < b]
     for _ in range(3):
         for i, j in pairs:
             c, s = np.cos(th), np.sin(th)
@@ -187,7 +189,19 @@ def fit_springs(us, q, lead, fps):
     return out
 
 
-def fit(paths, modes=8, lead=2, drop=0.6):
+def fit(paths, modes=8):
+    a = solve(paths, modes)
+    if len(a["hz"]) > 2:
+        try:
+            b = solve(paths, modes, mix_all=True)
+        except ValueError:
+            return a
+        if b["replay"].mean() < 0.9 * a["replay"].mean():
+            return b
+    return a
+
+
+def solve(paths, modes, lead=2, drop=0.6, mix_all=False):
     clips = [load(p) for p in paths]
     fps, n = clips[0]["fps"], clips[0]["loc"].shape[1]
     if any(c["fps"] != fps or c["loc"].shape[1] != n or np.abs(c["gravity"] - clips[0]["gravity"]).max() > 1e-6 for c in clips):
@@ -211,7 +225,7 @@ def fit(paths, modes=8, lead=2, drop=0.6):
     order = order[lam[order] > 1e-10 * lam.max()]
     P = (D.T @ W[:, order]) / np.sqrt(lam[order])
     lead = min(lead, P.shape[1])
-    q, P = untangle(us, D @ P, P, lead, fps)
+    q, P = untangle(us, D @ P, P, lead, fps, mix_all)
     share = (q ** 2).sum(0) / lam[lam > 0].sum()
     peak = np.abs(q).max(0)
     P, q = P * peak, q / peak  # a weight of 1 is the largest swing seen in training
@@ -254,7 +268,7 @@ def check(rig, path):
     w = play(rig, c["u"], c["fps"])
     d = c["loc"] - rig["rest"]
     stiff = rms(d)
-    if stiff < 1e-9:
+    if stiff < 1e-6 * max(np.linalg.norm(np.ptp(rig["rest"], 0)), 1e-9):
         raise ValueError(f"{path}: nothing moves against the bone")
     left = d - np.tensordot(w, rig["shapes"], 1)
     B = rig["shapes"].reshape(len(rig["shapes"]), -1)
@@ -264,8 +278,11 @@ def check(rig, path):
     slow = 2 * np.pi * float(rig["hz"][:2].min())
     if c["turn"] > 0.5 * slow:
         over.append(f"turns at {c['turn']:.1f} rad/s, over half the slowest spring ({slow:.1f}): expect it to go wrong there")
+    top = float(np.abs(w).max())
+    if top > 1.5:
+        over.append(f"a shape reaches {top:.1f} times its largest swing in training")
     return dict(clip=os.path.basename(path), error=round(rms(left) / stiff, 3), shapes_alone=round(rms(ideal.reshape(d.shape)) / stiff, 3),
-                stiff_mm=round(stiff * 1000, 2), left_mm=round(rms(left) * 1000, 2), largest_weight=round(float(np.abs(w).max()), 2),
+                stiff_mm=round(stiff * 1000, 2), left_mm=round(rms(left) * 1000, 2), largest_weight=round(top, 2),
                 past_training=over)
 
 
@@ -276,11 +293,16 @@ def bake(a):
     if ob is None or ob.type != "MESH" or base is None or (a.bone and (base.type != "ARMATURE" or a.bone not in base.pose.bones)):
         raise ValueError(f"no such mesh, base object or bone: {a.object}, {a.base}, {a.bone}")
     start, end = a.start if a.start is not None else sc.frame_start, a.end if a.end is not None else sc.frame_end
+    arm = ob.find_armature()
+    skinned = a.bone and arm == base and not (ob.parent_type == "BONE" and ob.parent == base)
     V, M, F, to_object = [], [], None, None
     for f in range(sc.frame_start, end + 1):  # physics needs every frame in order
         sc.frame_set(f)
         ev = ob.evaluated_get(dg)
         me = ev.to_mesh()
+        if len(me.vertices) != len(ob.data.vertices):
+            raise ValueError(f"{a.object}: its modifiers change the vertex count ({len(ob.data.vertices)} to {len(me.vertices)}); turn off for the bake, "
+                             f"in the viewport, those that add or remove vertices, of: {', '.join(m.name for m in ob.modifiers if m.show_viewport) or 'none listed'}")
         if f >= start:
             co = np.empty(len(me.vertices) * 3, np.float32)
             me.vertices.foreach_get("co", co)
@@ -292,12 +314,15 @@ def bake(a):
             B[:3, :3], B[:3, 3] = np.array(rot.to_matrix()), np.array(loc)
             M.append(B)
             if F is None:
-                to_object = np.linalg.inv(mw[:3, :3]) @ B[:3, :3]
+                still = B[:3, :3]
+                if skinned:  # the skin turns the shape keys with the bone, from its rest pose, whatever the pose of this frame
+                    still = np.array((m @ base.data.bones[a.bone].matrix_local).decompose()[1].to_matrix())
+                to_object = np.linalg.inv(mw[:3, :3]) @ still
                 me.calc_loop_triangles()
                 F = np.array([t.vertices[:] for t in me.loop_triangles])
         ev.to_mesh_clear()
     if len({len(v) for v in V}) != 1:
-        raise ValueError("the vertex count changes over the clip (or the range is empty): turn such modifiers off")
+        raise ValueError(f"no frames between {start} and {end}")
     pin, g = np.zeros(len(ob.data.vertices)), ob.vertex_groups.get("pin")
     for v in ob.data.vertices if g else ():
         pin[v.index] = max([e.weight for e in v.groups if e.group == g.index], default=0)
@@ -318,7 +343,7 @@ def shapes(a):
         co = np.empty(len(ob.data.vertices) * 3, np.float32)
         ob.data.shape_keys.reference_key.data.foreach_get("co", co)
         base, move = co.reshape(-1, 3), rig["shapes"] @ rig["to_object"].T
-        for k in [k for k in ob.data.shape_keys.key_blocks if k.name.startswith("soft_")]:
+        for k in [k for k in ob.data.shape_keys.key_blocks if re.fullmatch(r"soft_\d+", k.name)]:
             ob.shape_key_remove(k)
     else:
         if not len(rig["faces"]):
@@ -337,8 +362,19 @@ def shapes(a):
     if a.out.lower().endswith(".blend"):
         bpy.ops.wm.save_as_mainfile(filepath=a.out, copy=True)
     else:
-        for o in bpy.data.objects:
-            o.select_set(o in (ob, ob.parent, ob.find_armature()))
+        need = [o for o in (ob, ob.parent, ob.find_armature()) if o]
+        bpy.context.view_layer.update()
+        for o in bpy.context.view_layer.objects:
+            o.select_set(False)
+        for o in need:  # select_set does nothing, and says nothing, on a hidden object
+            o.hide_viewport = False
+            if o.name in bpy.context.view_layer.objects:
+                o.hide_set(False)
+                o.select_set(True)
+        bpy.context.view_layer.update()
+        lost = [o.name for o in need if o.name not in bpy.context.view_layer.objects or not o.select_get()]
+        if lost:
+            raise ValueError(f"cannot export {', '.join(lost)}: hidden by a collection or not in this view layer; show it and run again")
         bpy.context.view_layer.objects.active = ob
         bpy.ops.export_scene.gltf(filepath=a.out, export_format="GLB", use_selection=True, export_morph=True, export_morph_normal=True)
     return dict(out=a.out, bytes=os.path.getsize(a.out), vertices=len(rig["rest"]), shape_keys=len(rig["shapes"]))
@@ -379,8 +415,9 @@ def main(argv):
                 notes.append("the part swings through more than 0.6 of its own size: springs follow a wobble, not a part that falls over; make it stiffer or train gentler")
             if rig["replay"].max() > 0.45:
                 notes.append("over 45 % of the training swing is still wrong: this simulation does not move like a few springs")
-            if rig["misfit"][:2].max() > 0.13:
-                notes.append(f"a leading shape follows its spring badly (misfit {rig['misfit'][:2].max():.2f}): expect errors well above error_on_training on new motions")
+            weigh = rig["misfit"] * np.where(np.arange(len(rig["hz"])) < 2, 1, np.minimum(rig["share"] / max(rig["share"][:2].min(), 1e-12), 1))
+            if weigh.max() > 0.13:
+                notes.append(f"shape {int(weigh.argmax())}, a large one, follows its spring badly (misfit {rig['misfit'][weigh.argmax()]:.2f}): expect errors well above error_on_training on new motions")
             res["warnings"] = notes
         elif a.cmd == "check":
             rig = read_rig(a.rig)
