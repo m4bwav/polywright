@@ -94,6 +94,8 @@ In Claude Code:
     /plugin marketplace add m4bwav/polywright
     /plugin install polywright@polywright
 
+Google Antigravity: `agy plugin install https://github.com/m4bwav/polywright`.
+
 As plain skills for any agent that reads Agent Skills, clone the repository and link every folder under `skills/`
 into the agent's skills directory. Keep all seven together, because the siblings use the hub's `scripts/`.
 
