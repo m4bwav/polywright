@@ -2,6 +2,13 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.9.0 (2026-12-30)
+
+- Soft parts that wobble in a game (polywright-blender): `soft_sim.py` simulates a tail, ear or blob with finite elements, `soft_modes.py`
+  boils the clip down to a few shape keys with one spring each, and `SoftModes.cs` plays them in Unity. On motions it never saw it left 19 to
+  34 % of the swing wrong for walks and landings, where the best single jiggle bone left 67 % or more. It knows nothing of contact and fails in
+  fast spins; `check` says when a clip goes there.
+
 ## 1.8.3 (2026-12-27)
 
 - Pictures from models: paint for the inside of an open bay, prompt words that paint blotches or stray parts, and a check of the middle of a turn. No command changed.

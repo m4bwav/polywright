@@ -9,7 +9,9 @@ blender -b --python soft_modes.py -- shapes rig.npz --out tail.glb     the rest 
 
 A clip .npz holds `verts` (frames, vertices, 3) in world space, `base` (frames, 4, 4) the bone or object the soft part
 hangs on (rotation and position, no scale), `fps`, and for `shapes` `faces` (n, 3). Gravity is -z unless `gravity` (3,) says otherwise.
-Any simulator will do: only the vertices are read. The first frame of the first clip must stand still and upright.
+Any simulator will do: only the vertices are read. soft_sim.py beside this file is one (bake the part without physics, then
+run it on the clip); Blender's own soft body fits badly (about half the swing left wrong even on its training clips),
+because its Goal gives every vertex its own spring. The first frame of the first clip must stand still and upright.
 
 How it works: take the bone's motion out of every frame and keep the main shapes of what is left (principal components).
 Each shape gets one damped spring, pushed by what the bone feels: gravity in its own frame, and each change of its
@@ -162,7 +164,8 @@ def fit(paths, modes=8, lead=2, drop=0.6):
     rig = dict(rest=rest, faces=clips[0]["faces"], shapes=P.T.reshape(len(order), -1, 3)[keep], hz=np.array([got[m][1] for m in keep]),
                 zeta=np.array([got[m][2] for m in keep]), push=push, square=np.array([got[m][3][6:] for m in keep]).reshape(len(keep), -1),
                 lead=lead, u0=u0, fps=fps, misfit=np.array([got[m][0] for m in keep]), share=lam[order][keep] / lam[lam > 0].sum(),
-                seen=np.abs(U[:, 1]).max(0))
+                seen=np.abs(U[:, 1]).max(0),
+               swing=np.linalg.norm(D.reshape(X.shape), axis=2).max() / max(np.linalg.norm(np.ptp(rest, 0)), 1e-12))
     rig["replay"] = np.array([rms(c["loc"] - rest - np.tensordot(play(rig, c["u"], fps), rig["shapes"], 1)) / max(rms(c["loc"] - rest), 1e-12) for c in clips])
     return rig
 
@@ -229,8 +232,12 @@ def bake(a):
         ev.to_mesh_clear()
     if len({len(v) for v in V}) != 1:
         raise ValueError("the vertex count changes over the clip (or the range is empty): turn such modifiers off")
-    np.savez_compressed(a.out, verts=np.array(V), base=np.array(M), faces=F, fps=sc.render.fps / sc.render.fps_base, gravity=np.array(sc.gravity))
-    return dict(out=a.out, frames=len(V), vertices=len(V[0]))
+    pin, g = np.zeros(len(ob.data.vertices)), ob.vertex_groups.get("pin")
+    for v in ob.data.vertices if g else ():
+        pin[v.index] = max([e.weight for e in v.groups if e.group == g.index], default=0)
+    extra = dict(pin=pin) if g and len(pin) == len(V[0]) else {}
+    np.savez_compressed(a.out, **extra, verts=np.array(V), base=np.array(M), faces=F, fps=sc.render.fps / sc.render.fps_base, gravity=np.array(sc.gravity))
+    return dict(out=a.out, frames=len(V), vertices=len(V[0]), pinned=int((pin > 0.5).sum()) if extra else 0)
 
 
 def shapes(a):
@@ -280,7 +287,14 @@ def main(argv):
             rig = fit(a.clips, a.modes)
             np.savez_compressed(a.out, **rig)
             res = dict(out=a.out, modes=len(rig["hz"]), hz=rig["hz"].round(2).tolist(), damping=rig["zeta"].round(3).tolist(),
-                       misfit=rig["misfit"].round(3).tolist(), error_on_training=rig["replay"].round(3).tolist(), share_of_motion=round(float(rig["share"].sum()), 4))
+                       misfit=rig["misfit"].round(3).tolist(), error_on_training=rig["replay"].round(3).tolist(), share_of_motion=round(float(rig["share"].sum()), 4),
+                       largest_swing_of_size=round(float(rig["swing"]), 3))
+            notes = []
+            if rig["swing"] > 0.6:
+                notes.append("the part swings through more than 0.6 of its own size: springs follow a wobble, not a part that falls over; make it stiffer or train gentler")
+            if rig["replay"].max() > 0.45:
+                notes.append("over 45 % of the training swing is still wrong: this simulation does not move like a few springs")
+            res["warnings"] = notes
         elif a.cmd == "check":
             rig = dict(np.load(a.rig))
             res = dict(clips=[check(rig, p) for p in a.clips])
