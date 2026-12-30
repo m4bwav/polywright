@@ -15,6 +15,11 @@ How it works: take the bone's motion out of every frame and keep the main shapes
 Each shape gets one damped spring, pushed by what the bone feels: gravity in its own frame, and each change of its
 velocity and turning speed as a kick, so a landing keeps its timing. The first two shapes also bend the others by their
 squares (a tail that swings gets shorter); squares stop growing at the largest swing seen in training.
+
+Error left on motions it was not trained on, against a finite-element simulation: 19 to 34 % for a walk and a hard landing
+on three shapes, where the best single jiggle bone left 67 % or more and a tuned four-bone spring chain 80 % or more.
+Not for: touching things (nothing here knows about contact), or turning fast against the part's own swing. Turning at 0.4 of
+the slowest spring (in rad/s) was fine (24 %), at 0.7 and above it left 73 %; `check` says so in `past_training`.
 """
 import argparse
 import json
@@ -38,7 +43,7 @@ def drive(base, fps, gravity=(0, 0, -G)):
     steady[:, :3] = np.einsum("tji,j->ti", R, np.asarray(gravity, float))
     kick[:, :3] = -np.einsum("tji,tj->ti", RR[1:-1], dv)
     kick[:, 3:] = w[1:] - w[:-1]
-    return np.stack([steady, kick])
+    return np.stack([steady, kick]), np.linalg.norm(w[1:], axis=1)
 
 
 def spring(u, hz, zeta, h):
@@ -66,13 +71,17 @@ def load(path):
     V, B, fps = z["verts"].astype(float), z["base"].astype(float), float(z["fps"])
     if V.ndim != 3 or V.shape[2] != 3 or not V.shape[1] or B.shape != (len(V), 4, 4):
         raise ValueError(f"{path}: verts must be (frames, vertices, 3) and base (frames, 4, 4); got {V.shape} and {B.shape}")
-    if len(V) < 10 or not (np.isfinite(V).all() and np.isfinite(B).all() and np.isfinite(fps) and fps > 0):
-        raise ValueError(f"{path}: needs 10 frames or more, finite numbers and fps above 0")
+    if len(V) < 10 or not (np.isfinite(B).all() and np.isfinite(fps) and fps > 0):
+        raise ValueError(f"{path}: needs 10 frames or more, a finite base and fps above 0")
+    if not np.isfinite(V).all():
+        raise ValueError(f"{path}: the simulation blew up (not a number from frame {int((~np.isfinite(V).all((1, 2))).argmax())} of the clip on): "
+                         "raise its steps or lower its stiffness")
     R = B[:, :3, :3]
     if np.abs(np.einsum("tji,tjk->tik", R, R) - np.eye(3)).max() > 1e-3 or (np.linalg.det(R) < 0).any():
         raise ValueError(f"{path}: base holds scale, shear or mirroring; give rotation and position only")
     loc = np.einsum("tji,tvj->tvi", R, V - B[:, None, :3, 3])
-    return dict(loc=loc, u=drive(B, fps, z["gravity"] if "gravity" in z.files else (0, 0, -G)), fps=fps,
+    u, turn = drive(B, fps, z["gravity"] if "gravity" in z.files else (0, 0, -G))
+    return dict(loc=loc, u=u, turn=float(turn.max()), fps=fps,
                 faces=z["faces"] if "faces" in z.files else np.zeros((0, 3), int))
 
 
@@ -128,6 +137,9 @@ def fit(paths, modes=8, lead=2, drop=0.6):
         us.append(u)
     if np.abs(D).max() < 1e-9:
         raise ValueError("nothing moves against the bone in these clips")
+    first = clips[0]["loc"][:4]
+    if rms(first[3] - first[0]) > 0.05 * rms(D.reshape(X.shape)) and np.abs(clips[0]["u"][1, :4]).max() < 1e-3:
+        raise ValueError(f"{paths[0]}: the part is still moving while its bone stands still; start the clip after it has settled")
     lam, W = np.linalg.eigh(D @ D.T)
     order = np.argsort(lam)[::-1][:modes]
     order = order[lam[order] > 1e-10 * lam.max()]
@@ -147,10 +159,12 @@ def fit(paths, modes=8, lead=2, drop=0.6):
         keep = [m for m, g in enumerate(got) if g[0] < drop]
     push = np.array([got[m][3][:6] for m in keep])
     U = np.concatenate([u.transpose(1, 0, 2) for u in us])
-    return dict(rest=rest, faces=clips[0]["faces"], shapes=P.T.reshape(len(order), -1, 3)[keep], hz=np.array([got[m][1] for m in keep]),
+    rig = dict(rest=rest, faces=clips[0]["faces"], shapes=P.T.reshape(len(order), -1, 3)[keep], hz=np.array([got[m][1] for m in keep]),
                 zeta=np.array([got[m][2] for m in keep]), push=push, square=np.array([got[m][3][6:] for m in keep]).reshape(len(keep), -1),
                 lead=lead, u0=u0, fps=fps, misfit=np.array([got[m][0] for m in keep]), share=lam[order][keep] / lam[lam > 0].sum(),
                 seen=np.abs(U[:, 1]).max(0))
+    rig["replay"] = np.array([rms(c["loc"] - rest - np.tensordot(play(rig, c["u"], fps), rig["shapes"], 1)) / max(rms(c["loc"] - rest), 1e-12) for c in clips])
+    return rig
 
 
 def play(rig, u, fps):
@@ -179,9 +193,12 @@ def check(rig, path):
     flat = d.reshape(len(d), -1)
     ideal = flat - flat @ np.linalg.pinv(B) @ B
     over = [f"{n} {a / max(b, 1e-9):.1f}x" for n, a, b in zip(CHANNELS, np.abs(c["u"][1]).max(0), rig["seen"]) if a > 1.25 * b + 1e-6]
+    slow = 2 * np.pi * float(rig["hz"][:2].min())
+    if c["turn"] > 0.5 * slow:
+        over.append(f"turns at {c['turn']:.1f} rad/s, over half the slowest spring ({slow:.1f}): expect it to go wrong there")
     return dict(clip=os.path.basename(path), error=round(rms(left) / stiff, 3), shapes_alone=round(rms(ideal.reshape(d.shape)) / stiff, 3),
                 stiff_mm=round(stiff * 1000, 2), left_mm=round(rms(left) * 1000, 2), largest_weight=round(float(np.abs(w).max()), 2),
-                kicks_past_training=over)
+                past_training=over)
 
 
 def bake(a):
@@ -263,7 +280,7 @@ def main(argv):
             rig = fit(a.clips, a.modes)
             np.savez_compressed(a.out, **rig)
             res = dict(out=a.out, modes=len(rig["hz"]), hz=rig["hz"].round(2).tolist(), damping=rig["zeta"].round(3).tolist(),
-                       misfit=rig["misfit"].round(3).tolist(), share_of_motion=round(float(rig["share"].sum()), 4))
+                       misfit=rig["misfit"].round(3).tolist(), error_on_training=rig["replay"].round(3).tolist(), share_of_motion=round(float(rig["share"].sum()), 4))
         elif a.cmd == "check":
             rig = dict(np.load(a.rig))
             res = dict(clips=[check(rig, p) for p in a.clips])
