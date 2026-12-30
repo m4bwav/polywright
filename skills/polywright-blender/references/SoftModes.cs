@@ -1,5 +1,6 @@
 // Plays a soft_modes.py rig in Unity: springs on the CPU, shapes as blend shapes. See soft-modes.md.
 // Put it on the object that has the SkinnedMeshRenderer with the soft_00, soft_01... shapes, parented to the bone.
+// harvestwright: 1yx6z6k https://www.reddit.com/r/TopologyAI/comments/1yx6z6k/nextgen_body_physics_on_a_realtime_performance/ tier - 2026-12-30 (idea from the post, written fresh)
 using System;
 #if UNITY_5_3_OR_NEWER
 using UnityEngine;
