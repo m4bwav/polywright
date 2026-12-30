@@ -5,7 +5,8 @@ blender -b scene.blend --python soft_modes.py -- bake --object Tail --base Rig [
 python soft_modes.py fit clip1.npz clip2.npz --out rig.npz [--modes 8]
 python soft_modes.py check rig.npz heldout.npz            error left, against the part held stiff (1.0 = no better than stiff)
 python soft_modes.py json rig.npz --out rig.json          the springs, for the engine script (references/soft-modes.md)
-blender -b --python soft_modes.py -- shapes rig.npz --out tail.glb     the rest mesh with one shape key per mode
+blender -b scene.blend --python soft_modes.py -- shapes rig.npz --object Tail --out tail.glb     one shape key per mode on that
+  mesh (a .blend name saves a copy instead); without --object, on a bare copy of the simulated mesh
 
 A clip .npz holds `verts` (frames, vertices, 3) in world space, `base` (frames, 4, 4) the bone or object the soft part
 hangs on (rotation and position, no scale), `fps`, and for `shapes` `faces` (n, 3). Gravity is -z unless `gravity` (3,) says otherwise.
@@ -18,15 +19,16 @@ Each shape gets one damped spring, pushed by what the bone feels: gravity in its
 velocity and turning speed as a kick, so a landing keeps its timing. The first two shapes also bend the others by their
 squares (a tail that swings gets shorter); squares stop growing at the largest swing seen in training.
 
-Error left on motions it was not trained on, against a finite-element simulation: 19 to 34 % for a walk and a hard landing
-on three shapes, where the best single jiggle bone left 67 % or more and a tuned four-bone spring chain 80 % or more.
+Error left, against a finite-element simulation: 18 to 32 % for a walk and a hard landing on three shapes, where a jiggle
+bone with the best weights and its own gain on each axis left 33 to 100 %.
 Not for: touching things (nothing here knows about contact), or turning fast against the part's own swing. Turning at 0.4 of
-the slowest spring (in rad/s) was fine (24 %), at 0.7 and above it left 73 %; `check` says so in `past_training`.
+the slowest spring (in rad/s) was fine (24 %), at 0.7 and above it left 65 to 78 %; `check` says so in `past_training`.
 """
 import argparse
 import json
 import os
 import sys
+import zipfile
 
 import numpy as np
 
@@ -65,14 +67,30 @@ def spring(u, hz, zeta, h):
     return out
 
 
-def load(path):
-    z = np.load(path, allow_pickle=False)
-    miss = [k for k in ("verts", "base", "fps") if k not in z.files]
+def unpack(path, need, what):
+    try:
+        with np.load(path, allow_pickle=False) as f:
+            z = {k: f[k] for k in f.files}
+    except (zipfile.BadZipFile, EOFError, AttributeError, TypeError, ValueError) as ex:
+        raise ValueError(f"{path}: not a readable .npz ({ex})") from None
+    miss = [k for k in need if k not in z]
     if miss:
-        raise ValueError(f"{path}: no {', '.join(miss)} in it")
-    V, B, fps = z["verts"].astype(float), z["base"].astype(float), float(z["fps"])
-    if V.ndim != 3 or V.shape[2] != 3 or not V.shape[1] or B.shape != (len(V), 4, 4):
-        raise ValueError(f"{path}: verts must be (frames, vertices, 3) and base (frames, 4, 4); got {V.shape} and {B.shape}")
+        raise ValueError(f"{path}: not a {what}, no {', '.join(miss)} in it")
+    return z
+
+
+def read_rig(path):
+    return unpack(path, ("rest", "shapes", "hz", "zeta", "push", "square", "u0", "gravity"), "rig from `fit`")
+
+
+def read_clip(path):
+    """A clip, checked: every number finite, the base a plain rotation and position."""
+    z = unpack(path, ("verts", "base", "fps"), "clip")
+    if z["fps"].size != 1:
+        raise ValueError(f"{path}: fps must be one number")
+    V, B, fps = z["verts"].astype(float), z["base"].astype(float), float(z["fps"].reshape(()))
+    if V.ndim != 3 or V.shape[2] != 3 or V.shape[1] < 4 or B.shape != (len(V), 4, 4):
+        raise ValueError(f"{path}: verts must be (frames, 4 or more vertices, 3) and base (frames, 4, 4); got {V.shape} and {B.shape}")
     if len(V) < 10 or not (np.isfinite(B).all() and np.isfinite(fps) and fps > 0):
         raise ValueError(f"{path}: needs 10 frames or more, a finite base and fps above 0")
     if not np.isfinite(V).all():
@@ -81,16 +99,60 @@ def load(path):
     R = B[:, :3, :3]
     if np.abs(np.einsum("tji,tjk->tik", R, R) - np.eye(3)).max() > 1e-3 or (np.linalg.det(R) < 0).any():
         raise ValueError(f"{path}: base holds scale, shear or mirroring; give rotation and position only")
+    g = z["gravity"].astype(float) if "gravity" in z else np.array([0, 0, -G])
+    F = z["faces"] if "faces" in z else np.zeros((0, 3), int)
+    if g.shape != (3,) or not np.isfinite(g).all():
+        raise ValueError(f"{path}: gravity must be 3 finite numbers")
+    if F.ndim != 2 or F.shape[1] != 3 or (F.size and (F.min() < 0 or F.max() >= V.shape[1])):
+        raise ValueError(f"{path}: faces must be (n, 3) vertex numbers")
+    if "pin" in z and z["pin"].shape != (V.shape[1],):
+        raise ValueError(f"{path}: pin must have one number per vertex")
+    z.update(verts=V, base=B, fps=fps, gravity=g, faces=F)
+    return z
+
+
+def load(path):
+    z = read_clip(path)
+    V, B, R, fps = z["verts"], z["base"], z["base"][:, :3, :3], z["fps"]
     loc = np.einsum("tji,tvj->tvi", R, V - B[:, None, :3, 3])
-    u, turn = drive(B, fps, z["gravity"] if "gravity" in z.files else (0, 0, -G))
+    u, turn = drive(B, fps, z["gravity"])
     return dict(loc=loc, u=u, turn=float(turn.max()), fps=fps,
-                faces=z["faces"] if "faces" in z.files else np.zeros((0, 3), int))
+                faces=z["faces"], gravity=z["gravity"], to_object=z.get("to_object", np.eye(3)))
 
 
 def squares(y, lead):
     y = np.clip(y[:, :lead], -1, 1)
     i, j = np.triu_indices(y.shape[1])
     return y[:, i] * y[:, j]
+
+
+def untangle(us, Q, P, lead, fps):
+    """Principal components mix two swings of like size (an ear bending both ways), and a mix follows no spring. Turn the
+    leading pair, and the pairs behind them, to the angle at which single springs leave least. Turning inside these groups
+    changes neither what the shapes span nor what the squares can say, so one table of leftovers per grid point serves every angle."""
+    k = Q.shape[1]
+    H, Z = (a.ravel() for a in np.meshgrid(np.geomspace(min(0.4, fps / 10), fps / 2.5, 70), np.geomspace(0.02, 0.9, 9), indexing="ij"))
+    sq = squares(Q / np.maximum(np.abs(Q).max(0), 1e-30), lead)
+    Y, E = np.concatenate([spring(u, H, Z, 1 / fps) for u in us]), np.empty((len(H), k, k))
+    for g in range(len(H)):
+        A = np.concatenate([Y[:, g], sq], 1)
+        A = A / (np.sqrt((A ** 2).mean(0)) + 1e-12)
+        L = Q - A @ np.linalg.solve(A.T @ A + 1e-3 * len(Q) * np.eye(A.shape[1]), A.T @ Q)
+        E[g] = L.T @ L
+    T, th = np.eye(k), np.radians(np.arange(0, 90, 1.0))
+    pairs = [(a, b) for grp in (range(min(lead, k)), range(lead, k)) for a in grp for b in grp if a < b]
+    for _ in range(3):
+        for i, j in pairs:
+            c, s = np.cos(th), np.sin(th)
+            a, b, x = E[:, i, i][:, None], E[:, j, j][:, None], E[:, i, j][:, None]
+            cost = (c * c * a + 2 * c * s * x + s * s * b).min(0) + (s * s * a - 2 * c * s * x + c * c * b).min(0)
+            m = int(cost.argmin())
+            if cost[m] < 0.98 * cost[0]:
+                J = np.eye(k)
+                J[i, i] = J[j, j] = c[m]
+                J[j, i], J[i, j] = s[m], -s[m]
+                T, E = T @ J, J.T @ E @ J
+    return Q @ T, P @ T
 
 
 def fit_springs(us, q, lead, fps):
@@ -128,8 +190,8 @@ def fit_springs(us, q, lead, fps):
 def fit(paths, modes=8, lead=2, drop=0.6):
     clips = [load(p) for p in paths]
     fps, n = clips[0]["fps"], clips[0]["loc"].shape[1]
-    if any(c["fps"] != fps or c["loc"].shape[1] != n for c in clips):
-        raise ValueError("the clips differ in fps or vertex count")
+    if any(c["fps"] != fps or c["loc"].shape[1] != n or np.abs(c["gravity"] - clips[0]["gravity"]).max() > 1e-6 for c in clips):
+        raise ValueError("the clips differ in fps, vertex count or gravity")
     X = np.concatenate([c["loc"] for c in clips])
     rest, u0 = X[0].copy(), clips[0]["u"][0, 0].copy()  # gravity's sag is already in the rest shape
     D, us = (X - rest).reshape(len(X), -1), []
@@ -139,6 +201,8 @@ def fit(paths, modes=8, lead=2, drop=0.6):
         us.append(u)
     if np.abs(D).max() < 1e-9:
         raise ValueError("nothing moves against the bone in these clips")
+    if max(np.abs(c["u"][1]).max() for c in clips) < 1e-6:
+        raise ValueError("the bone never moves in these clips, so there is no push to learn from")
     first = clips[0]["loc"][:4]
     if rms(first[3] - first[0]) > 0.05 * rms(D.reshape(X.shape)) and np.abs(clips[0]["u"][1, :4]).max() < 1e-3:
         raise ValueError(f"{paths[0]}: the part is still moving while its bone stands still; start the clip after it has settled")
@@ -146,11 +210,12 @@ def fit(paths, modes=8, lead=2, drop=0.6):
     order = np.argsort(lam)[::-1][:modes]
     order = order[lam[order] > 1e-10 * lam.max()]
     P = (D.T @ W[:, order]) / np.sqrt(lam[order])
-    q = D @ P
+    lead = min(lead, P.shape[1])
+    q, P = untangle(us, D @ P, P, lead, fps)
+    share = (q ** 2).sum(0) / lam[lam > 0].sum()
     peak = np.abs(q).max(0)
     P, q = P * peak, q / peak  # a weight of 1 is the largest swing seen in training
-    lead = min(lead, q.shape[1])
-    got = [g for g in fit_springs(us, q, lead, fps)]
+    got = fit_springs(us, q, lead, fps)
     keep = [m for m, g in enumerate(got) if g[0] < drop]
     if not keep or keep[0] > 0:
         raise ValueError(f"the largest shape does not follow a spring (misfit {got[0][0]:.2f} of 1): is `base` the bone the part hangs on, "
@@ -163,7 +228,7 @@ def fit(paths, modes=8, lead=2, drop=0.6):
     U = np.concatenate([u.transpose(1, 0, 2) for u in us])
     rig = dict(rest=rest, faces=clips[0]["faces"], shapes=P.T.reshape(len(order), -1, 3)[keep], hz=np.array([got[m][1] for m in keep]),
                 zeta=np.array([got[m][2] for m in keep]), push=push, square=np.array([got[m][3][6:] for m in keep]).reshape(len(keep), -1),
-                lead=lead, u0=u0, fps=fps, misfit=np.array([got[m][0] for m in keep]), share=lam[order][keep] / lam[lam > 0].sum(),
+                lead=lead, u0=u0, fps=fps, misfit=np.array([got[m][0] for m in keep]), share=share[keep], gravity=clips[0]["gravity"], to_object=clips[0]["to_object"],
                 seen=np.abs(U[:, 1]).max(0),
                swing=np.linalg.norm(D.reshape(X.shape), axis=2).max() / max(np.linalg.norm(np.ptp(rest, 0)), 1e-12))
     rig["replay"] = np.array([rms(c["loc"] - rest - np.tensordot(play(rig, c["u"], fps), rig["shapes"], 1)) / max(rms(c["loc"] - rest), 1e-12) for c in clips])
@@ -208,10 +273,10 @@ def bake(a):
     import bpy
     sc, dg = bpy.context.scene, bpy.context.evaluated_depsgraph_get()
     ob, base = bpy.data.objects.get(a.object), bpy.data.objects.get(a.base)
-    if ob is None or base is None or (a.bone and (base.type != "ARMATURE" or a.bone not in base.pose.bones)):
-        raise ValueError(f"no such object or bone: {a.object}, {a.base}, {a.bone}")
+    if ob is None or ob.type != "MESH" or base is None or (a.bone and (base.type != "ARMATURE" or a.bone not in base.pose.bones)):
+        raise ValueError(f"no such mesh, base object or bone: {a.object}, {a.base}, {a.bone}")
     start, end = a.start if a.start is not None else sc.frame_start, a.end if a.end is not None else sc.frame_end
-    V, M, F = [], [], None
+    V, M, F, to_object = [], [], None, None
     for f in range(sc.frame_start, end + 1):  # physics needs every frame in order
         sc.frame_set(f)
         ev = ob.evaluated_get(dg)
@@ -227,6 +292,7 @@ def bake(a):
             B[:3, :3], B[:3, 3] = np.array(rot.to_matrix()), np.array(loc)
             M.append(B)
             if F is None:
+                to_object = np.linalg.inv(mw[:3, :3]) @ B[:3, :3]
                 me.calc_loop_triangles()
                 F = np.array([t.vertices[:] for t in me.loop_triangles])
         ev.to_mesh_clear()
@@ -236,34 +302,51 @@ def bake(a):
     for v in ob.data.vertices if g else ():
         pin[v.index] = max([e.weight for e in v.groups if e.group == g.index], default=0)
     extra = dict(pin=pin) if g and len(pin) == len(V[0]) else {}
-    np.savez_compressed(a.out, **extra, verts=np.array(V), base=np.array(M), faces=F, fps=sc.render.fps / sc.render.fps_base, gravity=np.array(sc.gravity))
+    np.savez_compressed(a.out, **extra, to_object=to_object, verts=np.array(V), base=np.array(M), faces=F, fps=sc.render.fps / sc.render.fps_base, gravity=np.array(sc.gravity))
     return dict(out=a.out, frames=len(V), vertices=len(V[0]), pinned=int((pin > 0.5).sum()) if extra else 0)
 
 
 def shapes(a):
     import bpy
-    rig = dict(np.load(a.rig))
-    if not len(rig["faces"]):
-        raise ValueError("the clips had no faces, so there is no mesh to write")
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    me = bpy.data.meshes.new(a.name)
-    me.from_pydata(rig["rest"].tolist(), [], rig["faces"].tolist())
-    ob = bpy.data.objects.new(a.name, me)
-    bpy.context.collection.objects.link(ob)
-    ob.shape_key_add(name="Basis", from_mix=False)
-    for m, S in enumerate(rig["shapes"]):
+    rig = read_rig(a.rig)
+    if a.object:  # onto the real mesh of the open file, with its UVs, materials and skin
+        ob = bpy.data.objects.get(a.object)
+        if ob is None or ob.type != "MESH" or len(ob.data.vertices) != len(rig["rest"]):
+            raise ValueError(f"{a.object}: not a mesh of this file with the rig's {len(rig['rest'])} vertices")
+        if ob.data.shape_keys is None:
+            ob.shape_key_add(name="Basis", from_mix=False)
+        co = np.empty(len(ob.data.vertices) * 3, np.float32)
+        ob.data.shape_keys.reference_key.data.foreach_get("co", co)
+        base, move = co.reshape(-1, 3), rig["shapes"] @ rig["to_object"].T
+        for k in [k for k in ob.data.shape_keys.key_blocks if k.name.startswith("soft_")]:
+            ob.shape_key_remove(k)
+    else:
+        if not len(rig["faces"]):
+            raise ValueError("the clips had no faces, so there is no mesh to write")
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        me = bpy.data.meshes.new(a.name)
+        me.from_pydata(rig["rest"].tolist(), [], rig["faces"].tolist())
+        ob = bpy.data.objects.new(a.name, me)
+        bpy.context.collection.objects.link(ob)
+        ob.shape_key_add(name="Basis", from_mix=False)
+        base, move = rig["rest"], rig["shapes"]
+    for m, S in enumerate(move):
         k = ob.shape_key_add(name=f"soft_{m:02d}", from_mix=False)
-        k.data.foreach_set("co", (rig["rest"] + S).astype(np.float32).ravel())
+        k.data.foreach_set("co", (base + S).astype(np.float32).ravel())
         k.slider_min, k.slider_max, k.value = -10, 10, 0
-    ob.select_set(True)
-    bpy.context.view_layer.objects.active = ob
-    bpy.ops.export_scene.gltf(filepath=a.out, export_format="GLB", use_selection=True, export_morph=True, export_morph_normal=True)
+    if a.out.lower().endswith(".blend"):
+        bpy.ops.wm.save_as_mainfile(filepath=a.out, copy=True)
+    else:
+        for o in bpy.data.objects:
+            o.select_set(o in (ob, ob.parent, ob.find_armature()))
+        bpy.context.view_layer.objects.active = ob
+        bpy.ops.export_scene.gltf(filepath=a.out, export_format="GLB", use_selection=True, export_morph=True, export_morph_normal=True)
     return dict(out=a.out, bytes=os.path.getsize(a.out), vertices=len(rig["rest"]), shape_keys=len(rig["shapes"]))
 
 
 def as_json(rig):
     r = lambda x: np.round(np.asarray(x, float), 8).tolist()
-    return dict(channels=CHANNELS, up="z", rest_push=r(rig["u0"]), lead=int(rig["lead"]),
+    return dict(channels=CHANNELS, gravity=r(rig["gravity"]), rest_push=r(rig["u0"]), lead=int(rig["lead"]),
                 modes=[dict(name=f"soft_{m:02d}", hz=r(rig["hz"][m]), damping=r(rig["zeta"][m]), push=r(rig["push"][m]), square=r(rig["square"][m]))
                        for m in range(len(rig["hz"]))])
 
@@ -276,10 +359,12 @@ def main(argv):
     f = sub.add_parser("fit"); f.add_argument("clips", nargs="+"); f.add_argument("--out", required=True); f.add_argument("--modes", type=int, default=8)
     c = sub.add_parser("check"); c.add_argument("rig"); c.add_argument("clips", nargs="+")
     j = sub.add_parser("json"); j.add_argument("rig"); j.add_argument("--out", required=True)
-    s = sub.add_parser("shapes"); s.add_argument("rig"); s.add_argument("--out", required=True); s.add_argument("--name", default="Soft")
+    s = sub.add_parser("shapes"); s.add_argument("rig"); s.add_argument("--out", required=True); s.add_argument("--name", default="Soft"); s.add_argument("--object", help="add the shape keys to this mesh of the open .blend")
     a = ap.parse_args(argv)
     if getattr(a, "out", None):
         a.out = os.path.abspath(a.out)
+        if a.cmd in ("bake", "fit") and not a.out.lower().endswith(".npz"):
+            a.out += ".npz"
     try:
         if a.cmd == "fit":
             if a.modes < 1:
@@ -294,17 +379,23 @@ def main(argv):
                 notes.append("the part swings through more than 0.6 of its own size: springs follow a wobble, not a part that falls over; make it stiffer or train gentler")
             if rig["replay"].max() > 0.45:
                 notes.append("over 45 % of the training swing is still wrong: this simulation does not move like a few springs")
+            if rig["misfit"][:2].max() > 0.13:
+                notes.append(f"a leading shape follows its spring badly (misfit {rig['misfit'][:2].max():.2f}): expect errors well above error_on_training on new motions")
             res["warnings"] = notes
         elif a.cmd == "check":
-            rig = dict(np.load(a.rig))
+            rig = read_rig(a.rig)
             res = dict(clips=[check(rig, p) for p in a.clips])
         elif a.cmd == "json":
+            text = json.dumps(as_json(read_rig(a.rig)), indent=1)
             with open(a.out, "w", encoding="utf-8", newline="\n") as fh:
-                json.dump(as_json(dict(np.load(a.rig))), fh, indent=1)
+                fh.write(text)
             res = dict(out=a.out)
         else:
             res = (bake if a.cmd == "bake" else shapes)(a)
-    except (ValueError, OSError, KeyError) as ex:
+    except ImportError as ex:
+        print(json.dumps(dict(ok=False, error=f"{ex}: `bake` and `shapes` run inside Blender (blender -b file.blend --python soft_modes.py -- {a.cmd} ...)")))
+        return 1
+    except (ValueError, OSError, KeyError, np.linalg.LinAlgError) as ex:
         print(json.dumps(dict(ok=False, error=str(ex))))
         return 1
     print(json.dumps(dict(ok=True, **res)))

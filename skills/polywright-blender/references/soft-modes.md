@@ -10,40 +10,47 @@ CPU per part, plus the blend shapes themselves on the GPU.
 
 | Part | Take |
 |---|---|
-| Squat and springy: jelly, belly, hump, ear, cushion, antenna | this. 19 to 34 % of the swing left wrong on motions it never saw; the best single jiggle bone left 67 % or more |
-| Long and floppy: tail, tentacle | this for walks and landings (33 %; a tuned four-bone spring chain left 80 %). Not for fast turns (73 to 88 %) |
+| Squat and springy: jelly, belly, hump, ear, cushion, antenna | this. 19 to 32 % of the swing left wrong for a walk and a hard landing; a jiggle bone left 33 to 98 % |
+| Long and floppy: tail, tentacle | this for walks and landings (18 to 25 %; a tuned four-bone spring chain left 80 % or more). Not for fast turns (65 to 78 %) |
 | Falls over, folds, swings through more than 0.6 of its size | a bone chain or a live simulation |
 | Must react to touch: pressed, squeezed, lying on something | live physics. These springs know the bone's motion and nothing else |
-| Small, far away or cheap | one jiggle bone |
+| Small, far away, or only ever walking | one jiggle bone may do: with its own gain on each axis it left 33 to 48 % on squat parts for a walk |
 
-Measured on three shapes against the simulation itself, as RMS vertex error over the RMS swing of the part held stiff.
-**Turning speed is the limit to check first**: turning at 0.4 of the slowest spring's rate (2 pi x Hz, in rad/s) was fine, at 0.7 it failed.
+Measured against the simulation itself, as RMS vertex error over the RMS swing of the part held stiff. The jiggle bone is a strong one:
+best frequency, best weight per vertex, its own gain on each axis.
+**Turning speed is the limit to check first**: turning at 0.4 of the slowest spring's rate (2 pi x Hz, in rad/s) was fine, at 0.7 it failed (a squat block: 71 %).
 
 ## Steps
 
 Put the vertices that stick to the bone into a vertex group `pin` with weight 1. The mesh must be closed. Remove physics from the part.
 
 1. Animate the bone (or an empty) for training, 60 fps, 4 to 6 s a clip. Clip A: smooth random sways on all six axes. Clip B: straight
-   dashes between random poses, about three a second, so every axis gets hard stops. Without clip B the
-   block's hard landing came out at 2.4 times the error of no wobble (0.34 with it) and the dome's at 0.66 (0.28); `check` flags such kicks. A part that only ever sways can do without clip B: walks came out slightly better. Start each clip upright and still. Make a third clip of real game motion, for the check only.
+   dashes between random poses, about three a second, so every axis gets hard stops. For a part of 0.2 to 0.8 m, 0.2 m and 15 degrees
+   either way did; `check` names an axis on which the game pushes harder. Without clip B the
+   block's hard landing came out at 2.4 times the error of no wobble (0.32 with it) and the dome's at 0.66 (0.26); `check` flags such kicks. A part that only ever sways can do without clip B: walks came out slightly better. Start each clip upright and still. Make a third clip of real game motion, for the check only.
 2. `blender -b scene.blend --python scripts/soft_modes.py -- bake --object Tail --base Rig --bone tail_01 --out a.npz`
+   (leave `--bone` out when the base is an empty or any other object).
 3. `python scripts/soft_sim.py a.npz --out a-sim.npz --young 50000` (needs scipy). Aim for `largest_swing_of_size` 0.1 to 0.4;
    change `--young` until it is there. Another simulator is fine: write its vertices to the same `.npz` (`verts`, `base`, `fps`, `faces`).
 4. `python scripts/soft_modes.py fit a-sim.npz b-sim.npz --out rig.npz`, then `check rig.npz game-sim.npz`. Read `error` and
    `past_training`. `shapes_alone` is the error with perfect springs: when it is high add `--modes`, when it is low more shapes will not help.
-5. `blender -b --python scripts/soft_modes.py -- shapes rig.npz --out tail.glb` and `python scripts/soft_modes.py json rig.npz --out rig.json`
+5. `blender -b scene.blend --python scripts/soft_modes.py -- shapes rig.npz --object Tail --out tail.glb` puts the shapes on the real mesh
+   as shape keys and keeps its UVs, materials and skin (`--out copy.blend` saves the file instead of exporting). The first training frame must be the
+   rest pose. Without `--object` it writes a bare mesh in the bone's frame. Then `python scripts/soft_modes.py json rig.npz --out rig.json`
 
 ## Playing it
 
-**Unity**: [SoftModes.cs](SoftModes.cs) on the object with the `SkinnedMeshRenderer`, parented to the bone; give it `rig.json` and set `full`
-to `Mesh.GetBlendShapeFrameWeight(0, 0)` (1 for a glTFast import, 100 for FBX). Weights go below 0 and above 1: leave Player Settings >
-Clamp BlendShapes off (its default). Checked in Unity 6000.6 with glTFast 6.14: same weights as Python, no axis mirrored. An FBX import has
+**Unity**: [SoftModes.cs](SoftModes.cs) on the object with the `SkinnedMeshRenderer`. Its `frame` is what moves the part. For a skinned character
+from a glTF export, make an empty under the bone with local rotation (90, 0, 0) and give it that: the bone's own axes are not Blender's.
+For a bare mesh written without `--object`, put the mesh under such an empty and leave `frame` empty. Give it `rig.json` and set `full` to
+`Mesh.GetBlendShapeFrameWeight(0, 0)` (1 for a glTFast import, 100 for FBX). Weights go below 0 and above 1: leave Player Settings >
+Clamp BlendShapes off (its default). Checked in Unity 6000.6 with glTFast 6.14: same weights as Python, shapes and frame exact on a skinned mesh and a bare one. An FBX import has
 other axes; change the three `Put` lines. Call `Teleported()` after a cut or a respawn, or the jump becomes one huge kick.
 
 **Anything else** (three.js, Godot, Unreal): port the class `SoftSprings`; it has no Unity types. Per frame, in the rig's space (right-handed,
 z up), it needs the rotation, the position and the time step. For each spring, with `o = 2 pi hz`:
 
-- steady push: gravity turned into the bone's frame, less `rest_push`, times `push[0..2]`
+- steady push: the `gravity` of the rig turned into the bone's frame, less `rest_push`, times `push[0..2]`
 - kick: minus the change of the bone's velocity (`push[0..2]`) plus the change of its turning speed (`push[3..5]`), both in the
   previous frame's axes, times `o * o`, added to the spring's speed before the step. Smearing it over the frame shifts a landing by half a frame
 - then the exact damped step, and last the squares of the first `lead` springs, each held to -1..1, times `square`

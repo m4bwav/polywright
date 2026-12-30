@@ -6,7 +6,8 @@ python soft_sim.py clip.npz --out sim.npz [--young 50000] [--cells 12] [--densit
 clip.npz comes from `soft_modes.py bake` of the animated, NOT simulated part, with a vertex group `pin` on the vertices
 that stick to the bone. The mesh must be closed. It is filled with a lattice of tetrahedra (corotated linear elastic,
 implicit Euler) and the mesh rides in the lattice. Needs scipy, so run it with a normal Python, not inside Blender.
---young is the stiffness in pascal: 2e4 wobbles like jelly, 5e4 like firm flesh, 5e5 like rubber, for a part 0.2 to 0.8 m long.
+--young is the stiffness in pascal. How far a part swings goes with length squared over stiffness, so there is no value for a
+material: start at 5e4 for a squat part of 0.2 m, ten times that for a long thin one, and adjust until `largest_swing_of_size` is 0.1 to 0.4.
 """
 import argparse
 import json
@@ -15,6 +16,8 @@ import sys
 import time
 
 import numpy as np
+
+from soft_modes import read_clip
 
 TETS = np.array([(0, 1, 3, 7), (0, 1, 5, 7), (0, 2, 3, 7), (0, 2, 6, 7), (0, 4, 5, 7), (0, 4, 6, 7)])  # corners xyz as bits 4 2 1
 
@@ -108,12 +111,15 @@ class Body:
 def simulate(z, young=5e4, cells=12, density=1000.0, damping=0.004, steps=4, nu=0.45, settle=1.5):
     import scipy.sparse as sp
     import scipy.sparse.linalg as spl
-    V, B, fps = z["verts"].astype(float), z["base"].astype(float), float(z["fps"])
-    g = np.asarray(z["gravity"] if "gravity" in z else (0, 0, -9.81), float)
+    V, B, fps, g = z["verts"], z["base"], z["fps"], z["gravity"]
     if "pin" not in z or not (z["pin"] > 0.5).any():
         raise ValueError("no pinned vertices: give the part a vertex group `pin` before `bake`")
     if not len(z["faces"]):
         raise ValueError("the clip has no faces")
+    e = np.sort(z["faces"][:, [[0, 1], [1, 2], [2, 0]]].reshape(-1, 2), 1)
+    n = np.unique(e, axis=0, return_counts=True)[1]
+    if (n != 2).any():
+        raise ValueError(f"the mesh is not closed: {int((n != 2).sum())} edges do not have exactly two triangles; fill holes and merge doubled vertices")
     R0, p0 = B[0, :3, :3], B[0, :3, 3]
     rest = (V[0] - p0) @ R0
     X, t, vt, vw, fixed = lattice(rest, z["faces"], z["pin"] > 0.5, cells)
@@ -158,18 +164,19 @@ def main(argv):
     try:
         if not (a.young > 0 and a.density > 0 and a.damping >= 0 and a.steps >= 1 and 2 <= a.cells <= 60):
             raise ValueError("--young and --density must be above 0, --damping 0 or more, --steps 1 or more, --cells 2 to 60")
-        z, t0 = dict(np.load(a.clip, allow_pickle=False)), time.time()
+        z, t0 = read_clip(a.clip), time.time()
         V, n = simulate(z, a.young, a.cells, a.density, a.damping, a.steps)
         swing = V - np.einsum("tij,tvj->tvi", z["base"][:, :3, :3], np.einsum("vj,jk->vk", V[0] - z["base"][0, :3, 3], z["base"][0, :3, :3])[None].repeat(len(V), 0)) - z["base"][:, None, :3, 3]
         z["verts"] = V.astype(np.float32)
-        np.savez_compressed(os.path.abspath(a.out), **z)
+        a.out = os.path.abspath(a.out if a.out.lower().endswith(".npz") else a.out + ".npz")
+        np.savez_compressed(a.out, **z)
         size = float(np.linalg.norm(np.ptp(V[0], 0)))
-        print(json.dumps(dict(ok=True, out=os.path.abspath(a.out), frames=len(V), tetrahedra=n, ms_per_frame=round((time.time() - t0) * 1000 / len(V), 1),
+        print(json.dumps(dict(ok=True, out=a.out, frames=len(V), tetrahedra=n, ms_per_frame=round((time.time() - t0) * 1000 / len(V), 1),
                               largest_swing_of_size=round(float(np.linalg.norm(swing, axis=2).max()) / size, 3))))
     except ImportError as ex:
         print(json.dumps(dict(ok=False, error=f"{ex}: soft_sim.py needs scipy (pip install scipy)")))
         return 1
-    except (ValueError, OSError, KeyError) as ex:
+    except (ValueError, OSError, KeyError, np.linalg.LinAlgError) as ex:
         print(json.dumps(dict(ok=False, error=str(ex))))
         return 1
     return 0

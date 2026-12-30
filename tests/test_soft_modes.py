@@ -43,14 +43,14 @@ def pose(T, seed, fps=60.0):
     return B
 
 
-def fake(path, seed, T=240, fps=60.0, **more):
+def fake(path, seed, T=240, fps=60.0, gain=200, **more):
     """A part that really is two springs: 3 Hz sideways, 5 Hz along x."""
     X = np.random.default_rng(0).uniform(0, .2, (30, 3))
     B = pose(T, seed)
     u = S.drive(B, fps)[0].copy()
     u[0] -= u[0, 0].copy()
     a = S.spring(u, 3.0, .1, 1 / fps)[:, 1] / 100
-    b = S.spring(u, 5.0, .2, 1 / fps)[:, 0] / 200
+    b = S.spring(u, 5.0, .2, 1 / fps)[:, 0] / gain
     loc = X + a[:, None, None] * X[:, 2:3] * [0, 5, 0] + b[:, None, None] * X[:, 2:3] * [5, 0, 0]
     V = np.einsum("tij,tvj->tvi", B[:, :3, :3], loc) + B[:, None, :3, 3]
     np.savez(path, **{**dict(verts=V, base=B, fps=fps, faces=np.array([[0, 1, 2], [3, 4, 5]])), **more})
@@ -96,6 +96,33 @@ class SoftModes(unittest.TestCase):
             self.assertAlmostEqual(got, want, delta=.15)
         c = cli("soft_modes.py", "check", self.p("rig.npz"), self.p("3.npz"))[1]["clips"][0]
         self.assertLess(c["error"], .06)
+
+    def test_two_swings_of_like_size_are_told_apart(self):
+        turn = np.array([[np.cos(.7), -np.sin(.7), 0], [np.sin(.7), np.cos(.7), 0], [0, 0, 1]])
+        rng = np.random.default_rng(3)
+        us, a = [np.stack([np.zeros((400, 6)), rng.normal(0, 1, (400, 6)) * (rng.random((400, 6)) < .05)])], []
+        for hz, ch in ((3.1, 1), (4.1, 0)):
+            y = S.spring(us[0], hz, .05, 1 / 60)[:, ch]
+            a.append(y / np.sqrt((y ** 2).sum()))
+        Q, P = S.untangle(us, np.stack(a, 1) @ turn[:2, :2], np.eye(2), 2, 60.0)
+        for m in range(2):  # each column is one of the two swings again, not a mix
+            self.assertGreater(max(abs(Q[:, m] @ x) for x in a), .995)
+        self.assertLess(np.abs(P.T @ P - np.eye(2)).max(), 1e-9)
+
+    def test_gravity_reaches_the_engine_and_a_bad_rig_spares_the_old_json(self):
+        fake(self.p("g.npz"), 1, gravity=np.array([0, -9.81, 0]))
+        cli("soft_modes.py", "fit", self.p("g.npz"), "--out", self.p("rig"))  # .npz is added
+        out = self.p("rig.json")
+        self.assertTrue(cli("soft_modes.py", "json", self.p("rig.npz"), "--out", out)[1]["ok"])
+        with open(out, encoding="utf-8") as fh:
+            keep = fh.read()
+        self.assertEqual(json.loads(keep)["gravity"], [0, -9.81, 0])
+        self.assertEqual(cli("soft_modes.py", "json", self.p("g.npz"), "--out", out)[0], 1)
+        with open(self.p("empty.npz"), "wb"):
+            pass
+        self.assertIn("not a readable", cli("soft_modes.py", "json", self.p("empty.npz"), "--out", out)[1]["error"])
+        with open(out, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), keep)
 
     def test_a_steady_push_settles_on_its_value_at_any_frame_rate(self):
         for h in (1 / 30, 1 / 240):
@@ -160,6 +187,10 @@ class SoftModes(unittest.TestCase):
         self.assertLess(stiff["largest_swing_of_size"], r["largest_swing_of_size"] / 5)
         self.assertEqual(cli("soft_sim.py", self.p("box.npz"), "--out", self.p("x.npz"), "--young", "0")[0], 1)
         z = dict(a)
+        np.savez(self.p("open.npz"), **{**z, "faces": z["faces"][:-1]})
+        self.assertIn("not closed", cli("soft_sim.py", self.p("open.npz"), "--out", self.p("x.npz"))[1]["error"])
+        np.savez(self.p("back.npz"), **{**z, "fps": -60.0})
+        self.assertEqual(cli("soft_sim.py", self.p("back.npz"), "--out", self.p("x.npz"))[0], 1)
         del z["pin"]
         np.savez(self.p("nopin.npz"), **z)
         self.assertIn("pin", cli("soft_sim.py", self.p("nopin.npz"), "--out", self.p("x.npz"))[1]["error"])
