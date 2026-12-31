@@ -52,7 +52,7 @@ for f, z in ((1, 0.0), (1 + fps, 1.0)):              # one rise over one second
     assert o.keyframe_insert("location", index=2, frame=f)   # returns False on failure, does not raise
 ad = o.animation_data
 fc = anim_utils.action_get_channelbag_for_slot(ad.action, ad.action_slot).fcurves.find("location", index=2)
-fc.modifiers.new("CYCLES")                           # repeat the rise forever
+fc.modifiers.new("CYCLES")                           # repeat the rise forever; what travels (a walk) needs mode_after = "REPEAT_OFFSET"
 n = fc.modifiers.new("NOISE"); n.strength = 0.5
 n.use_restricted_range = True; n.frame_start, n.frame_end = 3 * fps, 4 * fps   # shake in second 3 only
 plain = fc.evaluate(1 + fps // 2)

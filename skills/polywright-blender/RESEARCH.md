@@ -46,6 +46,13 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-blender-research.md).
 
+### R-20261231-4 · 2026-12-31 · Feet that stay put, one element per layer, dead EEVEE names
+- Books: Sam Brubaker, *Realizing 3D Animation in Blender* (2024; ch. 8); Sammie Crowder, *Shading, Lighting, and Rendering with Blender EEVEE* (2022; ch. 4, 9, 12); Michelangelo Manrique, *Blender for Animation and Film-Based Production* (2015; nothing taken). Tried in 5.2.1.
+- Crowd figures (`pw.py crowd`): ankles within 5 mm of the ground slid 8.17 m on 7.80 m of march, 13.02 on 12.00 (advance), 28.14 on 29.99 (charge). With feet placed first and the hip moved over them: 0.13, 0.16, 0.31. Coming to a stand moved a joint at 167 m/s for one frame, now 7. Not tried: whether a video model driven by the depth pass shows the difference.
+- Layers, mean difference in 255 to a single render (ball behind a pillar on a floor): the text in the scenes file has the numbers; stage excluded instead of holdout 1.0 in Cycles.
+- EEVEE volume range: at 32, 64 and 128 samples the same error with 0.1 to 100 m as with the smoke's own depth, so the book's advice to tighten it is dead.
+- Magnitude: 0.3
+
 ### R-20261231-3 · 2026-12-31 · Simulation Zone without a window
 - Book: Siemen Lens, *Procedural 3D Modeling Using Geometry Nodes in Blender*, 2nd ed. (2025; ch. 13 to 21, for Blender 4.5), tried in 5.2.1 with a point emitter.
 - Points at frame 40: 80 after a jump, 880 when the range starts at 30, 1,920 stepped from 1 or baked, also after saving and opening again. `simulation_nodes_cache_calculate_to_frame` returned PASS_THROUGH in the background and helped nothing. With Delta Time the lowest point after 1.5 s is at -0.96 with 24 frames a second and -1.00 with 48, but twice as many points are born.

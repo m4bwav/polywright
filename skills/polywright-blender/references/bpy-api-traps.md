@@ -34,6 +34,9 @@ says otherwise. The developer docs sat behind a browser check that day; these co
 | Old | 5.2 |
 |---|---|
 | `BLENDER_EEVEE_NEXT` | `BLENDER_EEVEE` (engines: BLENDER_EEVEE, BLENDER_WORKBENCH, CYCLES) |
+| `eevee.use_bloom`, `use_ssr`, `use_gtao`, `use_soft_shadows`, `shadow_cascade_size`, `use_motion_blur`, light `use_contact_shadow` | gone with the first EEVEE: Glare node in the compositor; `use_raytracing`; nothing; nothing; `render.use_motion_blur`; nothing |
+| material `shadow_method`; `blend_method = "CLIP"` or `"OPAQUE"` | gone; silently becomes HASHED: use `surface_render_method` (`DITHERED`, `BLENDED`) and cut the alpha with a Math node |
+| `eevee.volumetric_start`, `volumetric_end` | still there, but changed nothing on a smoke cube at 8 to 60 m, with `use_volume_custom_range` too; `volumetric_samples` and `volumetric_tile_size` do |
 | `scene.display.shading.show_shadow` | `show_shadows` (learned 2026-10-11: AttributeError otherwise) |
 | `render.opengl`, `view3d.view_all`, `screen.screenshot` headless | fail: no viewport; render with a camera and frame from bounds |
 | Workbench cavity on a model in millimetres | `scene.display.matcap_ssao_distance` is in scene units: scale it to the model (about 4% of its radius) |

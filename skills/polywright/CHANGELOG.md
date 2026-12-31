@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `C-YYYYMMDD-n · date · summary`, then `because:`, `files:` and what changed.
 
+### C-20261231-1 · 2026-12-31 · Crowd figures walk on their feet (1.13.0)
+- because: R-20261231-4 of polywright-blender (Brubaker, *Realizing 3D Animation in Blender*, ch. 8: the curve of a planted foot is flat)
+- files: `scripts/pw_bpy.py` (`crowd_gait`, `crowd_pose`), `references/crowd-blockouts.md` (Actions)
+- What: feet are placed first and the hip moves over them, where legs used to swing by a sine; a rank that halts takes a quarter of a second.
+
 ### C-20261227-1 · 2026-12-27 · Paint that turns: open bays, prompt words, hidden backs (1.8.3)
 - What: `references/pictures-from-models.md`: a third painting for the inside of an open bay, words that paint blotches or stray parts, and a look at the middle of the turn.
 - Why: a rocket with a cargo bay and sliding doors showed all three faults in its first round; a second round without them came out clean.

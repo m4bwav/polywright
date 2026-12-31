@@ -123,6 +123,14 @@ assert near > far > 0.0, (near, far)
 print("[pw] ok passes", files, "near %.2f far %.2f" % (near, far))
 ```
 
+### One figure or effect on a layer of its own
+
+To repaint, retime or replace one element: two view layers with `film_transparent`, then `A + B * (1 - A.alpha)` in linear light. On its own
+layer the element's collection is plain and every other one a holdout (`view_layer.layer_collection.children[name].holdout = True`),
+so what stands in front cuts it. On the other layer the element is `indirect_only`, not excluded: its shadow and bounce stay. Against
+the picture in one go: 0.3 of 255 on average (noise alone 0.25), 3.1 with the element excluded, 11 without a holdout; EEVEE 0.2 and 1.9.
+Render both layers with one engine: Cycles over EEVEE left 4 (after Crowder, *Shading, Lighting, and Rendering with Blender EEVEE*, ch. 12).
+
 ## Clay without touching materials
 
 A view layer's material override draws every object with one material, so a clay or a flat pass needs no

@@ -1823,17 +1823,49 @@ def crowd_stab_spear(fig, t, hand, level):
     return None
 
 
+def crowd_gait(stride, cycle):
+    """(hip height above the resting ankles, {side: ankle (x, z)}) at `cycle` step cycles, in metres of a figure 1.62 m
+    tall. A foot on the ground goes back exactly as fast as the body goes forward, so it stays where it was put down;
+    a stride longer than the legs reach is a run, with both feet off the ground in between. stride 0: steps on the spot."""
+    def reach(x):
+        return math.sqrt(0.918 ** 2 - x * x)
+
+    on = min(0.6, 1.0 / stride) if stride else 0.6  # share of the cycle a foot is down
+    step = stride * on                              # it lands 0.4 of this ahead of the hip and leaves 0.6 behind it
+    heel, lift = step / 9, min(0.25, 0.03 + 0.025 * stride * stride)
+    feet = {}
+    for side, ahead in (("r", 0.0), ("l", 0.5)):
+        u = (cycle - 0.25 + ahead) % 1.0  # a foot lands when its leg is furthest forward
+        if u < on:  # the heel comes up over the last part of the step
+            r = max(0.0, u / on - 0.6) / 0.4
+            feet[side] = (0.4 * step - stride * u, heel * r * r * (3 - 2 * r))
+        else:
+            w = math.pi * (u - on) / (1 - on)
+            feet[side] = (-step * (0.1 + 0.5 * math.cos(w)), heel * (1 + math.cos(w)) / 2 + lift * math.sin(w))
+    hip, v = min(reach(0.4 * step), heel + reach(0.6 * step)), (cycle - 0.25) % 0.5
+    if on > 0.5:  # a walk: low on both feet, high over one
+        hip += min(0.06, max(0.0, 0.905 - hip)) * math.sin(math.pi * max(0.0, (v - on + 0.5) / (1 - on))) ** 2
+    elif v < on:  # a run: the knee gives under the weight, then a small arc through the air
+        hip -= 0.04 * math.sin(math.pi * v / on)
+    else:
+        hip += 2.4 * (v - on) * (0.5 - v)
+    return hip, feet
+
+
 def crowd_pose(fig, t):
     """World matrices of each part and the 18 OpenPose joints of one figure at time t (seconds)."""
     cad, speed, amp, lean = CROWD_ACTIONS[fig["action"]]
     wall_t, fall = t, crowd_fall(fig, t)
     if fig.get("hit") is not None:  # struck: it stops where the spear caught it
         t = min(t, fig["hit"])
-    t = max(0.0, t - fig["delay"])
+    moving = t - fig["delay"]
+    t = max(0.0, moving)
     travel = speed * fig["speed"] * t
     stopped = fig["stop"] is not None and travel >= fig["stop"]
+    halt = 0.0
     if stopped:  # a clash rank that reached its line: small steps, lean in, spear thrusts
-        travel, amp, lean = fig["stop"], 0.08, 0.12
+        halt = min(1.0, (t - fig["stop"] / (speed * fig["speed"])) / 0.25)  # a quarter of a second to come to a stand
+        travel, amp, lean = fig["stop"], amp + (0.08 - amp) * halt, lean + (0.12 - lean) * halt
     phase = fig["phase"] + 2 * math.pi * cad * fig["speed"] * t
     sw = amp * math.sin(phase)
     yaw = Matrix.Rotation(fig["yaw"], 4, "Z")
@@ -1845,17 +1877,24 @@ def crowd_pose(fig, t):
         return Matrix.Rotation(a, 3, "Y")
 
     down = Vector((0, 0, -1))
+    hip_z, feet = crowd_gait(speed / (cad * s) if cad else 0.0, phase / (2 * math.pi))
+    if halt or not cad:
+        z1, spot = crowd_gait(0.0, phase / (2 * math.pi)) if cad else (0.918, {"r": (0.0, 0.0), "l": (0.0, 0.0)})
+        k = halt if cad else 1.0
+        hip_z, feet = hip_z + (z1 - hip_z) * k, {i: tuple(a + (b - a) * k for a, b in zip(feet[i], spot[i])) for i in feet}
+    still = 1.0 - min(1.0, max(0.0, moving) / 0.2)  # who waits, or was struck in mid-stride, has a foot on the ground
+    if fig.get("hit") is not None:
+        still = max(still, min(1.0, max(0.0, wall_t - fig["hit"]) / 0.2))
+    ground = still * min(z for _, z in feet.values())
     L = {}  # joints relative to the hip centre, metres, before scale
-    for side, sgn, ang in (("r", -1, sw), ("l", 1, -sw)):
-        hip = Vector((0, 0.1 * sgn, 0))
-        knee_bend = 0.15 + amp * 0.9 * max(0.0, math.cos(phase + (0 if sgn < 0 else math.pi)))
-        thigh, shin = Ry(-ang) @ down, Ry(-ang + knee_bend) @ down
-        L[side + "hip"], L[side + "knee"] = hip, hip + thigh * 0.46
-        L[side + "ankle"] = L[side + "knee"] + shin * 0.46
-        L[side + "thigh_d"], L[side + "shin_d"] = thigh, shin
+    for side, sgn in (("r", -1), ("l", 1)):
+        hip, (x, z) = Vector((0, 0.1 * sgn, 0)), feet[side]
+        knee, ankle = ik(hip, Vector((x, 0.1 * sgn, z - hip_z)), 0.46, 0.46, Vector((1, 0, 0)))
+        L[side + "hip"], L[side + "knee"], L[side + "ankle"] = hip, knee, ankle
+        L[side + "thigh_d"], L[side + "shin_d"] = knee - hip, ankle - knee
     L["neck"] = Rt @ Vector((0, 0, 0.55))
     L["head"] = L["neck"] + Rt @ Vector((0, 0, 0.15))
-    thrust = 0.35 * math.sin(phase * 2.2) if stopped else 0.0
+    thrust = 0.35 * halt * math.sin(phase * 2.2)
     for side, sgn in (("r", -1), ("l", 1)):
         sh = Rt @ Vector((0, 0.22 * sgn, 0.48))
         if side == "r" and "spear" in fig["kit"]:  # spear hand: forearm forward
@@ -1868,7 +1907,7 @@ def crowd_pose(fig, t):
         L[side + "sh"], L[side + "up_d"], L[side + "fo_d"] = sh, up_d, fo_d
         L[side + "elbow"] = sh + up_d * 0.30
         L[side + "wrist"] = L[side + "elbow"] + fo_d * 0.30
-    lift = 0.06 - min(L["rankle"].z, L["lankle"].z)  # the lower foot stays on the ground
+    lift = 0.06 + hip_z - ground  # an ankle at rest stands 6 cm above the ground
     base = (Matrix.Translation(root) @ yaw @ Matrix.Rotation(fall, 4, "Y") @ Matrix.Diagonal((s, s, s, 1.0))
             @ Matrix.Translation((0, 0, lift)))
     parts = {"torso": base @ Rt.to_4x4(), "head": base @ Matrix.Translation(L["head"])}
