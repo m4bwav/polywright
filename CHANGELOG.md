@@ -2,6 +2,11 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.11.0 (2026-12-31)
+
+- `pw.py inspect --skin` names the bones that drag a far part of the body along, such as one leg the foot of the other, and faces that join two far bones. Automatic rigs from generators do that with weights that are otherwise legal. It is a hint in `look` and changes neither `ok` nor the exit code. Capes and robes show up too.
+- `pw.py skin-fix --drop-far BONES` cuts such parts loose from the bones you name.
+
 ## 1.9.0 (2026-12-30)
 
 - Soft parts that wobble in a game (polywright-blender): `soft_sim.py` simulates a tail, ear or blob with finite elements, `soft_modes.py`
