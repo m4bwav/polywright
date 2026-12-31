@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.12.0 (2026-12-31)
+
+- polywright-blender: recipes for a cable between moving things (`cable-sim`) and for lettering or a panel on a curved surface (`wrap-detail`). `rigidbody-bake` is now a pile that stays up, with plain keys for an export, and says which collision shapes throw a pile apart.
+- polywright-blender: three silent traps of Blender 5.2: one tight spot shrinks every bevel of an object, the volume step rate does nothing unless `volume_biased` is on, and Resample Curve stretches the step.
 ## 1.11.0 (2026-12-31)
 
 - `pw.py inspect --skin` names the bones that drag a far part of the body along, such as one leg the foot of the other, and faces that join two far bones. Automatic rigs from generators do that with weights that are otherwise legal. It is a hint in `look` and changes neither `ok` nor the exit code. Capes and robes show up too.

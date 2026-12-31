@@ -40,6 +40,9 @@ says otherwise. The developer docs sat behind a browser check that day; these co
 | `import bgl` | removed; `gpu` module |
 | `image_settings.file_format = "OPEN_EXR_MULTILAYER"` straight away | set `image_settings.media_type = "MULTI_LAYER_IMAGE"` first; then `OPEN_EXR_MULTILAYER` is the only format allowed (the plain-image list no longer has it; caught by the recipe test 2026-10-11) |
 
+Fog in Cycles 5.x: `scene.cycles.volume_biased` is off, and `volume_step_rate` then does nothing. Turned on, a fog cube had
+a third of the noise at 16 samples and was several times faster (R-20261231-2).
+
 Headless render times on a small scene (RTX 5060 Ti): Workbench about 1 s, EEVEE about 10 s on first run
 (shader compile), Cycles OptiX about 2 s.
 
@@ -76,6 +79,7 @@ Modifier inputs in 5.2: `mod.properties.inputs.Socket_2.value = 4.0` works; `mod
 TypeError; `mod.properties.inputs.Socket_2 = x` is read-only. Find identifiers with
 `node_group.interface.new_socket(...).identifier` or by listing `mod.properties.inputs`. Node type ids change
 between versions: introspect `bpy.types` rather than recall.
+Resample Curve by length fits whole steps: 0.225 on 4.9 m gives 0.2333. Where the step is the design (bricks, rungs), sample the curve at index times step.
 
 ## Modifiers and operators
 
@@ -86,6 +90,9 @@ between versions: introspect `bpy.types` rather than recall.
   everything (learned 2026-10-11 on a terrain block).
 - Solidify with `use_even_offset=True` makes long spikes at sharp corners (Blender issue 110057): use even
   offset off, `thickness_clamp=1.0`, `offset=-1` for printing.
+- Bevel with Clamp Overlap (`use_clamp_overlap`, on by default) shrinks every bevel of the object to its tightest spot, and says nothing:
+  one pair of edges 1 mm apart turned 30 mm into 1 mm, on a separate cube in the same object too. Doubled vertices bevel by 0. Merge by
+  distance first, then measure the width you got (R-20261231-2).
 - Voxel remesh memory grows with (size / voxel)^3: scale to the final size before choosing the voxel; never
   remesh at scene scale.
 - glTF and STL imports split vertices per face; topology checks must weld coincident positions first (pw.py
