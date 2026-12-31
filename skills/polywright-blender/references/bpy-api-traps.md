@@ -79,6 +79,13 @@ Modifier inputs in 5.2: `mod.properties.inputs.Socket_2.value = 4.0` works; `mod
 TypeError; `mod.properties.inputs.Socket_2 = x` is read-only. Find identifiers with
 `node_group.interface.new_socket(...).identifier` or by listing `mod.properties.inputs`. Node type ids change
 between versions: introspect `bpy.types` rather than recall.
+After evaluating, read `mod.node_warnings`: that is the only place where Geometry Proximity says that it ignores instances (it returns 0; put
+Realize Instances before it). `modifier_apply` fails on a tree that returns only instances. Geometry made in the tree does not get the
+object's material: use Set Material.
+Simulation Zone (`sim_in.pair_with_output(sim_out)`): a jump to frame 40 gives the state of frame 1 without a warning, and a range that starts at 30
+starts the simulation at 30. Bake before a single frame, a range or `render_lots.py`: `bpy.ops.object.simulation_nodes_cache_bake(selected=False)`
+under `temp_override(object=o, active_object=o, selected_objects=[o], selected_editable_objects=[o])`; it works headless and is saved in the `.blend`.
+Multiply speeds by the zone's Delta Time, and what is born per frame too. A loop inside one frame is the Repeat Zone (R-20261231-3).
 Resample Curve by length fits whole steps: 0.225 on 4.9 m gives 0.2333. Where the step is the design (bricks, rungs), sample the curve at index times step.
 
 ## Modifiers and operators

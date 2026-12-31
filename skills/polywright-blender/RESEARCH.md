@@ -46,6 +46,12 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-blender-research.md).
 
+### R-20261231-3 · 2026-12-31 · Simulation Zone without a window
+- Book: Siemen Lens, *Procedural 3D Modeling Using Geometry Nodes in Blender*, 2nd ed. (2025; ch. 13 to 21, for Blender 4.5), tried in 5.2.1 with a point emitter.
+- Points at frame 40: 80 after a jump, 880 when the range starts at 30, 1,920 stepped from 1 or baked, also after saving and opening again. `simulation_nodes_cache_calculate_to_frame` returned PASS_THROUGH in the background and helped nothing. With Delta Time the lowest point after 1.5 s is at -0.96 with 24 frames a second and -1.00 with 48, but twice as many points are born.
+- Proximity to a cube 4.5 m away: 0.000 while it is an instance, 4.500 realized. Instances on a ball, angle to the surface normal: 93 degrees in the median with yaw only and with the raw normal, 2.5 with the `Rotation` output (Align Rotation to Vector the same).
+- Magnitude: 0.2
+
 ### R-20261231-2 · 2026-12-31 · Five rules from two Blender books, tried in Blender 5.2.1
 - Books: Michael Bridges, *Blender 5 Best Practices* (2026; ch. 1, 9, 10); Jan van den Hemel, *Blender Secrets: Modeling, Booleans, Low Poly, Cables and Pipes* (2025; p. 122-124, 320-322, 463-514).
 - Piles: ten touching crates, moved after 60 frames in crate sizes. 30 cm: BOX 0.00, hull 0.01, hull with `use_margin` at the default 0.04 14, MESH 112 (margin off as well), with 200 substeps and 50 iterations 3,560. 3 cm: 23 with 10 substeps, 0.005 with 60. Drums, bricks and L shapes gave the same order. MESH bricks with margin 0.001 and 3 mm between them: 0.01. `rigidbody.bake_to_keyframes` fails its poll in the background.
