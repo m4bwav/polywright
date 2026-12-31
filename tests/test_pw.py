@@ -2210,6 +2210,7 @@ from test_toon_light import ToonLight  # noqa: E402,F401  toon_light tests run h
 from test_render_lots import Folder, Lots, Plan  # noqa: E402,F401  render_lots tests run here too
 from test_temporal_clean import TemporalClean  # noqa: E402,F401  temporal_clean tests run here too
 from test_soft_modes import SoftModes  # noqa: E402,F401  soft_modes and soft_sim tests run here too
+from test_scanprep import TestPick, TestPose, TestTurn, TestTurntable, TestVideo  # noqa: E402,F401  scanprep tests run here too
 
 
 

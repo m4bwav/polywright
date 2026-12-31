@@ -41,10 +41,39 @@ SIFT matcher fail to start. (Learned on a Windows 11 machine, 2026-09.)
 
 - Exposure, focus and white balance locked; f/8 to f/11; ISO low; sharp beats many.
 - 60 to 80% overlap; circles at two or three heights; move the camera, never pivot in place.
-- Turntable: mask the background or the reconstruction locks onto it.
+- Turntable: a sharp background wins the matching. Blur it, or let COLMAP drop what stands still (next section).
 - Shiny or dark: cross-polarised light (polariser on the lights and the lens), or matte spray (where allowed).
 - Scale: a scale bar or two coded targets at a measured distance; check a second distance afterwards.
 - Outdoors: overcast is best; no wind for plants; no people walking through.
+
+## From a video, and small things on a turntable
+
+`scripts/scanprep.py` of this skill (standard library; ffmpeg, COLMAP) picks the frames and, when the mapper fails, the cameras:
+
+    python scanprep.py frames scan.mp4 --out images --window 12
+    colmap feature_extractor --database_path scan.db --image_path images --ImageReader.single_camera 1 --ImageReader.camera_model SIMPLE_RADIAL
+    colmap exhaustive_matcher --database_path scan.db --TwoViewGeometry.filter_stationary_matches 1
+    colmap mapper --database_path scan.db --image_path images --output_path sparse
+    python scanprep.py turn scan.mp4
+    python scanprep.py turntable scan.db --images images --turn 480 --out model
+
+- `frames` keeps the sharpest frame of each window, by ffmpeg's `blurdetect`. In six simulated videos with noise the frame it kept was blurred by
+  0.29 px on average, the middle frame of the window by 1.53 px, the best frame there was by 0.18 px. Variance of the Laplacian, the usual
+  measure, takes noise for detail: 1.63 px, no better than chance. Sharper frames give a sharper texture; they did not help
+  COLMAP place more cameras (next points).
+- `filter_stationary_matches` is for a camera on a stand with the object turning: the still background matches best of all, and
+  without the filter COLMAP finds a camera that never moved. Leave it out when you walk round the object.
+- Look at the mapper first. When it places every picture, use its model: it measures the lens too. When it leaves
+  pictures out, `turntable` puts all of them on a circle and searches the height angle, direction, aim and focal length
+  that fit the matches. It needs a steady turntable, a fixed camera, and the frames of one full turn. `turn`
+  finds that number in a video of a little more than one turn (exact in six of six simulated videos); 2 % off turned the cameras by 2 to 3 degrees.
+- On 16 rendered turntable videos, 40 pictures each, this many of the 640 cameras stood within 3 degrees of the truth: 345 from every sixth
+  frame, 338 from the sharpest, 378 with the filter as well, all 640 with `turntable`. Its cameras were 0.01 to 0.6 degrees off in 14
+  of the videos, 1.0 and 2.3 in the other two; in those two the mapper had placed everything and was closer (0.2 and 0.1).
+- `ok: false` means that no circle fits clearly. Then the model is wrong: do not go on with it.
+- Tested on rendered objects with simulated shake, focus drift, noise and H.264, not on a real turntable. The article the method
+  comes from ([barradeau.com](https://barradeau.com/blog/?p=1405)) used it on a toy microscope; it also found that strong denoising
+  removes the detail the matching needs, and that marbles and shiny things on a plain ground failed.
 
 ## Failure modes
 
