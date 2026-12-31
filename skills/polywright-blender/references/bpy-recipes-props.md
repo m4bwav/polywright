@@ -79,6 +79,54 @@ print("[pw] ok prop parts", sorted(o.name for o in sc.objects), "tip direction",
 Check it from more than a true side view: mirror-image parts sit exactly behind each other there, so a reviewer
 sees one wing where there are two. Raise the side camera 10 to 15 degrees for the sheet (L-005).
 
+## Lettering or a panel on a curved surface
+
+Shrinkwrap on the part itself flattens it: raised letters keep a height of 0. This cuts the part into strips and sets
+every vertex on the surface below it plus its own height along the smooth normal: 0.0400 of 0.04 kept on a ball, a saddle and
+bumps. Without the strips the middle of a long edge sinks to 0.013 (after van den Hemel, *Blender Secrets*, p. 320 to 322, who binds
+the part to a shrinkwrapped grid; that gets caught on the far side of a ball). It works straight down, so slopes stretch
+the part: a label over the whole width of a can gained 27% in area. For that, bend it with a Curve modifier instead.
+
+```python
+# recipe: wrap-detail
+import bpy, bmesh, math
+from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
+from mathutils.interpolate import poly_3d_calc
+def lay_on(part, target, step):
+    """Part: scale applied, lying face up with its foot at local z 0, over the target. It is laid on it straight down."""
+    assert part.matrix_world.to_3x3().col[2].normalized().z > 0.5, "the part must lie face up"
+    bm = bmesh.new(); bm.from_mesh(part.data); there, back = part.matrix_world, part.matrix_world.inverted()
+    for axis in (0, 1):                                            # slices: a long edge cannot follow a curve
+        lo, hi = (f(v.co[axis] for v in bm.verts) for f in (min, max))
+        for k in range(1, math.ceil((hi - lo) / step)):
+            at, n = Vector(), Vector(); at[axis], n[axis] = lo + k * step, 1
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=at, plane_no=n)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    me = target.evaluated_get(bpy.context.evaluated_depsgraph_get()).data  # with its modifiers: Subsurf moves the surface
+    co = [target.matrix_world @ v.co for v in me.vertices]
+    turn = target.matrix_world.to_3x3().inverted().transposed(); up = [(turn @ v.normal).normalized() for v in me.vertices]
+    tree = BVHTree.FromPolygons(co, [p.vertices for p in me.polygons]); top = max(c.z for c in co) + 1
+    for v in bm.verts:
+        p = there @ v.co; hit, _, face, _ = tree.ray_cast((p.x, p.y, top), (0, 0, -1))
+        assert hit, "the part reaches over the edge of the target"
+        ids = me.polygons[face].vertices; w = poly_3d_calc([co[i] for i in ids], hit)
+        n = sum((up[i] * x for i, x in zip(ids, w)), Vector()).normalized()  # the smooth normal
+        if (turn @ me.polygons[face].normal).z < 0: n.negate()     # a target with flipped normals would swallow the part
+        v.co = back @ (hit + n * v.co.z)
+    bm.to_mesh(part.data); bm.free(); part.data.update()
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=1.2, rotation=(0.5, 0.3, 0)); ball = bpy.context.active_object
+bpy.ops.object.text_add(location=(0.1, 0, 2)); bpy.context.active_object.data.body = "AB7"
+cu = bpy.context.active_object.data; cu.size, cu.extrude, cu.align_x, cu.align_y = 0.5, 0.02, "CENTER", "CENTER"
+bpy.ops.object.convert(target="MESH"); sign = bpy.context.active_object
+sign.data.transform(Matrix.Translation((0, 0, 0.02)))                  # foot at 0, top at 0.04
+lay_on(sign, ball, 0.03)
+high = [(sign.matrix_world @ v.co).length - 1.2 for v in sign.data.vertices]
+assert abs(max(high) - 0.04) < 0.003 and min(high) > -0.003, (min(high), max(high))  # letters keep their 0.04
+print("[pw] ok lettering %.4f to %.4f over the ball, %d vertices" % (min(high), max(high), len(high)))
+```
+
 ## Soil that gives way round objects
 
 A thin curved thing (leaf, twig, coin, cloth) put on uneven ground with its origin on the surface is part buried;

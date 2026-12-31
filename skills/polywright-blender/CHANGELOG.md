@@ -4,6 +4,10 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261231-1 · 2026-12-31 · Piles that stay up, cables, parts on curved surfaces
+- because: R-20261231-2 and R-20261231-3 (three books, each rule measured first)
+- files: references/bpy-recipes-physics.md (recipe `rigidbody-bake` now a pile with plain keys for export; new `cable-sim`), references/bpy-recipes-props.md (new `wrap-detail`), references/bpy-api-traps.md (Bevel clamp, fog step rate, Resample Curve, Simulation Zone, `node_warnings`), references/bpy-recipes-scenes.md (scatter on a slope), SKILL.md step 4 (two mentions)
+
 ### C-20261230-1 · 2026-12-30 · Soft parts: simulate once, play back with springs
 - because: R-20261230-1 (harvest of a Reddit post on finite elements plus a reduced model in Unity; idea only, code written fresh)
 - files: scripts/soft_modes.py, scripts/soft_sim.py, references/soft-modes.md, references/SoftModes.cs (all new), SKILL.md step 4, tests/test_soft_modes.py (repo root)
