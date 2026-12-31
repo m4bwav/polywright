@@ -960,7 +960,11 @@ def skin_report(path, max_influences=4, tol=0.01):
         res["problems"].append("%d verts have weights not summing to 1: normalize in Blender" % res["bad_sum"])
     if res["problems"]:
         res["ok"] = False
-    res["pulls"] = got = skin_pulls(js, bin_)
+    try:
+        res["pulls"] = got = skin_pulls(js, bin_)
+    except (struct.error, LookupError, ValueError, OverflowError) as e:  # a damaged file still gets the counts above
+        res["pulls"], res["look"] = None, "far-away weights not looked for, the file is damaged: %s" % e
+        return res
     if got["pairs"]:
         p = got["pairs"][0]
         res["look"] = ("%d verts follow a bone far from their own: turning %s by 60 degrees moves part of %s by %.1f%% of the "
@@ -973,9 +977,10 @@ def skin_report(path, max_influences=4, tol=0.01):
                        "onto a hip or leg onto leg it stretches with any weights: cut those faces, or make the model with a "
                        "gap (A-pose)."
                        % (got["fused_faces"], *p["bones"])).strip()
-    if got["prims_not_read"]:
-        res["look"] = (res.get("look", "") + " %d meshes are compressed, so far-away weights were not looked for: pw.py "
-                       "convert first." % got["prims_not_read"]).strip()
+    if got["prims_not_read"] or res["verts"] > res["unweighted"] and not got["read"]:
+        res["look"] = (res.get("look", "") + " %d of %d meshes are compressed, sparse or in no scene, so far-away weights were "
+                       "not looked for: pw.py convert first." % (got["prims_not_read"] or res["skinned_prims"],
+                                                                 res["skinned_prims"])).strip()
     res["next"] = ("pw.py render posed views, or load in the engine and play a walk cycle; reroll the rigger "
                    "(--seed) or weight-paint the listed faults")
     return res
@@ -1101,7 +1106,7 @@ def skin_pulls(js, bin_, hops=4, share=0.005, reach_share=0.1, cuts=None):
     size = max((b - a for a, b in zip(lo, hi)), default=0.0) if verts else 0.0
     pairs, cloth = {}, 0
     for moved, a, top, x, q, vertex, branch in hits:
-        if moved < share * size and not (moved >= 0.001 * size and moved >= reach_share * reach.get(a, math.inf)):
+        if size < 1e-6 or moved < share * size and not (moved >= 0.001 * size and moved >= reach_share * reach.get(a, math.inf)):
             continue
         if cloth_pair(a, top):
             cloth += 1  # strands side by side share weight on purpose
@@ -1176,6 +1181,7 @@ def skin_fix(path, out, max_influences=4, drop=None, drop_far=None):
     far = {}
     if drop_far is not None:
         skin_pulls(js, data, cuts=far)
+        pullers = sorted({bone for bone, _ in far.values()})
         far = {v: branch for v, (bone, branch) in far.items() if re.search(drop_far, bone)}
     plans, dropped = [], []
     for s in skins:
@@ -1284,6 +1290,9 @@ def skin_fix(path, out, max_influences=4, drop=None, drop_far=None):
                                                "problems", "look") if k in check}}
     res["next"] = "pw.py render posed views or play a clip in the engine beside the source" + (
         "; unweighted verts need weight paint" if check.get("unweighted") else "")
+    if drop_far is not None and not far:
+        res["look"] = "nothing cut loose: --drop-far %r names none of the bones that drag a far part (%s)" % (
+            drop_far, ", ".join(pullers[:12]) or "there are none")
     return res
 
 

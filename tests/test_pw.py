@@ -2459,7 +2459,29 @@ class SkinPullsTest(unittest.TestCase):
         got = pw.skin_pulls(js, b)
         self.assertEqual((got["read"], got["prims_not_read"], got["size"], got["pairs"]), (0, 1, 0.0, []))
         pw._glb_write(self.f, js, b)
-        self.assertIn("1 meshes are compressed", pw.skin_report(self.f)["look"])
+        self.assertIn("1 of 1 meshes are compressed", pw.skin_report(self.f)["look"])
+        _legs_glb(self.f, self.BODY)
+        js, b = pw._glb_read(self.f)
+        js["scenes"][0]["nodes"] = [0]  # the mesh stands in no scene
+        pw._glb_write(self.f, js, b)
+        self.assertIn("in no scene", pw.skin_report(self.f)["look"])
+
+    def test_a_damaged_file_keeps_its_verdict(self):
+        def scene(js): js["scene"] = 7
+        def joint(js): js["skins"][0]["joints"][3] = 9999
+        def cut(js): js["accessors"][0]["count"] = 10 ** 6
+        for harm in (scene, joint, cut):
+            _legs_glb(self.f, self.BODY)
+            js, b = pw._glb_read(self.f)
+            harm(js)
+            pw._glb_write(self.f, js, b)
+            r = pw.skin_report(self.f)
+            self.assertEqual((r["ok"], r["verts"], r["pulls"]), (True, 9, None), harm.__name__)
+            self.assertIn("damaged", r["look"])
+
+    def test_a_model_without_size(self):
+        got, look = self.pulls([((0, 0, 0), {6: .5, 2: .5})] * 3, body=[])
+        self.assertEqual((got["pairs"], got["size"], look), ([], 0.0, ""))
 
     def test_the_cut(self):
         _legs_glb(self.f, self.BODY + [((-.09, 0, z), {6: .9, 2: .1}) for z in (0, .01, .02)])
@@ -2470,6 +2492,7 @@ class SkinPullsTest(unittest.TestCase):
         self.assertEqual(rows[9:], [{6: 1.0}] * 3)
         self.assertEqual(rows[:9], [w for _, w in self.BODY])
         self.assertEqual(pw.skin_fix(self.f, out, drop_far=r"\.R$")["verts_cut_loose"], 0)  # only what the named bones drag
+        self.assertIn("names none of the bones that drag a far part (thigh.L)", pw.skin_fix(self.f, out, drop_far="Spine")["look"])
         self.assertEqual(pw.skin_fix(self.f, out)["verts_cut_loose"], 0)
         p = subprocess.run([sys.executable, pw.__file__, "skin-fix", self.f, "--out", out, "--drop-far", "thigh"], capture_output=True, text=True)
         self.assertEqual(json.loads(p.stdout)["verts_cut_loose"], 3)
