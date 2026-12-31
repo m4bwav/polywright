@@ -4,6 +4,10 @@ Changes to [SKILL.md](SKILL.md) and companions, newest first, citing [RESEARCH.m
 
 Entry: `### C-YYYYMMDD-n · date · summary`, `because:`, `files:`, one sentence.
 
+### C-20261231-1 · 2026-12-31 · inspect --skin finds what a far-away bone drags along (1.2.0)
+- because: R-20261231-1
+- files: SKILL.md Step 5 (one sentence: the `look` of `inspect --skin`, and `skin-fix --drop-far`). Triggers unchanged, evals not re-run.
+
 ### C-20261208-1 · 2026-12-08 · check --spin for round parts that turn (1.1.0)
 - because: R-20261208-1
 - files: SKILL.md Step 2 (one line: `pw.py check FILE.glb --spin` for wheels and gears).

@@ -2323,6 +2323,158 @@ def _skin_rows(path):
     return js, b, rows
 
 
+LEGS = [("hips", None, (0, .5, 0)), ("thigh.L", 0, (.1, .5, 0)), ("shin.L", 1, (.1, .3, 0)), ("foot.L", 2, (.1, .1, 0)),
+        ("thigh.R", 0, (-.1, .5, 0)), ("shin.R", 4, (-.1, .3, 0)), ("foot.R", 5, (-.1, .1, 0))]
+
+
+def _legs_glb(path, rows, bones=LEGS, joints=None):
+    """A skinned GLB in its rest pose: bones are (name, parent, place), rows are (place, {bone: weight}), every three
+    rows one face, `joints` the nodes in the skin (default all)."""
+    joints = list(range(len(bones))) if joints is None else joints
+    slot = {j: k for k, j in enumerate(joints)}
+    cells = [(list(w.items()) + [(joints[0], 0)] * 4)[:4] for _, w in rows]
+    blobs = [b"".join(struct.pack("<3f", *p) for p, _ in rows),
+             b"".join(struct.pack("<4B", *(slot[j] for j, _ in c)) for c in cells),
+             b"".join(struct.pack("<4f", *(w for _, w in c)) for c in cells),
+             b"".join(struct.pack("<16f", 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, *(-x for x in bones[j][2]), 1) for j in joints)]
+    kinds = [(5126, "VEC3"), (5121, "VEC4"), (5126, "VEC4"), (5126, "MAT4")]
+    accs = [{"bufferView": i, "componentType": c, "count": len(joints) if i == 3 else len(rows), "type": t}
+            for i, (c, t) in enumerate(kinds)]
+    views, off = [], 0
+    for b in blobs:
+        views.append({"buffer": 0, "byteOffset": off, "byteLength": len(b)})
+        off += len(b)
+    nodes = [{"name": n, "translation": [a - b for a, b in zip(at, bones[up][2] if up is not None else (0, 0, 0))],
+              "children": [i for i, x in enumerate(bones) if x[1] == k]} for k, (n, up, at) in enumerate(bones)]
+    nodes.append({"mesh": 0, "skin": 0})
+    js = {"asset": {"version": "2.0"}, "buffers": [{"byteLength": off}], "bufferViews": views, "accessors": accs,
+          "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "JOINTS_0": 1, "WEIGHTS_0": 2}}]}], "nodes": nodes,
+          "skins": [{"joints": joints, "inverseBindMatrices": 3}],
+          "scenes": [{"nodes": [k for k, b in enumerate(bones) if b[1] is None] + [len(bones)]}]}
+    pw._glb_write(path, js, b"".join(blobs))
+
+
+class SkinPullsTest(unittest.TestCase):
+    """inspect --skin: what a far-away bone drags along, and faces grown together (skin_pulls), and the cut in skin-fix."""
+
+    BODY = [((x, y, z), {j: 1}) for j, x, y in ((0, 0, 1), (3, .1, 0), (6, -.1, 0)) for z in (0, .05, .1)]
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.f = os.path.join(self.d, "legs.glb")
+
+    def tearDown(self):
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def pulls(self, rows, body=BODY, **more):
+        _legs_glb(self.f, body + rows, **more)
+        r = pw.skin_report(self.f)
+        self.assertTrue(r["ok"], r["problems"])  # a hint, never a failure
+        return r["pulls"], r.get("look", "")
+
+    def test_a_foot_that_follows_the_other_leg(self):
+        foot = [((-.09, 0, z), {6: .9, 2: .1}) for z in (0, .01, .02)]
+        got, look = self.pulls(foot)
+        # shin.L is .3 above and .19 beside the foot: a turn of 60 degrees moves the point by .1 of that distance
+        self.assertEqual([(p["bone"], p["drags"], p["verts"]) for p in got["pairs"]], [("thigh.L", "foot.R", 3)])
+        self.assertAlmostEqual(got["pairs"][0]["moves"], .1 * math.dist((-.09, 0, .02), (.1, .5, 0)), places=4)
+        self.assertAlmostEqual(got["size"], 1.0, places=4)
+        self.assertEqual((got["read"], got["fused_faces"]), (12, 0))
+        self.assertIn("thigh.L by 60 degrees moves part of foot.R by 5.3%", look)
+
+    def test_blends_beside_the_joint_are_no_drag(self):
+        crotch = [((0, .45, z), {4: .5, 1: .3, 0: .2}) for z in (0, .01, .02)]
+        knee = [((-.1, .3, z), {5: .5, 4: .5}) for z in (0, .01, .02)]
+        got, look = self.pulls(crotch + knee)
+        self.assertEqual((got["pairs"], got["fused_faces"], look), ([], 0, ""))
+
+    def test_a_trace_of_weight_is_left_alone(self):
+        self.assertEqual(self.pulls([((-.09, 0, z), {6: .995, 2: .005}) for z in (0, .01, .02)])[0]["pairs"], [])
+
+    def test_a_small_part_is_measured_by_its_own_size(self):
+        hand = [("hand", None, (0, .5, 0)), ("a1", 0, (0, .505, 0)), ("a2", 1, (0, .52, 0)), ("b1", 0, (.02, .505, 0)), ("b2", 3, (.02, .52, 0))]
+        rows = [((0, .54, z), {2: 1}) for z in (0, .001, .002)] + [((.02, .53, z), {4: .85, 2: .15}) for z in (0, .001, .002)]
+        got, _ = self.pulls(rows + [((0, y, 0), {0: 1}) for y in (-.5, 0, .5)], body=[], bones=hand)
+        self.assertEqual([(p["bone"], p["drags"], p["verts"]) for p in got["pairs"]], [("a2", "b2", 3)])
+        self.assertLess(got["pairs"][0]["of_size"], .005)
+
+    def test_strands_of_cloth_side_by_side(self):
+        bones = [("hips", None, (0, .5, 0))] + [("skirt_%d_%d" % (s, k), 0 if k == 0 else 3 * s + k, (.1 * s, .5 - .2 * k, 0))
+                                                for s in range(2) for k in range(3)]
+        rows = [((.05, 0, z), {3: .5, 6: .5}) for z in (0, .01, .02)]
+        got, _ = self.pulls(rows, bones=bones)
+        self.assertEqual((got["pairs"], got["cloth_strands_left_out"]), ([], 3))
+        across = [((.1 * (z > 0), .1, z), {6 if z else 3: 1}) for z in (0, .01, .02)]  # one face from strand to strand
+        self.assertEqual(self.pulls(across, bones=bones)[0]["fused_faces"], 0)
+
+    def test_helper_bones_are_no_step(self):
+        arm = [("chest", None, (0, .5, 0)), ("upper", 0, (0, .5, 0)), ("upper_twist", 1, (0, .4, 0)), ("upper_twist_0", 2, (0, .4, 0)),
+               ("fore", 1, (0, .2, 0)), ("fore_twist", 4, (0, .1, 0)), ("fore_twist_0", 5, (0, .1, 0))]
+        rows = [((0, .2, z), {3: .5, 6: .5}) for z in (0, .01, .02)]
+        self.assertEqual(self.pulls(rows, bones=arm)[0]["pairs"], [])
+        neck = [("arm", None, (0, .5, 0)), ("neck_twist1", 0, (0, .6, 0)), ("neck_twist2", 1, (0, .7, 0)), ("neck_twist3", 2, (0, .8, 0)),
+                ("head", 3, (0, .9, 0)), ("x", 0, (0, 0, 0)), ("y", 0, (.1, 0, 0))]
+        got, _ = self.pulls([((0, .5, z), {0: .8, 4: .2}) for z in (0, .01, .02)], bones=neck)
+        self.assertEqual([(p["bone"], p["drags"]) for p in got["pairs"]], [("head", "arm")])  # they carry the head, so they count
+
+    def test_a_node_outside_the_skin_is_no_step(self):
+        chain = [("a", None, (0, .5, 0)), ("x", 0, (0, .5, 0)), ("b", 1, (0, .4, 0)), ("y", 2, (0, .4, 0)), ("c", 3, (0, .3, 0)),
+                 ("d", 0, (.1, 0, 0)), ("e", 0, (-.1, 0, 0))]
+        rows = [((0, 0, z), {0: .8, 4: .2}) for z in (0, .01, .02)]
+        body = [((0, 1, z), {0: 1}) for z in (0, .05, .1)]
+        for joints, want in ((None, []), ([0, 2, 4, 5, 6], [])):
+            _legs_glb(self.f, body + rows, bones=chain, joints=joints)
+            self.assertEqual(pw.skin_report(self.f)["pulls"]["pairs"], want)
+        chain[3] = ("y", 2, (0, .35, 0))
+        chain[1] = ("x", 0, (0, .45, 0))
+        _legs_glb(self.f, body + rows, bones=chain)
+        self.assertEqual(len(pw.skin_report(self.f)["pulls"]["pairs"]), 1)
+
+    def test_the_worst_comes_first_and_a_mesh_counts_once(self):
+        rows = [((.09, .3, z), {2: .95, 6: .05}) for z in (0, .01, .02)] + [((-.09, 0, z), {6: 1.6, 2: .4}) for z in (0, .01, .02)]
+        _legs_glb(self.f, self.BODY + rows)
+        got = pw.skin_report(self.f)["pulls"]
+        self.assertEqual([p["drags"] for p in got["pairs"]], ["foot.R", "shin.L"])
+        self.assertEqual((got["pairs"][0]["weight"], got["pairs"][0]["at"], got["size"]), (.2, [-.09, 0, .02], 1.0))  # weights that add up to 2 are shares all the same
+        js, b = pw._glb_read(self.f)
+        js["nodes"].append(dict(js["nodes"][-1]))
+        js["scenes"][0]["nodes"].append(len(js["nodes"]) - 1)
+        self.assertEqual(pw.skin_pulls(js, b)["read"], got["read"])
+
+    def test_a_tenth_of_a_percent_of_the_body_is_nothing(self):
+        toes = [("foot", None, (0, 0, 0)), ("a1", 0, (0, .001, 0)), ("a2", 1, (0, .002, 0)), ("b1", 0, (.001, .001, 0)), ("b2", 3, (.001, .002, 0))]
+        rows = [((0, .003, z), {2: 1}) for z in (0, .0001, .0002)] + [((.001, .002, z), {4: .6, 2: .4}) for z in (0, .0001, .0002)]
+        self.assertEqual(self.pulls(rows, body=[((0, y, 0), {0: 1}) for y in (0, .5, 1)], bones=toes)[0]["pairs"], [])
+
+    def test_faces_that_join_two_feet(self):
+        got, look = self.pulls([((-.1, 0, 0), {6: 1}), ((.1, 0, 0), {3: 1}), ((0, 0, .1), {3: 1})])
+        self.assertEqual((got["fused_faces"], got["fused"]), (1, [{"bones": ["foot.L", "foot.R"], "faces": 1}]))
+        self.assertIn("1 faces join bones far apart", look)
+
+    def test_nothing_to_read(self):
+        _legs_glb(self.f, self.BODY)
+        js, b = pw._glb_read(self.f)
+        for k in range(3):
+            js["accessors"][k].pop("bufferView")
+        got = pw.skin_pulls(js, b)
+        self.assertEqual((got["read"], got["prims_not_read"], got["size"], got["pairs"]), (0, 1, 0.0, []))
+        pw._glb_write(self.f, js, b)
+        self.assertIn("1 meshes are compressed", pw.skin_report(self.f)["look"])
+
+    def test_the_cut(self):
+        _legs_glb(self.f, self.BODY + [((-.09, 0, z), {6: .9, 2: .1}) for z in (0, .01, .02)])
+        out = os.path.join(self.d, "out.glb")
+        r = pw.skin_fix(self.f, out, drop_far=".")
+        self.assertEqual((r["ok"], r["verts_cut_loose"], r["verts_changed"], r["check"].get("look")), (True, 3, 3, None))
+        rows = _skin_rows(out)[2]
+        self.assertEqual(rows[9:], [{6: 1.0}] * 3)
+        self.assertEqual(rows[:9], [w for _, w in self.BODY])
+        self.assertEqual(pw.skin_fix(self.f, out, drop_far=r"\.R$")["verts_cut_loose"], 0)  # only what the named bones drag
+        self.assertEqual(pw.skin_fix(self.f, out)["verts_cut_loose"], 0)
+        p = subprocess.run([sys.executable, pw.__file__, "skin-fix", self.f, "--out", out, "--drop-far", "thigh"], capture_output=True, text=True)
+        self.assertEqual(json.loads(p.stdout)["verts_cut_loose"], 3)
+
+
 class SkinFixTest(unittest.TestCase):
     """skin-fix (harvest nvlabs-soma-x): limit bones per vertex, drop helper joints into their kept ancestor."""
 

@@ -912,7 +912,8 @@ def _glb_accessor(js, bin_, idx):
 
 def skin_report(path, max_influences=4, tol=0.01):
     """Check auto-rig output (UniRig, SkinTokens, Mixamo, AccuRIG) in a glTF: per-vertex influences above
-    max_influences, vertices with no weight, weight sums off 1 by more than tol, root bone offset."""
+    max_influences, vertices with no weight, weight sums off 1 by more than tol, root bone offset, and vertices that
+    follow a far-away bone (`pulls`, a hint to look at, never a failure)."""
     try:
         js, bin_ = _glb_read(path)
     except (OSError, ValueError, KeyError) as e:
@@ -959,9 +960,162 @@ def skin_report(path, max_influences=4, tol=0.01):
         res["problems"].append("%d verts have weights not summing to 1: normalize in Blender" % res["bad_sum"])
     if res["problems"]:
         res["ok"] = False
+    res["pulls"] = got = skin_pulls(js, bin_)
+    if got["pairs"]:
+        p = got["pairs"][0]
+        res["look"] = ("%d verts follow a bone far from their own: turning %s by 60 degrees moves part of %s by %.1f%% of the "
+                       "model's size. Render that pose and look: a leg that drags the other one is a fault of the auto-rig "
+                       "(reroll, or pw.py skin-fix --drop-far BONES), a cape, robe or long hair may be meant, and so is a foot "
+                       "that hangs on the root for IK." % (got["verts"], p["bone"], p["drags"], 100 * p["of_size"]))
+    if got["fused_faces"]:
+        p = got["fused"][0]
+        res["look"] = (res.get("look", "") + " %d faces join bones far apart (%s and %s first). Where that is a hand grown "
+                       "onto a hip or leg onto leg it stretches with any weights: cut those faces, or make the model with a "
+                       "gap (A-pose)."
+                       % (got["fused_faces"], *p["bones"])).strip()
+    if got["prims_not_read"]:
+        res["look"] = (res.get("look", "") + " %d meshes are compressed, so far-away weights were not looked for: pw.py "
+                       "convert first." % got["prims_not_read"]).strip()
     res["next"] = ("pw.py render posed views, or load in the engine and play a walk cycle; reroll the rigger "
                    "(--seed) or weight-paint the listed faults")
     return res
+
+
+HELPER_BONES = re.compile(r"twist|roll(?!er)|share_?bone", re.I)
+CLOTH_BONES = re.compile(r"skirt|cape|cloak|coat|cloth|robe|dress|sleeve|scarf|hair|braid|ribbon|tassel|_sec_", re.I)
+
+
+def skin_pulls(js, bin_, hops=4, share=0.005, reach_share=0.1, cuts=None):
+    """Vertices that a far-away bone drags along (rig books: Kelly ch. 5, Villar ch. 11). Turning a joint by 60 degrees
+    moves a vertex by (its weight on that joint's branch) x (its distance to the joint). Next to a joint that is a blend;
+    `hops` or more bones away from the vertex's strongest bone it is the other leg, or the hip that follows the hand.
+    `cuts`, a dict, is filled with {(JOINTS_0 accessor, vertex): (dragging bone, {skin joints to cut})}."""
+    nodes = js.get("nodes", [])
+    world, _ = _world_matrices(js)
+    up = {c: i for i, n in enumerate(nodes) for c in n.get("children", [])}
+    bones = {j for s in js.get("skins") or [] for j in s.get("joints") or []}
+    carries = set()  # bones with a real bone further out: NeckTwist01 with the head on it is no helper
+    for j in bones:
+        if not HELPER_BONES.search(nodes[j].get("name") or ""):
+            while j in up and up[j] not in carries:
+                j = up[j]
+                carries.add(j)
+    # no step of their own: twist helpers, and a second bone in the place of its parent (Sketchfab writes those)
+    bones -= {j for j in bones if HELPER_BONES.search(nodes[j].get("name") or "") and j not in carries
+              or j in up and j in world and up[j] in world and up[j] in bones and math.dist(
+                  [r[3] for r in world[j][:3]], [r[3] for r in world[up[j]][:3]]) < 1e-6}
+    line, far = {}, {}
+
+    def anc(j):
+        if j not in line:
+            out, seen = [j], {j}
+            while out[-1] in up and up[out[-1]] not in seen:
+                out.append(up[out[-1]])
+                seen.add(out[-1])
+            line[j] = out
+        return line[j]
+
+    def steps(a, b):
+        if (a, b) not in far:
+            pa, pb = anc(a), anc(b)
+            meet = next((x for x in pa if x in pb), None)  # a helper node between two bones is no step
+            path = pa + pb if meet is None else pa[:pa.index(meet)] + pb[:pb.index(meet)] + [meet]
+            far[a, b] = sum(1 for x in path if x in bones or x == meet) - (meet is not None)
+        return far[a, b]
+
+    name = lambda j: nodes[j].get("name") or "joint%d" % j
+    cloth_pair = lambda a, b: CLOTH_BONES.search(name(a)) and CLOTH_BONES.search(name(b))
+    lo, hi, reach, hits, verts, unread = [math.inf] * 3, [-math.inf] * 3, {}, [], 0, 0
+    fused = {}
+    done = set()
+    for i in world:
+        n = nodes[i]
+        if "mesh" not in n or "skin" not in n or (n["mesh"], n["skin"]) in done:
+            continue
+        done.add((n["mesh"], n["skin"]))
+        sk = js["skins"][n["skin"]]
+        joints = sk.get("joints") or []
+        inv = _glb_accessor(js, bin_, sk["inverseBindMatrices"]) if "inverseBindMatrices" in sk else []
+        eye = _node_matrix({})
+        mats = []
+        for k, j in enumerate(joints):
+            m = world.get(j, eye)
+            mats.append(_m_mul(m, [[inv[k][c * 4 + r] for c in range(4)] for r in range(4)]) if k < len(inv) else m)
+        for prim in js["meshes"][n["mesh"]].get("primitives", []):
+            at = prim.get("attributes", {})
+            sets = sorted(k[8:] for k in at if k.startswith("WEIGHTS_") and "JOINTS_" + k[8:] in at)
+            if not sets or "POSITION" not in at:
+                continue
+            pos = _glb_accessor(js, bin_, at["POSITION"])
+            cols = [(_glb_accessor(js, bin_, at["JOINTS_" + s]), _glb_accessor(js, bin_, at["WEIGHTS_" + s])) for s in sets]
+            if not pos or min(len(c) for pair in cols for c in pair) < len(pos):  # compressed: no plain data to read
+                unread += 1
+                continue
+            tops = {}
+            for v, p in enumerate(pos):
+                w = {}
+                for jc, wc in cols:
+                    for j, x in zip(jc[v], wc[v]):
+                        if x > 1e-4 and j < len(joints):
+                            w[j] = w.get(j, 0.0) + x
+                total = sum(w.values())
+                if not total:
+                    continue
+                verts += 1
+                q = [0.0, 0.0, 0.0]
+                for j, x in w.items():
+                    r = _m_apply(mats[j], p)
+                    q = [a + b * x / total for a, b in zip(q, r)]
+                lo, hi = [min(a, b) for a, b in zip(lo, q)], [max(a, b) for a, b in zip(hi, q)]
+                top = tops[v] = joints[max(w, key=w.get)]
+                own = anc(top)
+                for j in own:
+                    m = world.get(j)
+                    if m:
+                        reach[j] = max(reach.get(j, 0.0), math.dist(q, (m[0][3], m[1][3], m[2][3])))
+                if len(w) == 1:
+                    continue
+                part = {}
+                for j, x in w.items():
+                    for a in anc(joints[j]):
+                        if a in own:
+                            break
+                        part[a] = part.get(a, 0.0) + x / total
+                best = None  # (moved, bone, strongest bone, weight, where, how to find the vertex again)
+                for a, x in part.items():
+                    m = world.get(a)
+                    if m and steps(top, a) >= hops:
+                        moved = x * math.dist(q, (m[0][3], m[1][3], m[2][3]))
+                        if not best or moved > best[0]:
+                            best = (moved, a, top, x, q, (at["JOINTS_0"], v), [j for j in w if a in anc(joints[j])])
+                if best:
+                    hits.append(best)
+            if prim.get("mode", 4) == 4:
+                idx = [r[0] for r in _glb_accessor(js, bin_, prim["indices"])] if "indices" in prim else range(len(pos))
+                for k in range(0, len(idx) - 2, 3):
+                    ends = {tops[v] for v in idx[k:k + 3] if v in tops}
+                    if len(ends) > 1:
+                        a, b = max(((a, b) for a in ends for b in ends if a < b), key=lambda e: steps(*e))
+                        if steps(a, b) >= hops and not cloth_pair(a, b):
+                            fused[a, b] = fused.get((a, b), 0) + 1
+    size = max((b - a for a, b in zip(lo, hi)), default=0.0) if verts else 0.0
+    pairs, cloth = {}, 0
+    for moved, a, top, x, q, vertex, branch in hits:
+        if moved < share * size and not (moved >= 0.001 * size and moved >= reach_share * reach.get(a, math.inf)):
+            continue
+        if cloth_pair(a, top):
+            cloth += 1  # strands side by side share weight on purpose
+            continue
+        pairs.setdefault((a, top), []).append((moved, x, q))
+        if cuts is not None:
+            cuts[vertex] = (name(a), set(branch))
+    rows = [{"bone": name(a), "drags": name(top), "verts": len(v), "moves": round(max(v)[0], 5),
+             "of_size": round(max(v)[0] / size, 4), "weight": round(max(v)[1], 3), "at": [round(c, 4) for c in max(v)[2]]}
+            for (a, top), v in pairs.items()]
+    rows.sort(key=lambda r: -r["of_size"])
+    joined = [{"bones": [name(a), name(b)], "faces": n} for (a, b), n in sorted(fused.items(), key=lambda e: -e[1])]
+    return {"fused_faces": sum(fused.values()), "fused": joined[:4], "verts": sum(r["verts"] for r in rows), "size": round(size, 5), "pairs": rows[:8], "pairs_total": len(rows),
+            "cloth_strands_left_out": cloth, "read": verts, "prims_not_read": unread}
 
 
 def cmd_inspect(a):
@@ -995,13 +1149,14 @@ def _skin_quantize(w, fmt):
     return q
 
 
-def skin_fix(path, out, max_influences=4, drop=None):
+def skin_fix(path, out, max_influences=4, drop=None, drop_far=None):
     """Limit bones per vertex and renormalize a .glb skin with no Blender (harvest nvlabs-soma-x).
 
     drop: a regex of joint names (twist helpers, non-deform bones) removed from every skin; each one's weight goes
     to its nearest kept ancestor, the way SOMA-X derives its public rig from its twist-joint template (zeroing
     them instead left 574 of 4,505 SOMA body verts with no weight). Over the limit the weakest influences are cut,
-    then the weights are renormalized to sum to 1."""
+    then the weights are renormalized to sum to 1.
+    drop_far: a regex of bone names; what these bones drag along far away (skin_pulls) loses its weight on them."""
     try:
         js, data = _glb_read(path)
     except (OSError, ValueError, KeyError) as e:
@@ -1018,6 +1173,10 @@ def skin_fix(path, out, max_influences=4, drop=None):
     bin_ = bytearray(data)
     parent = {c: i for i, n in enumerate(nodes) for c in n.get("children", [])}
     pat = re.compile(drop) if drop else None
+    far = {}
+    if drop_far is not None:
+        skin_pulls(js, data, cuts=far)
+        far = {v: branch for v, (bone, branch) in far.items() if re.search(drop_far, bone)}
     plans, dropped = [], []
     for s in skins:
         joints = s.get("joints", [])
@@ -1065,9 +1224,12 @@ def skin_fix(path, out, max_influences=4, drop=None):
                 wfmt = SKIN_COMP[js["accessors"][at["WEIGHTS_0"]]["componentType"]][0]
                 jout = [[] for _ in range(keep_sets)]
                 wout = [[] for _ in range(keep_sets)]
-                for jrow, wrow in zip(zip(*jcols), zip(*wcols)):
+                for v, (jrow, wrow) in enumerate(zip(zip(*jcols), zip(*wcols))):
                     js_ = [int(x) for part in jrow for x in part]
                     ws_ = [x for part in wrow for x in part]
+                    off = far.get((at["JOINTS_0"], v))
+                    if off:
+                        ws_ = [0.0 if j in off else w for j, w in zip(js_, ws_)]
                     acc_w, merged = {}, False
                     for j, w in zip(js_, ws_):
                         if w > 1e-6:
@@ -1117,16 +1279,16 @@ def skin_fix(path, out, max_influences=4, drop=None):
     res = {"ok": check.get("ok", False), "file": path, "out": out, "max_influences": max_influences,
            "joints_before": sum(len(p[0]) for p in plans), "joints_after": sum(len(p[1]) for p in plans),
            "dropped": dropped[:40], "verts": stats["verts"], "verts_changed": stats["changed"],
-           "verts_over_limit_before": stats["over_before"], "weight_moved_max": round(stats["moved_max"], 4),
+           "verts_cut_loose": len(far), "verts_over_limit_before": stats["over_before"], "weight_moved_max": round(stats["moved_max"], 4),
            "check": {k: check.get(k) for k in ("over_limit", "unweighted", "bad_sum", "max_influences_seen",
-                                               "problems")}}
+                                               "problems", "look") if k in check}}
     res["next"] = "pw.py render posed views or play a clip in the engine beside the source" + (
         "; unweighted verts need weight paint" if check.get("unweighted") else "")
     return res
 
 
 def cmd_skin_fix(a):
-    res = skin_fix(a.file, a.out, a.max_influences, a.drop)
+    res = skin_fix(a.file, a.out, a.max_influences, a.drop, a.drop_far)
     return emit(res, 0 if res.get("ok") else 1)
 
 
@@ -5026,7 +5188,7 @@ def main(argv=None):
     p.add_argument("--topology", action="store_true", help="also report quads, poles, flipped and stacked faces, loose parts, UV texel spread (Blender)")
     p.add_argument("--interior", action="store_true", help="count faces no path from outside reaches: hidden shells image-to-3D meshes carry (Blender)")
     p.add_argument("--interior-grid", type=int, default=256, help="voxels along the longest side for --interior")
-    p.add_argument("--skin", action="store_true", help="check an auto-rig's skin weights in a .glb/.gltf (no Blender)")
+    p.add_argument("--skin", action="store_true", help="check an auto-rig's skin weights in a .glb/.gltf, and which bones drag along a part far from them (no Blender)")
     p.add_argument("--max-influences", type=int, default=4, help="bones allowed per vertex for --skin (Roblox, Unity mobile: 4)")
     p.set_defaults(fn=cmd_inspect)
 
@@ -5035,6 +5197,8 @@ def main(argv=None):
     p.add_argument("--out", required=True)
     p.add_argument("--max-influences", type=int, default=4, help="bones kept per vertex (Roblox, Unity mobile, three.js: 4)")
     p.add_argument("--drop", help="regex of joint names to remove (e.g. Twist|_end$); weight goes to the nearest kept ancestor")
+    p.add_argument("--drop-far", metavar="BONES", help="regex of bones, e.g. Leg|Thigh: cut loose what they drag far away "
+                   "(inspect --skin lists it). For limbs; on a cape or robe it tears the cloth")
     p.set_defaults(fn=cmd_skin_fix)
 
     p = sub.add_parser("render", help="orthographic views and a contact sheet")
