@@ -570,6 +570,12 @@ def duel_spec(**over):
 
 
 class VideoSizes(unittest.TestCase):
+    def test_crowd_rejects_a_height_of_nothing(self):
+        for bad in ("0", "-1", "nan", "inf"):
+            code, r = run("crowd", "--out", "unused", "--scale-b=" + bad)
+            self.assertEqual(code, 2, bad)
+            self.assertIn("--scale-b", r["error"])
+
     def test_crowd_rejects_sizes_wan_cannot_take(self):
         code, out = run("crowd", "--out", "unused", "--size", "830x480", "--frames", "80")
         self.assertEqual(code, 2)
@@ -1043,6 +1049,45 @@ class WithBlender(unittest.TestCase):
             self.assertGreater(out["pose"]["skeletons"], 0)
         with open(os.path.join(d, "camera.json")) as f:
             self.assertEqual(len(json.load(f)["matrix_world_rows"]), 17)
+
+    def test_crowd_feet_stay_where_they_are_put_down(self):
+        script = os.path.join(self.tmp, "gait.py")
+        with open(script, "w", encoding="utf-8") as f:
+            f.write("""
+import json, sys
+sys.path.insert(0, sys.argv[sys.argv.index("--") + 1])
+import pw_bpy
+def walk(action, secs=4.0, hz=240, **kw):
+    fig = dict(side="a", action=action, kit=set(), stop=None, pos=(0, 0, 0), yaw=0.0, phase=1.0, speed=1.0, scale=1.0, delay=0.0)
+    fig.update(kw)
+    j = [pw_bpy.crowd_pose(fig, i / hz)[1] for i in range(int(secs * hz))]
+    rest, slide, pop = 0.06 * fig["scale"], 0.0, 0.0
+    for a, b in zip(j, j[1:]):
+        slide += sum((a[k].xy - b[k].xy).length for k in (10, 13) if max(a[k].z, b[k].z) < rest + 0.005)
+        pop = max(pop, max((a[k] - b[k]).length * hz for k in range(18)))
+    return dict(travel=(j[-1][8] - j[0][8]).length, slide=slide, pop=pop, low=min(min(q[10].z, q[13].z) for q in j) - rest)
+print("GAIT", json.dumps({"march": walk("march"), "advance": walk("advance"), "charge": walk("charge", speed=1.1), "small": walk("march", scale=0.65),
+                          "tall": walk("charge", scale=1.06), "halt": walk("clash", stop=4.0, kit={"spear"}), "wait": walk("charge", secs=0.35, delay=0.4), "hold": walk("hold")}))
+far = max((x * x + (hip - z) ** 2) ** 0.5 for n in range(100) for c in range(50) for hip, feet in [pw_bpy.crowd_gait(n * 0.05, c / 50)] for x, z in feet.values())
+struck = [pw_bpy.crowd_pose(dict(side="a", action="charge", kit=set(), stop=None, pos=(0, 0, 0), yaw=0.0, phase=q / 5, speed=1.0, scale=1.0, delay=0.0, hit=1.0), 1.22)[1] for q in range(32)]
+print("REACH", far, max(min(j[10].z, j[13].z) for j in struck))
+""")
+        r = pw.run_blender_script(script, [os.path.dirname(pw.BPY_SCRIPT)])
+        line = next((x for x in (r.get("stdout") or "").splitlines() if x.startswith("GAIT")), None)
+        self.assertTrue(line, r)
+        got = json.loads(line[5:])
+        far, struck = map(float, next(x for x in r["stdout"].splitlines() if x.startswith("REACH")).split()[1:])
+        self.assertLess(far, 0.9191)  # no stride asks for more than two legs of 0.46 m
+        self.assertLess(struck, 0.062)  # struck in mid-air: down on a foot before the fall begins
+        for name in ("march", "advance", "charge", "small", "tall"):  # sine legs slid as far as the figure travelled
+            self.assertGreater(got[name]["travel"], 5, name)
+            self.assertLess(got[name]["slide"], 0.05 * got[name]["travel"], name)
+        self.assertLess(got["halt"]["pop"], 20)  # coming to a stand is a movement, not a jump
+        for name, g in got.items():
+            self.assertGreater(g["low"], -0.002, name)  # nobody walks through the ground
+        for name in ("wait", "hold"):
+            self.assertLess(got[name]["slide"], 1e-6, name)
+            self.assertLess(got[name]["low"], 0.002, name)  # and who waits stands on it
 
     def test_crowd_side_b_loose_bare_and_shorter(self):
         # a horde (side B) with no kit, no ranks and smaller bodies against a kitted line (side A)
