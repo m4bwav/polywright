@@ -94,7 +94,8 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.interpolate import poly_3d_calc
 def lay_on(part, target, step):
-    """Part: scale applied, foot at local z 0, somewhere over the target. It is laid on it straight down."""
+    """Part: scale applied, lying face up with its foot at local z 0, over the target. It is laid on it straight down."""
+    assert part.matrix_world.to_3x3().col[2].normalized().z > 0.5, "the part must lie face up"
     bm = bmesh.new(); bm.from_mesh(part.data); there, back = part.matrix_world, part.matrix_world.inverted()
     for axis in (0, 1):                                            # slices: a long edge cannot follow a curve
         lo, hi = (f(v.co[axis] for v in bm.verts) for f in (min, max))
@@ -102,14 +103,17 @@ def lay_on(part, target, step):
             at, n = Vector(), Vector(); at[axis], n[axis] = lo + k * step, 1
             bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=at, plane_no=n)
     bmesh.ops.triangulate(bm, faces=bm.faces)
-    me = target.data; co = [target.matrix_world @ v.co for v in me.vertices]
+    me = target.evaluated_get(bpy.context.evaluated_depsgraph_get()).data  # with its modifiers: Subsurf moves the surface
+    co = [target.matrix_world @ v.co for v in me.vertices]
     turn = target.matrix_world.to_3x3().inverted().transposed(); up = [(turn @ v.normal).normalized() for v in me.vertices]
     tree = BVHTree.FromPolygons(co, [p.vertices for p in me.polygons]); top = max(c.z for c in co) + 1
     for v in bm.verts:
         p = there @ v.co; hit, _, face, _ = tree.ray_cast((p.x, p.y, top), (0, 0, -1))
         assert hit, "the part reaches over the edge of the target"
         ids = me.polygons[face].vertices; w = poly_3d_calc([co[i] for i in ids], hit)
-        v.co = back @ (hit + sum((up[i] * x for i, x in zip(ids, w)), Vector()).normalized() * v.co.z)  # the smooth normal
+        n = sum((up[i] * x for i, x in zip(ids, w)), Vector()).normalized()  # the smooth normal
+        if (turn @ me.polygons[face].normal).z < 0: n.negate()     # a target with flipped normals would swallow the part
+        v.co = back @ (hit + n * v.co.z)
     bm.to_mesh(part.data); bm.free(); part.data.update()
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=1.2, rotation=(0.5, 0.3, 0)); ball = bpy.context.active_object

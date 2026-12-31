@@ -40,8 +40,8 @@ says otherwise. The developer docs sat behind a browser check that day; these co
 | `import bgl` | removed; `gpu` module |
 | `image_settings.file_format = "OPEN_EXR_MULTILAYER"` straight away | set `image_settings.media_type = "MULTI_LAYER_IMAGE"` first; then `OPEN_EXR_MULTILAYER` is the only format allowed (the plain-image list no longer has it; caught by the recipe test 2026-10-11) |
 
-Fog in Cycles 5.x: `scene.cycles.volume_biased` is off, and `volume_step_rate` then does nothing. Turned on, a fog cube had
-a third of the noise at 16 samples and was several times faster (R-20261231-2).
+Fog in Cycles 5.x: `scene.cycles.volume_biased` is off, and `volume_step_rate` then does nothing. Turned on, an even fog
+cube had a third of the noise at 16 samples; clumpy fog under an area lamp 20% less, 30% at step rate 0.1, and at 10 it was noisier and 5% too bright (R-20261231-2).
 
 Headless render times on a small scene (RTX 5060 Ti): Workbench about 1 s, EEVEE about 10 s on first run
 (shader compile), Cycles OptiX about 2 s.
@@ -85,6 +85,7 @@ object's material: use Set Material.
 Simulation Zone (`sim_in.pair_with_output(sim_out)`): a jump to frame 40 gives the state of frame 1 without a warning, and a range that starts at 30
 starts the simulation at 30. Bake before a single frame, a range or `render_lots.py`: `bpy.ops.object.simulation_nodes_cache_bake(selected=False)`
 under `temp_override(object=o, active_object=o, selected_objects=[o], selected_editable_objects=[o])`; it works headless and is saved in the `.blend`.
+An object of another scene also needs `scene` and `view_layer` there: without them it says FINISHED and nothing is baked.
 Multiply speeds by the zone's Delta Time, and what is born per frame too. A loop inside one frame is the Repeat Zone (R-20261231-3).
 Resample Curve by length fits whole steps: 0.225 on 4.9 m gives 0.2333. Where the step is the design (bricks, rungs), sample the curve at index times step.
 

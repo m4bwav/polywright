@@ -11,7 +11,7 @@ new.
 Poisson points on a surface, one variant from a collection per point, random yaw and scale (after the Packt
 *Procedural 3D Modeling Using Geometry Nodes*, the scatter chapters). Instances render cheaply and survive a glTF
 export with `export_gpu_instances`; add a Realize Instances node before applying when one mesh is needed (a print,
-a boolean, a measurement). It turns them about Z only: on a slope or a ball link the `Rotation` output of Distribute Points to
+a boolean, a measurement). It turns them about Z only: on a slope or a ball apply the object's scale and link the `Rotation` output of Distribute Points to
 Instance on Points (the `Normal` output there leans them at random). `pw.py crowd --scatter` uses this tree for background figures. Budget per instance: points times the variant's
 vertex count is what the engine draws, so check that product against the target before raising the density.
 

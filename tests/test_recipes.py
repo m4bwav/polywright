@@ -47,6 +47,23 @@ def make(code, name):
 for code, name in BLOCKS:
     setattr(Recipes, "test_" + name.replace("-", "_"), make(code, name))
 
+# wrap-detail on what its own ball does not show: normals turned inside out, and a modifier that moves the surface
+WRAP = """
+def lay_twice(target, r):
+    bpy.ops.mesh.primitive_cube_add(size=0.3, location=(0, 0, 3)); p = bpy.context.active_object
+    p.data.transform(Matrix.Diagonal((1, 1, 0.1, 1)) @ Matrix.Translation((0, 0, 0.15))); lay_on(p, target, 0.03)
+    bm = bmesh.new(); bm.from_mesh(p.data); vol = bm.calc_volume(signed=True); bm.free()
+    return vol, [r(p.matrix_world @ v.co) for v in p.data.vertices]
+ball.data.flip_normals(); vol, high = lay_twice(ball, lambda c: c.length - 1.2)
+assert vol > 0 and min(high) > -0.003 and abs(max(high) - 0.03) < 0.003, ("flipped", vol, min(high), max(high))
+ball.data.flip_normals(); ball.modifiers.new("up", "DISPLACE").strength = 0.5; ball.modifiers["up"].mid_level = 0
+vol, high = lay_twice(ball, lambda c: c.length - 1.7)
+assert vol > 0 and min(high) > -0.003 and abs(max(high) - 0.03) < 0.003, ("modifier", vol, min(high), max(high))
+print("[pw] ok both targets")
+"""
+Recipes.test_wrap_detail_targets = make(next((c for c, n in BLOCKS if n == "wrap-detail"), "").replace('print("[pw] ok', 'print("') + WRAP,
+                                        "wrap-detail-targets")
+
 
 if __name__ == "__main__":
     print("%d recipes in %s" % (len(BLOCKS), ", ".join(os.path.relpath(d, ROOT) for d in DOCS)))

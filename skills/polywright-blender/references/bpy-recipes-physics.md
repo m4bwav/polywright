@@ -13,7 +13,8 @@ Bake before rendering, with the cache next to the `.blend`, not in the temporary
 
 A pile that bursts at frame 1 starts with overlapping shapes (after Bridges, *Blender 5 Best Practices*, ch. 9). Use BOX or
 CONVEX_HULL with the margin off: such piles stand even when they touch. MESH always adds `collision_margin` (0.04 m), also with
-`use_margin` off, and ten touching crates flew more than 100 crate sizes; more substeps made it worse. If a hollow shape
+`use_margin` off, and ten touching crates flew more than 100 crate sizes; more substeps made it worse.
+A passive MESH floor lifts what stands on it by that margin: use a BOX floor. If a hollow shape
 needs MESH, set the margin to 0.001 and leave 3 mm between bodies. Props of a few centimetres topple by themselves at
 10 substeps and stand at 60 (R-20261231-2).
 
