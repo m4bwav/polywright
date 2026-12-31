@@ -36,7 +36,7 @@ says otherwise. The developer docs sat behind a browser check that day; these co
 | `BLENDER_EEVEE_NEXT` | `BLENDER_EEVEE` (engines: BLENDER_EEVEE, BLENDER_WORKBENCH, CYCLES) |
 | `eevee.use_bloom`, `use_ssr`, `use_gtao`, `use_soft_shadows`, `shadow_cascade_size`, `use_motion_blur`, light `use_contact_shadow` | gone with the first EEVEE: Glare node in the compositor; `use_raytracing`; nothing; nothing; `render.use_motion_blur`; nothing |
 | material `shadow_method`; `blend_method = "CLIP"` or `"OPAQUE"` | gone; silently becomes HASHED: use `surface_render_method` (`DITHERED`, `BLENDED`) and cut the alpha with a Math node |
-| `eevee.volumetric_start`, `volumetric_end` | ignored until `use_volume_custom_range` is on. World fog needs that: with 0.1 to 100 m the picture at 64 samples was 2 of 255 from the one at 256, without it 10. A smoke object finds its own depth; a range that ends inside it cuts it |
+| `eevee.volumetric_start`, `volumetric_end` | ignored until `use_volume_custom_range` is on. World fog needs that: with 0.1 to 100 m the picture at 64 samples was 2 of 255 from the one at 256, without it 10 (a street and a room: 0.1 and 1). A smoke object finds its own depth; a range that ends inside it cuts it |
 | `scene.display.shading.show_shadow` | `show_shadows` (learned 2026-10-11: AttributeError otherwise) |
 | `render.opengl`, `view3d.view_all`, `screen.screenshot` headless | fail: no viewport; render with a camera and frame from bounds |
 | Workbench cavity on a model in millimetres | `scene.display.matcap_ssao_distance` is in scene units: scale it to the model (about 4% of its radius) |

@@ -3914,6 +3914,8 @@ def cmd_crowd(a):
     bad = [x for x in passes if x not in ("depth", "mist", "mask", "clay", "pose")]
     if bad:
         return emit({"ok": False, "error": "unknown pass %s (depth, mist, mask, clay, pose)" % ",".join(bad)}, 2)
+    if not 0 < a.scale_b < math.inf:
+        return emit({"ok": False, "error": "--scale-b is side B's height against side A: a number above 0"}, 2)
     pt = lambda t: [float(v) for v in t.split(",")] if t else None
     out = os.path.abspath(a.out)
     cf, cf_warn = load_camera_file(a.camera_file, a.frames) if a.camera_file else (None, None)

@@ -570,6 +570,12 @@ def duel_spec(**over):
 
 
 class VideoSizes(unittest.TestCase):
+    def test_crowd_rejects_a_height_of_nothing(self):
+        for bad in ("0", "-1", "nan", "inf"):
+            code, r = run("crowd", "--out", "unused", "--scale-b=" + bad)
+            self.assertEqual(code, 2, bad)
+            self.assertIn("--scale-b", r["error"])
+
     def test_crowd_rejects_sizes_wan_cannot_take(self):
         code, out = run("crowd", "--out", "unused", "--size", "830x480", "--frames", "80")
         self.assertEqual(code, 2)
@@ -1080,7 +1086,7 @@ print("REACH", far, max(min(j[10].z, j[13].z) for j in struck))
         for name, g in got.items():
             self.assertGreater(g["low"], -0.002, name)  # nobody walks through the ground
         for name in ("wait", "hold"):
-            self.assertLess(g["slide"], 1e-6, name)
+            self.assertLess(got[name]["slide"], 1e-6, name)
             self.assertLess(got[name]["low"], 0.002, name)  # and who waits stands on it
 
     def test_crowd_side_b_loose_bare_and_shorter(self):

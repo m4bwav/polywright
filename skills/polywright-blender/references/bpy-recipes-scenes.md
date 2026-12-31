@@ -129,6 +129,8 @@ To repaint, retime or replace one element: two view layers with `film_transparen
 layer the element's collection is plain and every other one a holdout (`view_layer.layer_collection.children[name].holdout = True`),
 so what stands in front cuts it. On the other layer the element is `indirect_only`, not excluded: its shadow and bounce stay. Against
 the picture in one go: 0.3 of 255 on average (noise alone 0.25), 3.1 with the element excluded, 11 without a holdout; EEVEE 0.2 and 1.9.
+EEVEE has two gaps: `indirect_only` does not hide a volume, so smoke comes in twice (exclude that collection there), and with
+`use_raytracing` on the element loses the bounce of the held-out floor (17 of 255 on the underside of a ball): turn it off or use Cycles.
 Render both layers with one engine: Cycles over EEVEE left 4 (after Crowder, *Shading, Lighting, and Rendering with Blender EEVEE*, ch. 12).
 
 ## Clay without touching materials
