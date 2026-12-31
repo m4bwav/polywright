@@ -50,7 +50,7 @@ Entries before 2026-11-15: [archive](../../ai-docs/research/archive-polywright-b
 - Books: Sam Brubaker, *Realizing 3D Animation in Blender* (2024; ch. 8); Sammie Crowder, *Shading, Lighting, and Rendering with Blender EEVEE* (2022; ch. 4, 9, 12); Michelangelo Manrique, *Blender for Animation and Film-Based Production* (2015; nothing taken). Tried in 5.2.1.
 - Crowd figures (`pw.py crowd`): ankles within 5 mm of the ground slid 8.17 m on 7.80 m of march, 13.02 on 12.00 (advance), 28.14 on 29.99 (charge). With feet placed first and the hip moved over them: 0.13, 0.16, 0.31. Coming to a stand moved a joint at 167 m/s for one frame, now 7. Not tried: whether a video model driven by the depth pass shows the difference.
 - Layers, mean difference in 255 to a single render (ball behind a pillar on a floor): the text in the scenes file has the numbers; stage excluded instead of holdout 1.0 in Cycles.
-- EEVEE volume range: at 32, 64 and 128 samples the same error with 0.1 to 100 m as with the smoke's own depth, so the book's advice to tighten it is dead.
+- EEVEE volume range: a smoke cube had the same error at 32, 64 and 128 samples with 0.1 to 100 m as with its own depth, 3.8 when the range ended inside it. World fog, 64 against 256 samples: 9.7 of 255 with any range while `use_volume_custom_range` is off, 2.1 with it at 0.1 to 100 m. So the book's advice holds for world fog only, and behind a switch.
 - Magnitude: 0.3
 
 ### R-20261231-3 · 2026-12-31 · Simulation Zone without a window
