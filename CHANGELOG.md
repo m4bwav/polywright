@@ -2,6 +2,14 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.14.1 (2027-01-01)
+
+- `scanprep.py turntable` no longer accepts cameras that rest on too few matches. A check of 1.14.0 on 30 harder videos (low contrast, blur,
+  noise) found 3 wrong models among the 7 it accepted, all with fewer than 28 matches in a picture. It now wants 30, and 80 before it believes
+  that a table turned unevenly, and it refuses a steady model that lies more than 2 degrees from the freely fitted one (`open_by_deg`).
+- `ok: true` is still no proof. On new videos made after these changes 17 of 17 accepted models were right with careful filming, and 10 of 12
+  with poor filming. Give `--focal` when you know the lens: that put right the worst of the wrong ones.
+
 ## 1.14.0 (2026-12-31)
 
 - Scans from a video (polywright-capture): `scanprep.py frames` keeps the sharpest frame of every window, `turn` finds the length of one
