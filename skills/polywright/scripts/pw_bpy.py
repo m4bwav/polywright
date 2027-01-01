@@ -381,19 +381,20 @@ def fix_winding(obj):
 
 
 def smart_uv(obj, margin=2 / 1024.0):
-    """Smart UV Project of a whole object; returns the margin used. The margin is the free edge around each island as a
-    share of the map (2 texels at 1024 px, so 4 between islands). The operator's own SCALED margin grows with the number
-    of islands: 0.02 left 3 to 7% of the map in use on characters of 1,000 islands, where this leaves 32 to 39%. With
-    too many islands the packer leaves the map or shrinks them to nothing, so the margin is cut until they fit."""
+    """Smart UV Project of a whole object; returns the margin used, None for the operator's own. The margin is the free
+    edge around each island as a share of the map (2 texels at 1024 px, so 4 between islands). The operator's own SCALED
+    margin grows with the number of islands: 0.02 left 3 to 7% of the map in use on characters of 1,000 islands, where
+    this leaves 32 to 39%. With too many islands the packer leaves the map or shrinks them to nothing, so the margin is
+    cut until they fit. From some 100,000 units of size on none does (Blender 5.2): then SCALED after all, a narrow one."""
     select_only([obj], obj)
     me = obj.data
-    while True:
+
+    def unwrap(gap, method):
+        """Share of the map that the faces fill, 0 when they leave it."""
         bpy.ops.object.mode_set(mode="EDIT")
         bpy.ops.mesh.select_all(action="SELECT")
-        bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=margin, margin_method="FRACTION")
+        bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=gap, margin_method=method)
         bpy.ops.object.mode_set(mode="OBJECT")
-        if not me.uv_layers.active or not me.polygons:
-            return margin
         me.calc_loop_triangles()
         tl = np.empty(len(me.loop_triangles) * 3, dtype=np.int64)
         me.loop_triangles.foreach_get("loops", tl)
@@ -401,10 +402,22 @@ def smart_uv(obj, margin=2 / 1024.0):
         me.uv_layers.active.data.foreach_get("uv", uv)
         U = uv.reshape(-1, 2)[tl.reshape(-1, 3)]
         d, e = U[:, 1] - U[:, 0], U[:, 2] - U[:, 0]
-        fits = U.min() > -0.001 and U.max() < 1.001 and 0.5 * np.abs(d[:, 0] * e[:, 1] - d[:, 1] * e[:, 0]).sum() > 0.05
-        if fits or margin < 1 / 8192.0:
-            return margin
-        margin /= 4
+        return 0.5 * np.abs(d[:, 0] * e[:, 1] - d[:, 1] * e[:, 0]).sum() if U.min() > -0.001 and U.max() < 1.001 else 0.0
+
+    if not me.polygons:
+        return margin
+    tries = [(margin / 4 ** k, "FRACTION") for k in range(4)] + [(0.003, "SCALED")]
+    got = []
+    for t in tries:
+        got.append(unwrap(*t))
+        if got[-1] > 0.05:
+            return t[0] if t[1] == "FRACTION" else None
+    if max(got) < 1e-5:
+        return None
+    best = next(k for k, a in enumerate(got) if a >= 0.8 * max(got))  # one long thin strip fills little whatever the gap
+    if best < len(tries) - 1:
+        unwrap(*tries[best])
+    return tries[best][0] if tries[best][1] == "FRACTION" else None
 
 
 def topology_total(reps):
@@ -1368,9 +1381,14 @@ def act_convert(p):
         notes.append("%d face(s) flipped to agree with their neighbours" % n)
         p["_flipped"] = n
     if p.get("uv") and objs:
-        gap = min(smart_uv(o) for o in objs)
-        notes.append("Smart UV Project on %d object(s), islands %.1f texels apart at 1024 px%s" % (
-            len(objs), 2048 * gap, "" if gap * 1024 >= 1.99 else ": very many small islands; decimate first or use a larger map"))
+        gaps = [smart_uv(o) for o in objs]
+        known = [g for g in gaps if g is not None]
+        notes.append("Smart UV Project on %d object(s)" % len(objs))
+        if known:
+            notes[-1] += ", islands %.1f texels apart at 1024 px%s" % (
+                2048 * min(known), "" if min(known) * 1024 >= 1.99 else ": very many small islands; decimate first or use a larger map")
+        if len(known) < len(gaps):
+            notes[-1] += "; %d with another gap (no surface, far too small, or coordinates of 100,000 and more): look at the layout" % (len(gaps) - len(known))
     lo, hi = bounds(objs)
     tris = 0
     for o in objs:

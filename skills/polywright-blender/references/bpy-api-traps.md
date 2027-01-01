@@ -112,7 +112,7 @@ Resample Curve by length fits whole steps: 0.225 on 4.9 m gives 0.2333. Where th
   headless with an active object.
 - `uv.smart_project(island_margin=0.02)` grows the margin with the number of islands (`margin_method="SCALED"`): on characters of 1,000
   islands 3 to 7% of the map was left to paint on. `margin_method="FRACTION", island_margin=2/1024` left 32 to 39%. Over some 100,000
-  islands FRACTION in turn runs out of the map: look at the UV range afterwards, as `pw.py convert --uv` does (R-20261231-5).
+  islands, and from about 100,000 units of model size, FRACTION in turn runs out of the map: look at the UV range afterwards, as `pw.py convert --uv` does (R-20261231-5).
 - Operator keyword arguments switch off prompts (`object.delete(confirm=False)`); list them with
   `bpy.ops.object.delete.get_rna_type().properties`.
 - mathutils `Vector` is float32: compare its components to float64 bounds with a tolerance.

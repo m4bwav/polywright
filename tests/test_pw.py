@@ -966,6 +966,23 @@ class WithBlender(unittest.TestCase):
             self.assertNotIn("uv_outside", t)
             self.assertLess(t["uv_overlap"], 0.01)
 
+    def test_convert_uv_on_coordinates_in_the_millions_strips_and_lines(self):
+        box = lambda s: ([(x * s, y * s, z * s) for x in (0, 1) for y in (0, 1) for z in (0, 1)],
+                         [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)])
+        strip = ([(0, 0, 0), (9, 0, 0), (9, 0.02, 0), (0, 0.02, 0)], [(0, 1, 2, 3)])
+        line = ([(0, 0, 0), (1, 0, 0), (2, 0, 0)], [(0, 1, 2)])
+        for name, (verts, faces), least, word in (("far", box(1e6), 0.4, "another gap"), ("strip", strip, 0.001, "4.0 texels"),
+                                                  ("line", line, None, "no surface")):
+            dst = os.path.join(self.tmp, name + "_uv.glb")
+            code, out = run("convert", self.write_obj(name + "_uv.obj", verts, faces), dst, "--uv")
+            self.assertEqual(code, 0, out)
+            self.assertIn(word, json.dumps(out), name)
+            self.assertNotIn("very many", json.dumps(out), name)
+            t = run("inspect", dst, "--topology")[1]["topology"]
+            self.assertNotIn("uv_outside", t, name)
+            if least:
+                self.assertGreater(t["uv_use"], least, name)
+
     def test_convert_scale_uv_and_check(self):
         dst = os.path.join(self.tmp, "c.glb")
         code, out = run("convert", self.glb, dst, "--size-m", "1.5", "--join", "--ground", "--uv")
