@@ -256,6 +256,34 @@ class TestTurntable(Tmp):
         self.assertEqual(code, 1)
         self.assertIn("do not settle", r["error"])
 
+    def test_few_matches_are_never_believed(self):
+        database(self.p("a.db"), self.names)
+        code, r = self.go("a.db", text=FAKE.replace("int(400", "int(60"))        # 24 in a picture, and the cameras fit them well
+        self.assertEqual((code, r["steady"]), (1, True), r)
+        self.assertIn("too few matches (24", r["error"])
+        # 62 in a picture would do for a steady turn, not for one that left it: the steady one stays, and is not believed
+        code, r = self.go("a.db", text=FAKE.replace("int(400", "int(150").replace("JUMP, SEEN = 360, -1, 31, 0", "JUMP, SEEN = 360, -1, 31, 25"))
+        self.assertEqual((code, r["steady"]), (1, True), r)
+        self.assertIn("uneven table", r["error"])
+        self.assertNotIn("uneven_deg", r)
+
+    def test_steady_and_free_cameras_that_differ_are_not_believed(self):
+        database(self.p("a.db"), self.names)
+        text = FAKE.replace("JUMP, SEEN = 360, -1, 31, 0", "JUMP, SEEN = 360, -1, 31, 6")   # a small jump, and points that hardly mind it
+        code, r = self.go("a.db", text=text.replace("off / 5)", "off / 60)").replace("off / 40", "off / 400").replace("int(400", "int(240"))
+        self.assertEqual((code, r["steady"]), (1, True), r)
+        self.assertAlmostEqual(r["open_by_deg"], 3, delta=0.3)
+        self.assertIn("only to about 3 degrees", r["error"])
+
+    def test_apart(self):
+        names = ["f%d.png" % i for i in range(0, 360, 30)]
+        a = {n: p[0] for n, p in sp.first_circle(names, 360, 1, 20).items()}
+        moved = {n: sp.times(R, sp.rotation([0.5, 0.5, -0.5, 0.5])) for n, R in a.items()}
+        self.assertAlmostEqual(sp.apart(a, moved), 0, delta=1e-4)          # another world, the same cameras
+        ten = sp.turned_by(math.radians(10))
+        half = {n: sp.times(ten, R) if i % 2 else R for i, (n, R) in enumerate(a.items())}
+        self.assertGreater(sp.apart(a, half), 4)
+
     def test_model_uses_the_ids_of_the_database(self):
         cams = {1: (2, 640, 480, (768.0, 320.0, 240.0, 0.0))}
         sp.write_model(self.p("m"), cams, [(5, "f0000.png", 1), (3, "f0090.png", 1)], sp.first_circle(["f0000.png", "f0090.png"], 360, 1, 20))

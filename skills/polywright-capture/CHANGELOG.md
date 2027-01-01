@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20270101-1 · 2027-01-01 · turntable refuses models that rest on too few matches
+
+because: L-008.
+files: scripts/scanprep.py (SETTLED, FREE, OPEN), references/photogrammetry.md (From a video), LEARNINGS.md, tests/test_scanprep.py (repository root). A picture needs 30 matches, 80 before free cameras replace the steady turn; steady and free cameras may lie 2 degrees apart. The reference now says what `ok: true` is worth and to compare the focal length with the lens. Triggers unchanged, evals not rerun.
+
 ### C-20261231-1 · 2026-12-31 · from a video: sharp frames, and a turntable's cameras
 
 because: an article on small-object scans (barradeau.com, 2026-07-15; method only, written fresh); this skill said to mask a turntable's background and had no way to pick frames or to help a mapper that fails. L-006, L-007.

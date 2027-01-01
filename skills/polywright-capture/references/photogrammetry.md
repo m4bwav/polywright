@@ -68,16 +68,26 @@ On Windows start COLMAP through its `COLMAP.bat`: `bin\colmap.exe` alone can wai
 - For a turntable, `turntable` does the mapper's work. All pictures are one fixed camera and a steady turn, so it starts from six height
   angles in both directions, lets COLMAP's bundle adjustment move the cameras, and puts them back onto one steady turn after every
   round. The true start gains with every round; the mirrored one, which looks right at first for a low camera, falls behind.
-- `turn` finds the frames in one turn from a video of a little more than one. A few per cent wrong does no harm: `turntable` finds the
-  right number from the matches (`turn_measured`). Dropped frames and a table that slows down are noticed too (`steady: false`): then every
-  camera is fitted by itself.
-- An independent check rendered 30 new turntable videos, hard ones among them (level cameras, long lenses, little texture, symmetric
-  objects, dropped frames). `turntable` accepted 23, and 22 of those were within 3 degrees; most were within 0.3. COLMAP's mapper placed every picture
-  rightly in 14 of the 30, and in three more it placed every picture wrongly. After the fixes that followed, the same 30 gave 25 accepted
-  and all of them right. A `--turn` up to 8 % off was put right in all seven tries.
+- `turn` finds the frames in one turn from a video of a little more than one. It found none in 5 of 30 poor videos: count the frames yourself
+  then. A few per cent wrong is put right from the matches when there are plenty (`turn_measured`); with few matches it costs the model.
+  Dropped frames and a table that slows down are noticed too (`steady: false`, 80 matches in a picture or more): then every camera is
+  fitted by itself.
+- Independent checks on rendered turntable videos, right meaning within 3 degrees:
+  - 30 videos, hard ones among them (level cameras, long lenses, symmetric objects, dropped frames): 24 accepted after fixes, all right.
+    COLMAP's mapper placed every picture rightly in 14.
+  - 30 videos with settings drawn blind, most with little contrast, blur and noise: version 1.14.0 accepted 7, and 3 of them were wrong, each with
+    fewer than 28 matches in a picture. COLMAP's mapper was right in 2. Since then a picture needs 30 matches.
+  - New videos after that change. Careful filming (good contrast, little blur and noise), 30 videos: 17 accepted, all right; 13 refused, 3 of them
+    right. Drawn blind, 60 videos: 12 accepted, 2 of them wrong by 4 and 8 degrees; 48 refused, 9 of them right. The mapper was right in 8 of
+    the 30 and 8 of the 60.
+- `ok: true` is no proof. The 8 degrees came from a well filmed object on a printed checker pattern: a focal length of 1451 pixels instead of
+  3600 made up for a wrong height angle, and fitted better than the truth. So compare `focal_px` with the lens (millimetres, 35 mm equivalent, times
+  picture width / 36), or give `--focal`, which put that one right. Use random marks on the table, not a pattern that repeats.
+- `open_by_deg` is how far the steady cameras lie from freely fitted ones; above 2 the model is refused. 0 means only that freeing them gained
+  nothing, not that they are right.
 - `ok: false` means that the matches do not settle where the cameras stood. The model may still be right: look at it. An object that looks the
   same from several sides is the usual reason: put marks on the table, and try the other lengths that `turn` lists in `also`. COLMAP's mapper gives no such
-  warning. Pictures that lie on their side are not found either: turn them upright first.
+  warning. "Too few matches" means what it says: more light and contrast, less blur, more pictures. Pictures that lie on their side are not found either: turn them upright first.
 - Tested on rendered objects with simulated shake, focus drift, noise and H.264, not on a real turntable. The article the method
   comes from ([barradeau.com](https://barradeau.com/blog/?p=1405)) used it on a toy microscope; it also found that strong denoising
   removes the detail the matching needs, and that marbles and shiny things on a plain ground failed.
