@@ -17,6 +17,9 @@ come from `pw.py inspect --topology` on real meshes (2026-10-22).
 | `duplicate_faces` | faces on the same corners: double-sided copies or stacked faces | delete one; they z-fight and cost twice |
 | `zero_area_faces`, `loose_edges`, `loose_verts` | debris from generation or booleans | merge by distance, delete loose |
 | `uv_spread` (`uv_texel_p5`, `uv_texel_p95`) | texel density per face against the mesh's mean, area-weighted; 1.0 is even | re-unwrap or scale islands; more density only where a part deserves it |
+| `uv_overlap`, `uv2_overlap` | share of the used map (and of the second UV set) that two or more faces cover, worst object | right for mirrored halves, repeats and colour palettes. Before a bake into that set it must be near 0, or one face overwrites the other: `convert --uv`, or a second set |
+| `uv_use` | share of the 0 to 1 map the largest object covers | under about 0.1 on a mesh with its own texture: unwrap again |
+| `uv_outside` | share of faces with UVs outside 0 to 1 (they tile); overlap and use are not given then | bring them inside before a bake or an atlas |
 
 `pw.py check` warns on these for the game, web and AR targets. On 22 real meshes: flipped faces in 9 of 13
 image-to-3D outputs (recalculating normals cleared every one; `--fix-winding` did the same while keeping UVs),

@@ -895,6 +895,57 @@ class WithBlender(unittest.TestCase):
         code, info = run("inspect", dst)
         self.assertEqual(info["parts"], 1)
 
+    def test_topology_counts_shared_uv_area(self):
+        quads = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (3, 0, 0), (4, 0, 0), (4, 1, 0), (3, 1, 0)]
+        faces = [(0, 1, 2, 3), (4, 5, 6, 7)]
+        half = [(0, 0), (0.5, 0), (0.5, 0.5), (0, 0.5)]
+        shift = lambda du: [(u + du, v) for u, v in half]
+        for name, second, want in (("apart", shift(0.5), 0.0), ("stacked", half, 1.0), ("partly", shift(0.25), 0.333)):
+            code, out = run("inspect", self.write_obj(name + ".obj", quads, faces, half + second), "--topology")
+            t = out["topology"]
+            self.assertAlmostEqual(t["uv_overlap"], want, places=2, msg=name)
+            self.assertAlmostEqual(t["uv_use"], {"apart": 0.5, "stacked": 0.25, "partly": 0.375}[name], places=2, msg=name)
+            self.assertNotIn("uv2_overlap", t)
+        code, out = run("inspect", self.write_obj("tiled.obj", quads, faces, half + shift(3)), "--topology")
+        self.assertEqual(out["topology"]["uv_outside"], 0.5)
+        self.assertNotIn("uv_overlap", out["topology"])  # repeats are meant to lie on each other
+        code, out = run("inspect", self.write_obj("none.obj", quads, faces), "--topology")
+        self.assertFalse([k for k in out["topology"] if k.startswith("uv")])
+
+    def test_topology_judges_the_second_uv_set_by_itself(self):
+        src, make = os.path.join(self.tmp, "two_uv.glb"), os.path.join(self.tmp, "two_uv.py")
+        with open(make, "w") as f:
+            f.write("import bpy, sys\n"
+                    "bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.mesh.primitive_cube_add(); me = bpy.context.object.data\n"
+                    "new = me.uv_layers.new(name='light')\n"
+                    "for i, loop in enumerate(new.data): loop.uv = ((0, 0), (1, 0), (1, 1), (0, 1))[i % 4]\n"
+                    "me.uv_layers.active_index = 0\n"
+                    "bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format='GLB')\n")
+        code, out = run("bpy", make, "--", src)
+        self.assertEqual(code, 0, out)
+        code, out = run("inspect", src, "--topology")
+        self.assertEqual((out["topology"]["uv_overlap"], out["topology"]["uv2_overlap"]), (0.0, 1.0))
+
+    def soup(self, name, n):
+        """n triangles that touch nowhere: every one an island of its own."""
+        verts, faces = [], []
+        for i in range(n):
+            x, y, z = (i * 0.618034) % 1 * 9, (i * 0.414214) % 1 * 9, (i * 0.732051) % 1 * 9
+            verts += [(x, y, z), (x + 0.06, y + 0.01, z), (x, y + 0.05, z + 0.03)]
+            faces.append((3 * i, 3 * i + 1, 3 * i + 2))
+        return self.write_obj(name, verts, faces)
+
+    def test_convert_uv_uses_the_map_however_many_islands(self):
+        for n, least, word in ((1000, 0.25, "4.0 texels"), (60000, 0.1, "very many small islands")):
+            dst = os.path.join(self.tmp, "soup%d.glb" % n)
+            code, out = run("convert", self.soup("soup%d.obj" % n, n), dst, "--uv")
+            self.assertEqual(code, 0, out)
+            self.assertIn(word, json.dumps(out))
+            t = run("inspect", dst, "--topology")[1]["topology"]
+            self.assertGreater(t["uv_use"], least, n)
+            self.assertNotIn("uv_outside", t)
+            self.assertLess(t["uv_overlap"], 0.01)
+
     def test_convert_scale_uv_and_check(self):
         dst = os.path.join(self.tmp, "c.glb")
         code, out = run("convert", self.glb, dst, "--size-m", "1.5", "--join", "--ground", "--uv")
