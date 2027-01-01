@@ -1816,14 +1816,13 @@ def ground_speed(js, bin_, an, height, longest=20.0):
     low moments that agree. With root motion in the clip the speed is what the feet still slide. None: no feet found."""
     nodes = js.get("nodes", [])
     joints = sorted({j for s in js.get("skins") or [] for j in s.get("joints") or []})
-    bare = lambda j: re.sub(r"mixamorig|rig", "", nodes[j].get("name", ""), flags=re.I)
     ends = [js["accessors"][s["input"]].get("max", [0])[0] for s in an.get("samplers", [])]
     length = min(max(ends or [0]), longest)
     if not joints or length <= 0 or height <= 0:
         return None
     n = max(24, int(round(length * 30)))
     times, dt = [length * k / n for k in range(n + 1)], length / n
-    feet = [j for j in joints if FOOT.search(bare(j)) and not NOT_FOOT.search(bare(j))]
+    feet = [j for j in joints if FOOT.search(nodes[j].get("name", "")) and not NOT_FOOT.search(nodes[j].get("name", ""))]
     paths = joint_paths(js, bin_, an, feet or joints, times)
     low = {j: min(p[1] for p in q) for j, q in paths.items()}
     if not feet:  # names say nothing: the joints that come down to the ground

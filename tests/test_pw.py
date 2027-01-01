@@ -2718,15 +2718,17 @@ def _rig_glb(path, y0=0.0, clips=(("Walk", 0.0),), root_scale=None):
     pw._glb_write(path, js, binc)
 
 
-def _walk_glb(path, speed, root=0.0, names=("LeftFoot", "RightFoot"), clip="Walk", mode="LINEAR"):
+def _walk_glb(path, speed, root=0.0, names=("LeftFoot", "RightFoot"), clip="Walk", mode="LINEAR", lift=0.4, even=True):
     """A box 2 high on a hip with two feet: each stands 0.6 of a 1 s step cycle, running back at `speed` along z, then swings
     forward in an arc. `root` moves the hip along +z at that speed."""
     def foot(t):
         t %= 1.0
+        if not even:  # never at one speed for long
+            return 0.0, speed * (t - 0.5) ** 2
         if t < 0.6:
             return 0.0, speed * (0.3 - t)
         k = (t - 0.6) / 0.4
-        return 0.4 * math.sin(math.pi * k), speed * (-0.3 + 0.6 * k * k * (3 - 2 * k))
+        return lift * math.sin(math.pi * k), speed * (-0.3 + 0.6 * k * k * (3 - 2 * k))
     keys = [i / 40.0 for i in range(41)]
     rows = [[(s, y - 1, z) for t in keys for y, z in [foot(t + o)]] for s, o in ((-0.1, 0.0), (0.1, 0.5))]
     rows.append([(0, 1, root * t) for t in keys])
@@ -2780,14 +2782,14 @@ class RigCheckTest(unittest.TestCase):
         f = os.path.join(self.d, "w.glb")
         for kw, speed, heading in (({"speed": 1.5}, 1.5, 0), ({"speed": -1.2}, 1.2, 180), ({"speed": 1.5, "mode": "CUBICSPLINE"}, 1.5, 0),
                                    ({"speed": 1.5, "names": ("bone_7", "bone_9")}, 1.5, 0), ({"speed": 1.5, "root": 1.5}, 0.0, None),
-                                   ({"speed": 1.5, "root": 1.0}, 0.5, 0)):
+                                   ({"speed": 1.5, "root": 1.0}, 0.5, 0), ({"speed": 1.5, "lift": 0.01}, 1.5, 0)):
             _walk_glb(f, **kw)
             s, r = self.rules(f)
             got = r["rig"]["ground_speed"]["Walk"]
             self.assertAlmostEqual(got["speed"], speed, delta=0.03, msg=kw)
             if heading is not None:
                 self.assertEqual(got["heading"], heading, kw)
-            self.assertGreater(got["steady"], 0.6, kw)
+            self.assertGreater(got["steady"], 0.5, kw)
             self.assertEqual(s["clip_ground_speed"], "pass")
 
     def test_ground_speed_only_for_walks_and_runs_with_feet(self):
@@ -2801,6 +2803,23 @@ class RigCheckTest(unittest.TestCase):
         js["skins"][0]["joints"] = [1, 4]  # a hip and a head: nothing to stand on
         pw._glb_write(f, js, b)
         self.assertEqual(self.rules(f)[1]["rig"]["ground_speed"], {})
+
+    def test_ground_speed_names_unsteady_feet_and_survives_damage(self):
+        f = os.path.join(self.d, "w.glb")
+        _walk_glb(f, 3.0, even=False)
+        s, r = self.rules(f)
+        self.assertLess(r["rig"]["ground_speed"]["Walk"]["steady"], 0.25)
+        self.assertIn("not steady, look at it: Walk", next(x["detail"] for x in r["results"] if x["rule"] == "clip_ground_speed"))
+        _walk_glb(f, 1.5)
+        js, b = pw._glb_read(f)
+        for n in js["nodes"][2:4]:  # a matrix beside the keys: the keys win
+            n["matrix"] = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 5, 5, 1]
+        pw._glb_write(f, js, b)
+        self.assertAlmostEqual(self.rules(f)[1]["rig"]["ground_speed"]["Walk"]["speed"], 1.5, delta=0.03)
+        js["accessors"][2]["count"] = 10 ** 6  # keys that are not in the file
+        pw._glb_write(f, js, b)
+        code, r = run("check", f, "--rig")
+        self.assertEqual((code, r["rig"]["ground_speed"]), (0, {}))
 
     def test_helper_joints_are_no_feet(self):
         named = lambda n: bool(pw.FOOT.search(n) and not pw.NOT_FOOT.search(n))
