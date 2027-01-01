@@ -719,6 +719,7 @@ class WithBlender(unittest.TestCase):
         for k in ("basecolor", "normal", "orm"):
             self.assertTrue(os.path.isfile(res["maps"][k]), k)
         self.assertTrue(os.path.isfile(res["glb"]))
+        self.assertGreater(run("inspect", res["glb"], "--topology")[1]["topology"]["uv_use"], 0.5)
 
     def test_snap_lands_a_marker_on_the_top(self):
         pts = os.path.join(self.tmp, "pts.json")
@@ -925,6 +926,25 @@ class WithBlender(unittest.TestCase):
         self.assertEqual(code, 0, out)
         code, out = run("inspect", src, "--topology")
         self.assertEqual((out["topology"]["uv_overlap"], out["topology"]["uv2_overlap"]), (0.0, 1.0))
+
+    def test_topology_total_takes_the_worst_overlap_and_the_largest_objects_use(self):
+        src, make = os.path.join(self.tmp, "pair.blend"), os.path.join(self.tmp, "pair.py")
+        with open(make, "w") as f:
+            f.write("import bpy, sys\n"
+                    "bpy.ops.wm.read_factory_settings(use_empty=True)\n"
+                    "def plane(x, size, span, twice):\n"
+                    "    me = bpy.data.meshes.new('p'); n = 2 if twice else 1\n"
+                    "    me.from_pydata([(x + a * size, b * size, k * 0.1) for k in range(n) for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))], [],\n"
+                    "                   [[4 * k + i for i in range(4)] for k in range(n)])\n"
+                    "    for i, loop in enumerate(me.uv_layers.new().data): loop.uv = [c * span for c in ((0, 0), (1, 0), (1, 1), (0, 1))[i % 4]]\n"
+                    "    bpy.context.scene.collection.objects.link(bpy.data.objects.new('p', me))\n"
+                    "plane(0, 1, 1.0, False); plane(3, 0.5, 0.5, True); plane(6, 0.01, 0.9, True)\n"
+                    "bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])\n")
+        code, out = run("bpy", make, "--", src)
+        self.assertEqual(code, 0, out)
+        t = run("inspect", src, "--topology")[1]["topology"]
+        self.assertEqual(t["uv_overlap"], 1.0)
+        self.assertGreater(t["uv_use"], 0.99)
 
     def soup(self, name, n):
         """n triangles that touch nowhere: every one an island of its own."""
