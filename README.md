@@ -50,10 +50,10 @@ paths, the lake (hydro-flattened), trees and buildings into `scene.glb`, and a w
 |---|---|---|
 | [`polywright`](skills/polywright/SKILL.md) | The hub: the brief, the route, the asset folder and manifest, the inspect-render-check loop, and `pw.py` | fast |
 | [`polywright-references`](skills/polywright-references/SKILL.md) | What references to gather or generate: orthographic views, A-pose turnarounds, multi-view sets, repainted blockouts, seamless textures and quick PBR maps | fast |
-| [`polywright-capture`](skills/polywright-capture/SKILL.md) | Real things and places: OSM and elevation, photogrammetry (RealityScan, COLMAP, OpenMVS), splats, scanners, measurements, scan cleanup | moderate |
+| [`polywright-capture`](skills/polywright-capture/SKILL.md) | Real things and places: OSM and elevation, photogrammetry (RealityScan, COLMAP, OpenMVS), a phone video of an object on a turntable, splats, scanners, measurements, scan cleanup | moderate |
 | [`polywright-generate`](skills/polywright-generate/SKILL.md) | Imagined things: generators with their licences and VRAM, code modelling, procedural kits, AI texturing | fast |
-| [`polywright-blender`](skills/polywright-blender/SKILL.md) | Blender 5.x from an agent: headless runs that report errors, the API traps models still write, 20 tested recipes, MCP servers and their risks, tools per OS | moderate |
-| [`polywright-finish`](skills/polywright-finish/SKILL.md) | Fit a mesh to its target: scale, pivots, LODs, retopology, UVs, bakes, normal-map conventions, collision, rigging, export per engine | moderate |
+| [`polywright-blender`](skills/polywright-blender/SKILL.md) | Blender 5.x from an agent: headless runs that report errors, the API traps models still write, 35 tested recipes, long animations that can be stopped and resumed, MCP servers and their risks, tools per OS | moderate |
+| [`polywright-finish`](skills/polywright-finish/SKILL.md) | Fit a mesh to its target: scale, pivots, LODs, retopology, UVs, bakes, normal-map conventions, collision, rigging, skin faults of generated rigs, export per engine | moderate |
 | [`polywright-print`](skills/polywright-print/SKILL.md) | Printable solids: watertight remesh, union, design rules, splitting, multi-colour 3MF, terrain and miniatures, slicer CLIs | moderate |
 
 Each skill folder holds `SKILL.md` plus its evergreen companions: `RESEARCH.md` (dated findings and a four-track
@@ -77,7 +77,14 @@ python pw.py printable raw.glb print.stl --size-mm 80 --size-axis height
 python pw.py gen --image front.png --out raw.glb        # Hunyuan3D-2 on ComfyUI; --workflow for any other
 python pw.py place --center LAT,LON --size-m 400 --out place --print-mm 150
 python pw.py new assets/fountain --name Fountain --kind imagined --targets game-roblox,print-fdm
+python pw.py directions unit.glb --out dirs --directions 8    # one model in every facing, for a sprite sheet
+python pw.py inspect model.glb --topology              # seams, overlapping UVs, how much of the map is used
+python pw.py check figure.glb --rig                    # the walk speed at which its feet do not slide
+python pw.py camplan shot.json --out shot              # camera moves and focus pulls for a shot
 ```
+
+Beside `pw.py`, `scanprep.py` prepares a turntable video for a scan, `soft_sim.py` and `soft_modes.py` make tails and
+ears wobble in Unity, and `temporal_clean.py` takes flicker out of an animation rendered with few samples.
 
 Full list: [skills/polywright/references/cli.md](skills/polywright/references/cli.md). The contract other
 plugins use (folder layout, `manifest.json`): [contract.md](skills/polywright/references/contract.md).
@@ -128,10 +135,10 @@ More on each pairing, with an example flow: [Works with](https://github.com/m4bw
 
 These come from real runs, not from a model's say-so:
 
-- `tests/test_pw.py`: 69 tests: geometry, file formats, manifest, an offline `place`, and Blender-backed inspect,
+- `tests/test_pw.py`: geometry, file formats, manifest, an offline `place`, and Blender-backed inspect,
   render, convert, printable, union and the bpy runner. They pass with the Blender executable and with the PyPI
   `bpy` 5.2.2 wheel.
-- `tests/test_recipes.py`: all 24 recipes in four `polywright-blender` reference files run in Blender. The test caught two 5.x API
+- `tests/test_recipes.py`: all 35 recipes in six `polywright-blender` reference files run in Blender, on every pull request. The test caught two 5.x API
   changes the research had missed (`show_shadows`, and the multilayer EXR media type).
 - The fountain and Central Park runs above, and a 540 x 420 m neighbourhood park (249 buildings). The park run
   caught and fixed four bugs: roads outside the box, an inside-out terrain block that made the Manifold union
@@ -161,8 +168,8 @@ CI (`.github/workflows/tests.yml`):
 - A Blender job on Linux with the `bpy` 5.2.2 wheel: the Blender tests and every recipe.
 - Real Blender apps on macOS (Homebrew cask) and Linux (official tarball): install-folder discovery and
   `tests/test_pw.py`.
-- `scripts/budget.py`: descriptions and installed size are checked against green, yellow and red limits.
-  The installed skills folder is 768 KB at 0.5.1 (YELLOW; 800 KB is the red limit).
+- `scripts/budget.py`: what an agent reads (descriptions, skills, references) is checked against green, yellow and red
+  limits. At 1.15.0 it is yellow. File sizes are shown for information.
 
 ## Privacy
 
