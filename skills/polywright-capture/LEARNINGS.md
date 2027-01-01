@@ -12,3 +12,16 @@ Write an entry the moment a real signal happens: a user correction, the same err
 - L-004 · 2026-10-11 · Multipolygons need stitching; smaller areas paint last; flatten water: [archived 2026-12-01](../../ai-docs/archive/learnings-2026-10-all-skills.md)
 - L-005 · 2026-10-23 · Terrarium heights in a dense old city include the rooftops: smooth and lower them before placing houses: [archived 2026-12-01](../../ai-docs/archive/learnings-2026-10-all-skills.md)
 
+### L-006 · 2026-12-31 · A pose found by counting fitting points can be the mirrored one
+
+Trigger: cameras near table height, or any pose search that scores guesses by the number of triangulated points.
+Rule: run bundle adjustment on the best guess of each direction and compare again; judge by what is left after it, never by the first count.
+Hypothesis: a small object seen nearly level looks alike under a mirrored turn; only adjusted points show the conflict.
+Evidence: two of 25 rendered turntables came out 88 and 90 degrees off with `ok: true`; after adjustment the mirrored start had lost its points or stood behind.
+
+### L-007 · 2026-12-31 · Variance of the Laplacian picks noisy frames
+
+Trigger: choosing the sharpest frame of a video.
+Rule: use ffmpeg's `blurdetect` (edge width). The variance of the Laplacian rises with noise and compression as well.
+Hypothesis: a second derivative amplifies single-pixel noise more than edges.
+Evidence: mean blur of the frame kept 0.29 px against 1.63 px, best possible 0.18 px, six simulated videos.

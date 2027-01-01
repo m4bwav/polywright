@@ -41,10 +41,46 @@ SIFT matcher fail to start. (Learned on a Windows 11 machine, 2026-09.)
 
 - Exposure, focus and white balance locked; f/8 to f/11; ISO low; sharp beats many.
 - 60 to 80% overlap; circles at two or three heights; move the camera, never pivot in place.
-- Turntable: mask the background or the reconstruction locks onto it.
+- Turntable: a sharp background wins the matching. Blur it, or let COLMAP drop what stands still (next section).
 - Shiny or dark: cross-polarised light (polariser on the lights and the lens), or matte spray (where allowed).
 - Scale: a scale bar or two coded targets at a measured distance; check a second distance afterwards.
 - Outdoors: overcast is best; no wind for plants; no people walking through.
+
+## From a video, and small things on a turntable
+
+`scripts/scanprep.py` of this skill (standard library; ffmpeg, COLMAP) picks the frames and finds a turntable's cameras:
+
+    python scanprep.py frames scan.mp4 --out images --window 12
+    colmap feature_extractor --database_path scan.db --image_path images --ImageReader.single_camera 1 --ImageReader.camera_model SIMPLE_RADIAL
+    colmap exhaustive_matcher --database_path scan.db --TwoViewGeometry.filter_stationary_matches 1
+    python scanprep.py turn scan.mp4
+    python scanprep.py turntable scan.db --images images --turn 480 --out model
+
+When you walk round the object, leave out the filter and the last two lines and run `colmap mapper` as usual.
+On Windows start COLMAP through its `COLMAP.bat`: `bin\colmap.exe` alone can wait behind a hidden dialog.
+
+- `frames` keeps the sharpest frame of each window, by ffmpeg's `blurdetect`. In six simulated videos with noise the frame it kept was blurred by
+  0.29 px on average, the middle frame of the window by 1.53 px, the best frame there was by 0.18 px. Variance of the Laplacian, the usual
+  measure, takes noise for detail: 1.63 px, no better than chance. Sharper frames give a sharper texture; they did not help
+  COLMAP place more cameras (next points).
+- `filter_stationary_matches` is for a camera on a stand with the object turning: the still background matches best of all, and
+  without the filter COLMAP finds a camera that never moved. Leave it out when you walk round the object.
+- For a turntable, `turntable` does the mapper's work. All pictures are one fixed camera and a steady turn, so it starts from six height
+  angles in both directions, lets COLMAP's bundle adjustment move the cameras, and puts them back onto one steady turn after every
+  round. The true start gains with every round; the mirrored one, which looks right at first for a low camera, falls behind.
+- `turn` finds the frames in one turn from a video of a little more than one. A few per cent wrong does no harm: `turntable` finds the
+  right number from the matches (`turn_measured`). Dropped frames and a table that slows down are noticed too (`steady: false`): then every
+  camera is fitted by itself.
+- An independent check rendered 30 new turntable videos, hard ones among them (level cameras, long lenses, little texture, symmetric
+  objects, dropped frames). `turntable` accepted 23, and 22 of those were within 3 degrees; most were within 0.3. COLMAP's mapper placed every picture
+  rightly in 14 of the 30, and in three more it placed every picture wrongly. After the fixes that followed, the same 30 gave 25 accepted
+  and all of them right. A `--turn` up to 8 % off was put right in all seven tries.
+- `ok: false` means that the matches do not settle where the cameras stood. The model may still be right: look at it. An object that looks the
+  same from several sides is the usual reason: put marks on the table, and try the other lengths that `turn` lists in `also`. COLMAP's mapper gives no such
+  warning. Pictures that lie on their side are not found either: turn them upright first.
+- Tested on rendered objects with simulated shake, focus drift, noise and H.264, not on a real turntable. The article the method
+  comes from ([barradeau.com](https://barradeau.com/blog/?p=1405)) used it on a toy microscope; it also found that strong denoising
+  removes the detail the matching needs, and that marbles and shiny things on a plain ground failed.
 
 ## Failure modes
 

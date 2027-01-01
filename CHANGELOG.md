@@ -2,6 +2,13 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.14.0 (2026-12-31)
+
+- Scans from a video (polywright-capture): `scanprep.py frames` keeps the sharpest frame of every window, `turn` finds the length of one
+  turn of a turntable, and `turntable` places its cameras with COLMAP's bundle adjustment, held to one steady turn.
+  On 30 rendered videos of an independent check it was right 22 times and wrong once without saying so (since fixed); COLMAP's mapper was
+  right 14 times. Not yet tried on a real turntable.
+
 ## 1.13.0 (2026-12-31)
 
 - `pw.py crowd`: figures walk and run on their feet. A foot stays where it was put down, the heel comes up at the end of a step, a charge has both feet off the ground between steps, and a rank that reaches its line comes to a stand in a quarter of a second. Before, the feet slid about as far as the figure travelled. Places, speeds, timing and seeds are as before; the legs, and so depth, mask and pose, differ from takes rendered with an older version. `--scale-b` of 0 or less is refused.
