@@ -2789,7 +2789,7 @@ class RigCheckTest(unittest.TestCase):
             self.assertAlmostEqual(got["speed"], speed, delta=0.03, msg=kw)
             if heading is not None:
                 self.assertEqual(got["heading"], heading, kw)
-            self.assertGreater(got["steady"], 0.5, kw)
+            self.assertGreater(got["steady"], 0.5 if "lift" in kw else 0.7, kw)  # a low swing counts with the low moments
             self.assertEqual(s["clip_ground_speed"], "pass")
 
     def test_ground_speed_only_for_walks_and_runs_with_feet(self):
