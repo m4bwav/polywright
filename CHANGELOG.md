@@ -2,6 +2,11 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 1.15.0 (2026-12-31)
+
+- `pw.py convert --uv` and `pw.py light` put far more of the texture on the model. The gap between UV islands is now a fixed share of the map; before, it grew with the number of islands, and a character of 1,000 islands was left with 3 to 7% of its map (now 32 to 39%). With very many loose pieces the gap is cut until they fit, and `convert` says so. UV layouts differ from those of older versions, so textures painted on an old layout do not fit a new unwrap.
+- `pw.py inspect --topology` reports `uv_overlap` and `uv2_overlap` (share of the map that two or more faces cover: fine for mirrored or palette textures, wrong before a bake), `uv_use`, and `uv_outside` for UVs that tile.
+
 ## 1.14.0 (2026-12-31)
 
 - Scans from a video (polywright-capture): `scanprep.py frames` keeps the sharpest frame of every window, `turn` finds the length of one

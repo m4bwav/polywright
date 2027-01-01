@@ -4,6 +4,10 @@ Changes to [SKILL.md](SKILL.md) and companions, newest first, citing [RESEARCH.m
 
 Entry: `### C-YYYYMMDD-n · date · summary`, `because:`, `files:`, one sentence.
 
+### C-20261231-2 · 2026-12-31 · Shared UV area and map use in inspect --topology (1.2.1)
+- because: R-20261231-5 in [polywright-blender](../polywright-blender/RESEARCH.md)
+- files: SKILL.md Step 4 (half a sentence), references/topology.md (three rows), references/unity.md (the check for UV1). Triggers unchanged, evals not re-run.
+
 ### C-20261231-1 · 2026-12-31 · inspect --skin finds what a far-away bone drags along (1.2.0)
 - because: R-20261231-1
 - files: SKILL.md Step 5 (one sentence: the `look` of `inspect --skin`, and `skin-fix --drop-far`). Triggers unchanged, evals not re-run.

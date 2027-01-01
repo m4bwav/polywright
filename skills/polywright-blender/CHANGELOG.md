@@ -4,6 +4,10 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261231-3 · 2026-12-31 · Smart UV with a margin that does not eat the map
+- because: R-20261231-5
+- files: references/bpy-recipes.md and bpy-recipes-texture.md (three calls), references/bpy-api-traps.md (one row)
+
 ### C-20261231-2 · 2026-12-31 · One element on its own layer, names of the first EEVEE
 - because: R-20261231-4 (three books on lighting and animation, each rule measured first)
 - files: references/bpy-recipes-scenes.md (new part under the passes recipe), references/bpy-api-traps.md (three rows on EEVEE), references/bpy-recipes-motion.md (offset mode of the Cycles modifier)
