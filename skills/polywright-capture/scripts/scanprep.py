@@ -14,7 +14,7 @@ turntable  a turntable's cameras stand on a circle. From starts at several heigh
            falls apart. Run feature_extractor and exhaustive_matcher first, the matcher with
            `--TwoViewGeometry.filter_stationary_matches 1`, or a sharp background wins the matching. Picture names must
            hold the frame's number, as `frames` writes them. `--turn` is the number of frames in one full turn; a few per cent
-           wrong, or an unsteady turn, is put right, and the result says so.
+           wrong, or an unsteady turn, is put right when there are matches enough, and the result says so.
 
 Standard library; ffmpeg 5.1 or newer for the first two, COLMAP for turntable. Prints one JSON object; exit 1 when it failed.
 Tests: tests/test_scanprep.py. Numbers behind the choices: references/photogrammetry.md.
@@ -37,6 +37,12 @@ from concurrent.futures import ThreadPoolExecutor
 MODELS = ["SIMPLE_PINHOLE", "PINHOLE", "SIMPLE_RADIAL", "RADIAL", "OPENCV", "OPENCV_FISHEYE", "FULL_OPENCV", "FOV",
           "SIMPLE_RADIAL_FISHEYE", "RADIAL_FISHEYE", "THIN_PRISM_FISHEYE"]
 PARAMS = [3, 4, 4, 5, 8, 8, 12, 5, 4, 5, 12]
+# matches a picture needs: for its cameras to be believed, and for cameras that left the steady turn to be believed. Of 76 rendered scenes
+# every right model had 32 or more, every right one with free cameras 123 or more; wrong ones that passed the other limits had 27 or fewer
+SETTLED, FREE = 30, 80
+# degrees that the steady and the free cameras may lie apart, on average, in a model said to be steady. In 105 scenes 28 of the 31 that
+# passed the other limits had 1.3 or less, all right; the other three had 2.5 (4.1 degrees off), 2.6 (2.9 off) and 2.7 (right)
+OPEN = 2
 TWO_FOCAL = {"PINHOLE", "OPENCV", "OPENCV_FISHEYE", "FULL_OPENCV", "FOV", "THIN_PRISM_FISHEYE"}
 
 
@@ -364,6 +370,15 @@ def measure(poses):
     return turned, sum(down) / len(down), 360 / abs(middle) if middle else math.inf, [c / size for c in axis]
 
 
+def apart(one, other):
+    """Mean angle in degrees between two sets of world-to-camera rotations, whatever world each is in."""
+    q = [quaternion(times(tuple(zip(*one[n])), other[n])) for n in one]
+    q = [v if sum(x * y for x, y in zip(v, q[0])) > 0 else [-x for x in v] for v in q]
+    mid = [sum(v) for v in zip(*q)]
+    size = math.sqrt(sum(v * v for v in mid))
+    return sum(2 * math.degrees(math.acos(min(1, abs(sum(x * y for x, y in zip(v, mid))) / size))) for v in q) / len(q)
+
+
 def cmd_turntable(a):
     exe = a.colmap or shutil.which("colmap")
     if not exe or not (os.path.isfile(exe) or shutil.which(exe)):
@@ -522,8 +537,11 @@ def cmd_turntable(a):
         n, obs, value = count_points(steady)
         # free cameras always fit a little better, the more so the fewer points there are: six numbers for each picture. More
         # than that means that the table did not turn steadily
-        loose = gain - 1 > max(0.02, 3.0 * len(ims) / max(1, obs))
+        unsteady = gain - 1 > max(0.02, 3.0 * len(ims) / max(1, obs))
+        loose = unsteady and obs >= FREE * len(ims)   # with fewer, free cameras follow the noise: keep the steady turn
         model = best["model"] if loose else steady
+        # the steady cameras and the free ones fit about equally well: as far as they lie apart, so far the matches leave it open
+        open_by = apart(*({n: p[0] for n, p in read_model(m)[1].items()} for m in (steady, best["model"])))
         # another end that is not this one: it turns the other way, looks down from another height, or turns at another speed
         rival = 0.0
         for s in keep:
@@ -549,7 +567,16 @@ def cmd_turntable(a):
            "turn_measured": round(real, 1), "steady": not loose, "runner_up": round(rival, 2)}
     if loose:
         res["uneven_deg"] = round(off, 1)
-    if per < 3 or err > 1.2 or rival > 0.93 or n < 50 or obs < 10 * len(ims):
+    else:
+        res["open_by_deg"] = round(open_by, 2)
+    if obs < SETTLED * len(ims) or unsteady and not loose:
+        res["ok"] = False
+        res["error"] = "too few matches (%d in a picture) to tell right cameras from wrong ones%s: the model may be wrong. Use more texture, more light, sharper or more pictures" % (
+            obs / len(ims), " or an uneven table from a steady one" if unsteady else "")
+    elif not loose and open_by > OPEN:
+        res["ok"] = False
+        res["error"] = "the matches settle the cameras only to about %.0f degrees: the table may have turned a little unevenly, or frames are missing. More texture, less blur or more pictures would tell" % max(2, open_by)
+    elif per < 3 or err > 1.2 or rival > 0.93 or n < 50:
         res["ok"] = False
         res["error"] = "the matches do not settle where the cameras stood: the model may be wrong. Usual reasons: an object that looks the same from several sides (put marks on the table), too little texture, or no --TwoViewGeometry.filter_stationary_matches 1"
     elif loose and off > 20:
