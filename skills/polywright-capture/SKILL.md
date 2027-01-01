@@ -54,8 +54,8 @@ Capture rules that never change: lock exposure, focus and white balance; f/8 to 
 move around the object, do not pivot on the spot; no wind, no moving people; a scale bar or a measured
 distance in frame; cross-polarise shiny things; on a turntable keep the background plain or let COLMAP drop what stands still.
 
-From a video, `scripts/scanprep.py frames` keeps the sharpest frame of every window; when COLMAP places only some pictures of a
-turntable, `scanprep.py turntable` finds the circle its cameras stand on ([from a video](references/photogrammetry.md#from-a-video-and-small-things-on-a-turntable)).
+From a video, `scripts/scanprep.py frames` keeps the sharpest frame of every window. For a turntable, `scanprep.py turntable` places the cameras,
+also where COLMAP's mapper loses pictures or mirrors them ([from a video](references/photogrammetry.md#from-a-video-and-small-things-on-a-turntable)).
 
 Default engines: RealityScan 2.x (free under USD 1M revenue, `RealityScan.exe -headless` CLI, Windows) or the
 open route COLMAP 4.x + OpenMVS (any OS). Commands, settings and failure modes:

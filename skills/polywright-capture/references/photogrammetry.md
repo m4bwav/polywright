@@ -48,14 +48,16 @@ SIFT matcher fail to start. (Learned on a Windows 11 machine, 2026-09.)
 
 ## From a video, and small things on a turntable
 
-`scripts/scanprep.py` of this skill (standard library; ffmpeg, COLMAP) picks the frames and, when the mapper fails, the cameras:
+`scripts/scanprep.py` of this skill (standard library; ffmpeg, COLMAP) picks the frames and finds a turntable's cameras:
 
     python scanprep.py frames scan.mp4 --out images --window 12
     colmap feature_extractor --database_path scan.db --image_path images --ImageReader.single_camera 1 --ImageReader.camera_model SIMPLE_RADIAL
     colmap exhaustive_matcher --database_path scan.db --TwoViewGeometry.filter_stationary_matches 1
-    colmap mapper --database_path scan.db --image_path images --output_path sparse
     python scanprep.py turn scan.mp4
     python scanprep.py turntable scan.db --images images --turn 480 --out model
+
+When you walk round the object, leave out the filter and the last two lines and run `colmap mapper` as usual.
+On Windows start COLMAP through its `COLMAP.bat`: `bin\colmap.exe` alone can wait behind a hidden dialog.
 
 - `frames` keeps the sharpest frame of each window, by ffmpeg's `blurdetect`. In six simulated videos with noise the frame it kept was blurred by
   0.29 px on average, the middle frame of the window by 1.53 px, the best frame there was by 0.18 px. Variance of the Laplacian, the usual
@@ -63,14 +65,16 @@ SIFT matcher fail to start. (Learned on a Windows 11 machine, 2026-09.)
   COLMAP place more cameras (next points).
 - `filter_stationary_matches` is for a camera on a stand with the object turning: the still background matches best of all, and
   without the filter COLMAP finds a camera that never moved. Leave it out when you walk round the object.
-- Look at the mapper first. When it places every picture, use its model: it measures the lens too. When it leaves
-  pictures out, `turntable` puts all of them on a circle and searches the height angle, direction, aim and focal length
-  that fit the matches. It needs a steady turntable, a fixed camera, and the frames of one full turn. `turn`
-  finds that number in a video of a little more than one turn (exact in six of six simulated videos); 2 % off turned the cameras by 2 to 3 degrees.
-- On 16 rendered turntable videos, 40 pictures each, this many of the 640 cameras stood within 3 degrees of the truth: 345 from every sixth
-  frame, 338 from the sharpest, 378 with the filter as well, all 640 with `turntable`. Its cameras were 0.01 to 0.6 degrees off in 14
-  of the videos, 1.0 and 2.3 in the other two; in those two the mapper had placed everything and was closer (0.2 and 0.1).
-- `ok: false` means that no circle fits clearly. Then the model is wrong: do not go on with it.
+- For a turntable, `turntable` does the mapper's work. All pictures are one fixed camera and a steady turn, so it starts from six height
+  angles in both directions, lets COLMAP's bundle adjustment move the cameras, and puts them back onto one steady turn after every
+  round. The true start gains with every round; the mirrored one, which looks right at first for a low camera, falls behind.
+- `turn` finds the frames in one turn from a video of a little more than one. A few per cent wrong does no harm: `turntable` finds the
+  right number from the matches (`turn_measured`). Dropped frames and a table that slows down are noticed too (`steady: false`): then every
+  camera is fitted by itself.
+- @CIRCLE@
+- `ok: false` means that the matches do not settle where the cameras stood. The model may still be right: look at it. An object that looks the
+  same from several sides is the usual reason; put marks on the table. COLMAP's mapper gives no such warning: it placed every picture
+  of two such objects, more than 80 degrees off.
 - Tested on rendered objects with simulated shake, focus drift, noise and H.264, not on a real turntable. The article the method
   comes from ([barradeau.com](https://barradeau.com/blog/?p=1405)) used it on a toy microscope; it also found that strong denoising
   removes the detail the matching needs, and that marbles and shiny things on a plain ground failed.

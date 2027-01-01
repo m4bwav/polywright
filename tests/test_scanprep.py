@@ -33,12 +33,6 @@ def run(*args):
     return code, json.loads(out.getvalue())
 
 
-def rot(q):
-    w, x, y, z = q
-    return [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
-            [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]
-
-
 class Tmp(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
@@ -55,35 +49,60 @@ class TestPick(unittest.TestCase):
         self.assertEqual(sp.pick(s, 4), [3, 5, 9])          # two left over: half a window counts; a tie goes to the middle
         self.assertEqual(sp.pick([1], 12), [0])
 
+    def test_a_count_is_kept(self):
+        for n, count in ((100, 60), (100, 7), (5, 9)):
+            got = sp.pick([0] * n, None, count)
+            self.assertEqual(len(got), min(n, count))
+            self.assertEqual(got, sorted(set(got)))
+
     def test_tie_takes_the_middle(self):
         self.assertEqual(sp.pick([2] * 5, 5), [2])
 
 
-class TestPose(unittest.TestCase):
-    def test_camera_stands_on_the_circle_and_looks_at_the_middle(self):
-        for turn in range(0, 360, 25):
-            for el in (-20, 5, 50, 85):
-                q, t = sp.pose(math.radians(turn), math.radians(el))
-                self.assertAlmostEqual(sum(v * v for v in q), 1, 9)
-                R = rot(q)
-                C = [-sum(R[r][k] * t[r] for r in range(3)) for k in range(3)]
-                want = (math.cos(math.radians(el)) * math.cos(math.radians(turn)), math.cos(math.radians(el)) * math.sin(math.radians(turn)), math.sin(math.radians(el)))
-                for a, b in zip(C, want):
-                    self.assertAlmostEqual(a, b, 9)
-                for a, b in zip(t, (0, 0, 1)):               # the middle lies straight ahead
-                    self.assertAlmostEqual(a, b, 9)
+def angle(A, B):
+    """Degrees between two rotations."""
+    t = sum(A[i][j] * B[i][j] for i in range(3) for j in range(3))
+    return math.degrees(math.acos(max(-1, min(1, (t - 1) / 2))))
+
+
+class TestCircle(unittest.TestCase):
+    names = ["f%04d.png" % (i * 30) for i in range(12)]
+
+    def test_first_circle_stands_right_and_looks_at_the_middle(self):
+        for el in (-20, 5, 50, 85):
+            for n, (R, C) in sp.first_circle(self.names, 360, 1, el).items():
+                a, e = math.radians(sp.frame_number(n)), math.radians(el)
+                for got, want in zip(C, (math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e))):
+                    self.assertAlmostEqual(got, want, 9)
+                for got, want in zip((sum(r[k] * C[k] for k in range(3)) for r in R), (0, 0, -1)):   # the middle lies straight ahead
+                    self.assertAlmostEqual(got, want, 9)
                 self.assertAlmostEqual(R[0][2], 0, 9)        # level: the picture's x axis is flat
                 self.assertLess(R[1][2], 0)                  # its y axis points down
 
-    def test_aim_keeps_the_place_and_the_level(self):
-        q, t = sp.pose(1.0, 0.4, aim=0.1)
-        R = rot(q)
-        self.assertAlmostEqual(R[0][2], 0, 9)
-        C = [-sum(R[r][k] * t[r] for r in range(3)) for k in range(3)]
-        self.assertAlmostEqual(C[2], math.sin(0.4), 9)
-        self.assertGreater(abs(t[0]), 0.05)
-        q, _ = sp.pose(1.0, 0.4, roll=0.1)
-        self.assertGreater(abs(rot(q)[0][2]), 0.05)
+    def test_quaternion_there_and_back(self):
+        for el in (-60, 10, 89):
+            for R, _ in sp.first_circle(self.names, 360, -1, el).values():
+                q = sp.quaternion(R)
+                self.assertAlmostEqual(sum(v * v for v in q), 1, 9)
+                self.assertLess(angle(sp.rotation(q), R), 1e-4)
+
+    def test_measure(self):
+        for way in (1, -1):
+            turned, down, turn, _ = sp.measure({n: p[0] for n, p in sp.first_circle(self.names, 400, way, 33).items()})
+            self.assertAlmostEqual(turned[-1], way * 330 * 360 / 400, 6)
+            self.assertAlmostEqual(down, 33, 6)
+            self.assertAlmostEqual(turn, 400, 6)
+
+    def test_nearest_circle_ignores_a_stray_camera_and_the_world_it_is_in(self):
+        true = sp.first_circle(self.names, 360, -1, 33)
+        W = sp.times(sp.rotation((0.5, 0.5, -0.5, 0.5)), sp.turned_by(0.7))                          # another world: turned, moved, scaled
+        moved = {n: (sp.times(R, tuple(zip(*W))), tuple(5 + 3 * sum(W[i][k] * C[k] for k in range(3)) for i in range(3))) for n, (R, C) in true.items()}
+        moved[self.names[4]] = moved[self.names[9]]
+        got = sp.nearest_circle(moved, 360, -1)
+        for n in self.names:
+            rel = lambda P: sp.times(P[n][0], tuple(zip(*P[self.names[0]][0])))
+            self.assertLess(angle(rel(got), rel(true)), 0.2)
+            self.assertAlmostEqual(math.dist(got[n][1][:2], got[self.names[0]][1][:2]), math.dist(true[n][1], true[self.names[0]][1]) / math.cos(math.radians(33)), 2)
 
 
 class TestTurn(unittest.TestCase):
@@ -92,14 +111,22 @@ class TestTurn(unittest.TestCase):
 
     def test_period(self):
         for period, n in ((90, 100), (90, 300), (37, 200)):
-            T, ratio, edge = sp.full_turn(self.video(period, n))
+            T, ratio, edge, more = sp.full_turn(self.video(period, n))
             self.assertEqual(T, period)
             self.assertLess(ratio, 0.1)
             self.assertFalse(edge)
+            self.assertEqual(more, [k for k in range(2 * period, n - 3, period)])
 
     def test_less_than_a_turn(self):
-        T, ratio, edge = sp.full_turn(self.video(200, 150))
+        T, ratio, edge, _ = sp.full_turn(self.video(200, 150))
         self.assertTrue(ratio > 0.5 or edge)
+
+    def test_slow_table(self):   # its next frames look alike, which is not a turn
+        self.assertEqual(sp.full_turn(self.video(700, 760))[0], 700)
+
+    def test_light_that_drifts(self):
+        v = [bytes(min(255, int(p * (0.6 + 0.4 * k / 130) + k / 5)) for p in f) for k, f in enumerate(self.video(90, 130))]
+        self.assertAlmostEqual(sp.full_turn(v)[0], 90, delta=1)
 
 
 def database(path, names, ids=None, matches=True, model=2):
@@ -115,30 +142,51 @@ def database(path, names, ids=None, matches=True, model=2):
     c.close()
 
 
-# stands in for colmap: many well fitting points near one height, aim and direction, fewer elsewhere
-FAKE = '''import math, os, struct, sys
+# stands in for colmap: it knows where the cameras stood. The more they are off, the fewer and worse the points; adjusting
+# brings cameras home that go round the right way, and makes nothing of the others.
+FAKE = '''import json, math, os, struct, sys
+sys.path.insert(0, SCRIPTS)
+import scanprep as sp
 a = dict(zip(sys.argv[2::2], sys.argv[3::2]))
-rows = [l.split() for l in open(os.path.join(a["--input_path"], "images.txt")) if l.strip()]
-def R(q):
-    w, x, y, z = map(float, q)
-    return [[1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)], [2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)], [2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)]]
-def where(r):
-    M, t = R(r[1:5]), [float(v) for v in r[5:8]]
-    C = [-sum(M[k][i] * t[k] for k in range(3)) for i in range(3)]
-    f = M[2]
-    return math.degrees(math.atan2(C[1], C[0])), math.degrees(math.asin(C[2])), math.degrees(math.atan2(f[1], f[0]) - math.atan2(-C[1], -C[0]))
-by = {r[9]: where(r) for r in rows}
-names = sorted(by)
-step = (by[names[1]][0] - by[names[0]][0] + 540) % 360 - 180
-el, aim = by[names[0]][1], (by[names[0]][2] + 540) % 360 - 180
-off = math.hypot(el - 31.0, 2 * (aim - 3.0))
-good = max(0.05, 1 - off / 40) if step < 0 else 0.1
-n, err = int(400 * good), min(3.9, 0.5 + off / 10)
-out = struct.pack("<Q", n)
-for i in range(n):
-    out += struct.pack("<Q3d3BdQ", i, 0, 0, 0, 1, 2, 3, err, 5 if good > .5 else 3) + b"\\0" * 8 * (5 if good > .5 else 3)
-open(os.path.join(a["--output_path"], "points3D.bin"), "wb").write(out)
-'''
+src, dst = a["--input_path"], a["--output_path"]
+TURN, WAY, EL, JUMP, SEEN = 360, -1, 31, 0, 5
+if os.path.isfile(os.path.join(src, "images.bin")):
+    cams, poses = sp.read_model(src)
+    ids = {n: i + 1 for i, n in enumerate(sorted(poses))}
+else:
+    rows = [l.split() for l in open(os.path.join(src, "images.txt")) if l.strip()]
+    poses = {r[9]: (sp.rotation([float(v) for v in r[1:5]]), [float(v) for v in r[5:8]]) for r in rows}
+    poses = {n: (R, tuple(-sum(R[k][i] * t[k] for k in range(3)) for i in range(3))) for n, (R, t) in poses.items()}
+    c = open(os.path.join(src, "cameras.txt")).read().split()
+    cams = {1: (2, int(c[2]), int(c[3]), tuple(map(float, c[4:])))}
+true = {}
+for n in poses:
+    true[n] = sp.round_axis(*sp.first_circle(["0"], 1, 1, EL)["0"], ["%d" % (sp.frame_number(n) + (JUMP if sp.frame_number(n) > 150 else 0))], TURN, WAY).popitem()[1]
+first = min(poses)
+rel = lambda P, n: sp.times(P[n][0], tuple(zip(*P[first][0])))
+def angle(A, B):
+    return math.degrees(math.acos(max(-1, min(1, (sum(A[i][j] * B[i][j] for i in range(3) for j in range(3)) - 1) / 2))))
+off = sum(angle(rel(poses, n), rel(true, n)) for n in poses) / len(poses)
+if sys.argv[1] == "bundle_adjuster":
+    if sp.measure({n: p[0] for n, p in poses.items()})[0][-1] * WAY > 0:
+        poses, cams = true, {1: cams[1][:3] + ((900.0,) + cams[1][3][1:],)}
+    pts = []
+else:
+    good = max(0.05, 1 - off / 40)
+    pts = [(min(3.9, 0.5 + off / 5), SEEN if good > 0.5 else 3)] * int(400 * good)
+with open(os.path.join(dst, "images.bin"), "wb") as f:
+    f.write(struct.pack("<Q", len(poses)))
+    for i, (n, (R, C)) in enumerate(sorted(poses.items())):
+        t = [-sum(r[k] * C[k] for k in range(3)) for r in R]
+        f.write(struct.pack("<I7dI", i + 1, *sp.quaternion(R), *t, 1) + n.encode() + b"\\0" + struct.pack("<Q", 0))
+with open(os.path.join(dst, "cameras.bin"), "wb") as f:
+    m, w, h, p = cams[1]
+    f.write(struct.pack("<QIiQQ4d", 1, 1, m, w, h, *p))
+with open(os.path.join(dst, "points3D.bin"), "wb") as f:
+    f.write(struct.pack("<Q", len(pts)))
+    for i, (err, k) in enumerate(pts):
+        f.write(struct.pack("<Q3d3BdQ", i, 0, 0, 0, 1, 2, 3, err, k) + b"\\0" * 8 * k)
+'''.replace("SCRIPTS)", repr(os.path.dirname(SCRIPT)) + ")")
 
 
 class TestTurntable(Tmp):
@@ -152,48 +200,68 @@ class TestTurntable(Tmp):
         os.chmod(exe, os.stat(exe).st_mode | stat.S_IEXEC)
         return exe
 
-    def test_finds_height_aim_and_direction(self):
-        names = ["f%04d.png" % (i * 30) for i in range(12)]
-        ids = [5, 3, 12, 1, 7, 2, 9, 4, 11, 6, 10, 8]
-        database(self.p("db #1.db"), names, ids)
-        code, r = run("turntable", self.p("db #1.db"), "--images", self.d, "--turn", 360, "--out", self.p("m"), "--colmap", self.colmap())
+    names = ["f%04d.png" % (i * 30) for i in range(12)]
+
+    def go(self, db, *more, text=FAKE, turn=360):
+        return run("turntable", self.p(db), "--images", self.p("i"), "--turn", turn, "--out", self.p("m"), "--colmap", self.colmap(text), *more)
+
+    def setUp(self):
+        Tmp.setUp(self)
+        os.mkdir(self.p("i"))
+        for n in self.names + ["left.png", "g0030.png"]:
+            open(self.p("i", n), "w").close()
+
+    def test_finds_height_direction_and_focal_length(self):
+        database(self.p("db #1.db"), self.names, [5, 3, 12, 1, 7, 2, 9, 4, 11, 6, 10, 8])
+        code, r = self.go("db #1.db")
         self.assertEqual(code, 0, r)
-        self.assertEqual(r["direction"], "cw")
-        self.assertAlmostEqual(r["elevation_deg"], 31, delta=0.5)
-        self.assertAlmostEqual(r["aim_deg"], 3, delta=0.5)
-        self.assertTrue(os.path.getsize(self.p("m", "points3D.bin")) > 100)
+        self.assertEqual((r["direction"], r["steady"], r["focal_px"]), ("cw", True, 900), r)
+        self.assertAlmostEqual(r["looks_down_deg"], 31, delta=0.2)
+        self.assertAlmostEqual(r["turn_measured"], 360, delta=0.5)
+        self.assertNotIn("note", r)
+        self.assertEqual(sorted(os.listdir(self.p("m"))), ["cameras.bin", "images.bin", "points3D.bin"])   # and no leftovers
+
+    def test_a_wrong_turn_is_put_right_and_said(self):
+        database(self.p("a.db"), self.names)
+        code, r = self.go("a.db", turn=340)
+        self.assertEqual((code, r["steady"]), (0, True), r)
+        self.assertAlmostEqual(r["turn_measured"], 360, delta=0.5)
+        self.assertIn("not 340", r["note"])
+
+    def test_missing_frames(self):
+        database(self.p("a.db"), self.names)
+        code, r = self.go("a.db", text=FAKE.replace("JUMP, SEEN = 360, -1, 31, 0", "JUMP, SEEN = 360, -1, 31, 25"))
+        self.assertEqual((code, r["steady"]), (0, False), r)
+        self.assertIn("did not turn steadily", r["note"])
+
+    def test_matches_that_settle_nothing_are_refused(self):
+        database(self.p("a.db"), self.names)
+        code, r = self.go("a.db", text=FAKE.replace("31, 0, 5", "31, 0, 2"))
+        self.assertEqual(code, 1)
+        self.assertIn("do not settle", r["error"])
 
     def test_model_uses_the_ids_of_the_database(self):
         cams = {1: (2, 640, 480, (768.0, 320.0, 240.0, 0.0))}
-        sp.write_model(self.p("m"), cams, [(5, "f0000.png", 1), (3, "f0090.png", 1)], 360, 1, 20, 0, 0)
+        sp.write_model(self.p("m"), cams, [(5, "f0000.png", 1), (3, "f0090.png", 1)], sp.first_circle(["f0000.png", "f0090.png"], 360, 1, 20))
         with open(self.p("m", "images.txt")) as f:
             rows = [l.split() for l in f if l.strip()]
         self.assertEqual([(r[0], r[9]) for r in rows], [("5", "f0000.png"), ("3", "f0090.png")])
         with open(self.p("m", "cameras.txt")) as f:
             self.assertEqual(f.read(), "1 SIMPLE_RADIAL 640 480 768 320 240 0\n")
 
-    def test_no_clear_circle_is_said(self):
-        database(self.p("d.db"), ["f%04d.png" % (i * 30) for i in range(12)])
-        flat = FAKE.replace("good = max(0.05, 1 - off / 40) if step < 0 else 0.1", "good = 0.3")
-        code, r = run("turntable", self.p("d.db"), "--images", self.d, "--turn", 360, "--out", self.p("m"), "--colmap", self.colmap(flat))
-        self.assertEqual(code, 1)
-        self.assertIn("no circle fits", r["error"])
-
     def test_clear_errors(self):
-        exe = self.colmap("import sys; print('bad thing'); sys.exit(3)")
-        names = ["f0000.png", "f0030.png"]
-        base = lambda db, turn=360: run("turntable", self.p(db), "--images", self.d, "--turn", turn, "--out", self.p("m"), "--colmap", exe)
-        self.assertIn("no database", base("none.db")[1]["error"])
-        database(self.p("a.db"), names, matches=False)
-        self.assertIn("exhaustive_matcher", base("a.db")[1]["error"])
-        database(self.p("b.db"), names)
-        self.assertIn("same place", base("b.db", 30)[1]["error"])
-        self.assertIn("bad thing", base("b.db")[1]["error"])
-        database(self.p("c.db"), ["left.png", "f0030.png"])
-        self.assertIn("no frame number", base("c.db")[1]["error"])
-        with open(self.p("e.db"), "w") as f:
+        bad, three = "import sys; print('bad thing'); sys.exit(3)", self.names[:3]
+        says = lambda db: self.go(db, text=bad)[1]["error"]
+        self.assertIn("no database", says("none.db"))
+        for db, names, want in (("b", three, "bad thing"), ("c", ["left.png"] + three, "no frame number"), ("d", three + ["g0030.png"], "same frame number"),
+                                ("e", three + ["f9999.png"], "1 of 4 pictures"), ("f", three[:2], "three pictures")):
+            database(self.p(db + ".db"), names)
+            self.assertIn(want, says(db + ".db"))
+        database(self.p("a.db"), three, matches=False)
+        self.assertIn("exhaustive_matcher", says("a.db"))
+        with open(self.p("t.db"), "w") as f:
             f.write("text, not a database, but long enough to look at" * 9)
-        self.assertIn("not a COLMAP database", base("e.db")[1]["error"])
+        self.assertIn("not a COLMAP database", says("t.db"))
 
 
 @unittest.skipUnless(FF, "ffmpeg not found")
@@ -238,6 +306,14 @@ class TestVideo(Tmp):
     def test_many_pictures(self):
         r = run("frames", self.video("null", n=200), "--out", self.p("o"), "--window", 1)[1]
         self.assertEqual(sorted(os.listdir(self.p("o"))), ["f%04d.png" % i for i in range(200)], r)
+
+    def test_a_percent_sign_in_the_folder(self):
+        code, r = run("frames", self.video("null", name="50%d.mp4"), "--out", self.p("50% done"))
+        self.assertEqual((code, len(os.listdir(self.p("50% done")))), (0, 4), r)
+
+    def test_window_starts_at_one(self):
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            sp.main(["frames", "v.mp4", "--out", "o", "--window", "0"])
 
     def test_missing_file(self):
         code, r = run("turn", self.p("none.mp4"))
