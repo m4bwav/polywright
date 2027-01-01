@@ -34,11 +34,17 @@ says otherwise. The developer docs sat behind a browser check that day; these co
 | Old | 5.2 |
 |---|---|
 | `BLENDER_EEVEE_NEXT` | `BLENDER_EEVEE` (engines: BLENDER_EEVEE, BLENDER_WORKBENCH, CYCLES) |
+| `eevee.use_bloom`, `use_ssr`, `use_gtao`, `use_soft_shadows`, `shadow_cascade_size`, `use_motion_blur`, light `use_contact_shadow` | gone with the first EEVEE: Glare node in the compositor; `use_raytracing`; nothing; nothing; `render.use_motion_blur`; nothing |
+| material `shadow_method`; `blend_method = "CLIP"` or `"OPAQUE"` | gone; silently becomes HASHED: use `surface_render_method` (`DITHERED`, `BLENDED`) and cut the alpha with a Math node |
+| `eevee.volumetric_start`, `volumetric_end` | ignored until `use_volume_custom_range` is on. World fog needs that: with 0.1 to 100 m the picture at 64 samples was 2 of 255 from the one at 256, without it 10 (a street and a room: 0.1 and 1). A smoke object finds its own depth; a range that ends inside it cuts it |
 | `scene.display.shading.show_shadow` | `show_shadows` (learned 2026-10-11: AttributeError otherwise) |
 | `render.opengl`, `view3d.view_all`, `screen.screenshot` headless | fail: no viewport; render with a camera and frame from bounds |
 | Workbench cavity on a model in millimetres | `scene.display.matcap_ssao_distance` is in scene units: scale it to the model (about 4% of its radius) |
 | `import bgl` | removed; `gpu` module |
 | `image_settings.file_format = "OPEN_EXR_MULTILAYER"` straight away | set `image_settings.media_type = "MULTI_LAYER_IMAGE"` first; then `OPEN_EXR_MULTILAYER` is the only format allowed (the plain-image list no longer has it; caught by the recipe test 2026-10-11) |
+
+Fog in Cycles 5.x: `scene.cycles.volume_biased` is off, and `volume_step_rate` then does nothing. Turned on, an even fog
+cube had a third of the noise at 16 samples; clumpy fog under an area lamp 20% less, 30% at step rate 0.1, and at 10 it was noisier and 5% too bright (R-20261231-2).
 
 Headless render times on a small scene (RTX 5060 Ti): Workbench about 1 s, EEVEE about 10 s on first run
 (shader compile), Cycles OptiX about 2 s.
@@ -76,6 +82,15 @@ Modifier inputs in 5.2: `mod.properties.inputs.Socket_2.value = 4.0` works; `mod
 TypeError; `mod.properties.inputs.Socket_2 = x` is read-only. Find identifiers with
 `node_group.interface.new_socket(...).identifier` or by listing `mod.properties.inputs`. Node type ids change
 between versions: introspect `bpy.types` rather than recall.
+After evaluating, read `mod.node_warnings`: that is the only place where Geometry Proximity says that it ignores instances (it returns 0; put
+Realize Instances before it). `modifier_apply` fails on a tree that returns only instances. Geometry made in the tree does not get the
+object's material: use Set Material.
+Simulation Zone (`sim_in.pair_with_output(sim_out)`): a jump to frame 40 gives the state of frame 1 without a warning, and a range that starts at 30
+starts the simulation at 30. Bake before a single frame, a range or `render_lots.py`: `bpy.ops.object.simulation_nodes_cache_bake(selected=False)`
+under `temp_override(object=o, active_object=o, selected_objects=[o], selected_editable_objects=[o])`; it works headless and is saved in the `.blend`.
+An object of another scene also needs `scene` and `view_layer` there: without them it says FINISHED and nothing is baked.
+Multiply speeds by the zone's Delta Time, and what is born per frame too. A loop inside one frame is the Repeat Zone (R-20261231-3).
+Resample Curve by length fits whole steps: 0.225 on 4.9 m gives 0.2333. Where the step is the design (bricks, rungs), sample the curve at index times step.
 
 ## Modifiers and operators
 
@@ -86,6 +101,9 @@ between versions: introspect `bpy.types` rather than recall.
   everything (learned 2026-10-11 on a terrain block).
 - Solidify with `use_even_offset=True` makes long spikes at sharp corners (Blender issue 110057): use even
   offset off, `thickness_clamp=1.0`, `offset=-1` for printing.
+- Bevel with Clamp Overlap (`use_clamp_overlap`, on by default) shrinks every bevel of the object to its tightest spot, and says nothing:
+  one pair of edges 1 mm apart turned 30 mm into 1 mm, on a separate cube in the same object too. Doubled vertices bevel by 0. Merge by
+  distance first, then measure the width you got (R-20261231-2).
 - Voxel remesh memory grows with (size / voxel)^3: scale to the final size before choosing the voxel; never
   remesh at scene scale.
 - glTF and STL imports split vertices per face; topology checks must weld coincident positions first (pw.py

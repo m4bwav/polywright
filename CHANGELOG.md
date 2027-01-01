@@ -2,12 +2,28 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
-## 1.10.0 (2026-12-31)
+## 1.14.0 (2026-12-31)
 
 - Scans from a video (polywright-capture): `scanprep.py frames` keeps the sharpest frame of every window, `turn` finds the length of one
-  turn of a turntable, and `turntable` places its cameras with COLMAP's bundle adjustment, held to one steady turn. On 30 rendered videos of an independent check it was right 22
-  times and wrong once without saying so (since fixed); COLMAP's mapper was right 14 times.
-  Not yet tried on a real turntable.
+  turn of a turntable, and `turntable` places its cameras with COLMAP's bundle adjustment, held to one steady turn.
+  On 30 rendered videos of an independent check it was right 22 times and wrong once without saying so (since fixed); COLMAP's mapper was
+  right 14 times. Not yet tried on a real turntable.
+
+## 1.13.0 (2026-12-31)
+
+- `pw.py crowd`: figures walk and run on their feet. A foot stays where it was put down, the heel comes up at the end of a step, a charge has both feet off the ground between steps, and a rank that reaches its line comes to a stand in a quarter of a second. Before, the feet slid about as far as the figure travelled. Places, speeds, timing and seeds are as before; the legs, and so depth, mask and pose, differ from takes rendered with an older version. `--scale-b` of 0 or less is refused.
+- polywright-blender: how to render one figure or effect on a layer of its own and keep its shadow, the settings that went with the first EEVEE, and the offset mode for repeated motion that travels.
+
+## 1.12.0 (2026-12-31)
+
+- polywright-blender: recipes for a cable between moving things (`cable-sim`) and for lettering or a panel on a curved surface (`wrap-detail`). `rigidbody-bake` is now a pile that stays up, with plain keys for an export, and says which collision shapes throw a pile apart.
+- polywright-blender: three silent traps of Blender 5.2: one tight spot shrinks every bevel of an object, the volume step rate does nothing unless `volume_biased` is on, and Resample Curve stretches the step.
+- polywright-blender: Simulation Zones without a window: jumping to a frame gives the first frame's state; how to bake one headless.
+
+## 1.11.0 (2026-12-31)
+
+- `pw.py inspect --skin` names the bones that drag a far part of the body along, such as one leg the foot of the other, and faces that join two far bones. Automatic rigs from generators do that with weights that are otherwise legal. It is a hint in `look` and changes neither `ok` nor the exit code. Capes and robes show up too.
+- `pw.py skin-fix --drop-far BONES` cuts such parts loose from the bones you name.
 
 ## 1.9.0 (2026-12-30)
 

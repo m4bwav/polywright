@@ -72,7 +72,7 @@ Script rules:
 [references/bpy-recipes.md](references/bpy-recipes.md): reference images at scale, modifiers and apply, Boolean
 with the Manifold solver and an EXACT fallback, voxel remesh, QuadriFlow, Smart UV and lightmap UVs, normal and
 AO bake from high to low, materials with 5.x sockets, turntable stills, depth and normal passes for video,
-exports per engine. A designed prop from a written description (lathe, sweep, mirror; L-003), and soil that gives way round leaves and twigs:
+exports per engine. A designed prop from a written description (lathe, sweep, mirror; L-003), lettering on a curved surface, and soil that gives way round twigs:
 [references/bpy-recipes-props.md](references/bpy-recipes-props.md). Scenes:
 [references/bpy-recipes-scenes.md](references/bpy-recipes-scenes.md): Geometry Nodes scatter, inverse depth,
 masks, Mist and normals from one render, clay by material override, Line Art, MP4 through Blender's own FFmpeg.
@@ -84,8 +84,8 @@ Flicker at 16 samples or fewer: `scripts/temporal_clean.py` after Cycles' denois
 Render with `cycles.use_animated_seed` on (a fixed seed and a still camera gain nothing); strong depth of field leaves 0.2 dB.
 Parts that wobble in a game (tail, ear, belly, jelly, antenna): [references/soft-modes.md](references/soft-modes.md). `scripts/soft_sim.py` simulates the part once, `scripts/soft_modes.py`
 turns that into shape keys with springs, `SoftModes.cs` plays them in Unity. Not for contact or fast spins.
-Physics and rigs: [references/bpy-recipes-physics.md](references/bpy-recipes-physics.md): rigid-body and cloth
-bakes, why a Rigify rig is not a game skeleton, binding to an armature by hand, volume remesh, volumes from numpy (`scripts/vdb_from_numpy.py`). Parenting, F-modifier
+Physics and rigs: [references/bpy-recipes-physics.md](references/bpy-recipes-physics.md): rigid-body, cloth
+and cable bakes, why Rigify is no game skeleton, binding by hand, volume remesh, volumes from numpy (`scripts/vdb_from_numpy.py`). Parenting, F-modifier
 motion, a first-person camera (glances, focus pulls in 1/distance, step-locked bob), drivers, Array-then-Curve repeats: [references/bpy-recipes-motion.md](references/bpy-recipes-motion.md); edge-wear and hand-painted bakes: [references/bpy-recipes-texture.md](references/bpy-recipes-texture.md). Sheets of
 a model with mirror-image parts: raise the side camera 10 to 15 degrees, or one part hides the other (L-005).
 Previs or blockout from a brief: write the brief as a fact list per shot (who stands where, facing, what moves, camera path),

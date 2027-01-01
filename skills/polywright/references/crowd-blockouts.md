@@ -53,7 +53,7 @@ the reserves fall outside the frame unless the camera is widened (`--cam-dist`, 
   unless `--any-size`.
 - **Screen direction**: side A starts left and moves right, side B the other way, for every view, so a cut
   between shots never flips a side. Keep the camera on one side of the battle line (x = 0) in every shot.
-- **Actions**: `hold`, `march` (1.3 m/s), `advance` (2 m/s), `charge` (5 m/s, spears levelled), `clash` (ranks
+- **Actions** (feet stay where they are put down since 1.13.0; a take rendered before that differs from a new one of the same seed): `hold`, `march` (1.3 m/s), `advance` (2 m/s), `charge` (5 m/s, spears levelled), `clash` (ranks
   halt in turn at the line and thrust). For clash and charge the starting gap defaults to what both sides cover
   in two thirds of the shot, so they meet on screen. A two-figure clash (`--ranks 1 --cols 1`) needs a smaller
   `--gap` (5 m at 9 m back) or both start out of frame, and `--far` past the ground in view, since the default
