@@ -41,6 +41,13 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 ## Findings log
 
+### R-20261231-2 · 2026-12-31 · Rig: how fast a walk or run clip has to be moved (Villar)
+- Book: Oliver Villar, *Learning Blender*, 3rd ed. (ch. 12): on a path, match speed and step length until the feet stop sliding. Engines need the number (playback rate = ground speed over the clip's own speed), and a glTF does not carry it. `pw.py check FILE.glb --rig` now reads it from the clip.
+- How: a planted foot moves at one steady speed against the body. Of the speeds of all foot joints while they are within 2% of the height of their lowest point, the one that most agree on is the answer; `steady` is the share that agree. Feet are found by name, else as the joints that come down to the ground.
+- Checked against known speeds: 14 walks and runs of the CMU motion library with the hip travel taken out (49 windows of 1.2 s, 0.65 to 2.1 heights a second): off by 3.6% in the middle, 9% at worst, nearly always low, since a foot rolls forward while it stands. Clips with root motion, root taken out: 0, 0, 0 and 8% on a stock library, 1 to 14% on ten clips of an avatar, whose own feet slide by about that much. A second set that nobody had tuned on, 35 files of 22 other subjects (682 windows: styles, limps, turns, sideways, backward, stairs): speed off by 4.5% in the middle, under 7.7% for nine in ten, 19% at worst; with the joint names taken away 4.2%, with one clip 56% off. `steady` under 0.25 did not mark the worse ones there (5.7% in the middle). The soldier of the three.js examples: 1.70 and 4.36 units a second, where that example moves him at 1.8 and 5 by hand.
+- On 255 walk and run clips of 100 public files: 249 got a speed, 27 of them with `steady` under 0.25, which the row names (swimming, crawling, four-legged animals, sloppy clips). Under a third of a second for a file.
+- magnitude: minor
+
 ### R-20261231-1 · 2026-12-31 · Rig: legal weights that drag the wrong limb along (Kelly; Villar; Halac)
 - Books: Jaime Kelly, *3D Character Rigging in Blender* (ch. 4 and 5): judge a rig in extreme poses only, and a fault at one joint often comes from a bone elsewhere. Oliver Villar, *Learning Blender*, 3rd ed. (ch. 11): faint wrong shares are common after automatic weights and stay hidden until such a pose. Until now `inspect --skin` passed every rig below, because the weights are few and add up to 1.
 - The check needs no render: a turn of 60 degrees moves a vertex by its weight on that joint's branch times its distance to the joint. It counts when the vertex's strongest bone is four or more bones away, and the move is 0.5% of the model or a tenth of that part's own size.

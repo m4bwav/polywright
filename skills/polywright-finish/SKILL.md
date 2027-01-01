@@ -48,7 +48,7 @@ Hardpoints (mounts, sockets) read off a render: `pw.py snap FILE --points pts.js
 ## Step 4: UVs and textures
 
 - UVs: `pw.py convert --uv` (Smart UV Project) for props; a second non-overlapping set for baked lightmaps
-  (recipe); consistent texel density across a kit; trim sheets and atlases to cut materials and draw calls.
+  (recipe); `inspect --topology` counts shared UV area (`uv_overlap`, near 0 before any bake); consistent texel density across a kit; trim sheets and atlases to cut materials and draw calls.
 - After any bake or export: `pw.py uvpad MODEL` checks the gutter around UV islands (`gutter_filled` under 0.9 warns); `--out padded.glb` dilates island colours `--px` texels out and fills the rest with the island mean. Our `pw.py light` atlas: 77% filled, mip-3 border bleed 3.10 to 2.18; TRELLIS.2 output is already padded (95%, no gain).
 - Bake from the dense mesh to the low one: normal, AO, colour (recipe `bake-high-to-low`). Retopology destroys
   UVs, so always re-bake. Drop interior shells (`pw.py convert --drop-interior`) before an AO bake (left in: 84% black).
@@ -70,7 +70,7 @@ off (feet slide) and AccuRIG importing once at 0.01 scale: check scale and pivot
 output: it counts verts over the influence limit, unweighted verts and weight sums off 1 (no Blender), and its `look` names a bone that drags
 a far part along (one leg the other, a hand the hip) and faces that join them; look at that pose, `skin-fix --drop-far Leg` cuts it loose, a robe or cape may be meant (R-20261231-1).
 `pw.py skin-fix FILE.glb --out OUT.glb` fixes the first and last (keeps the strongest 4, renormalizes; `--drop
-'Twist'` folds helper joints into their nearest kept ancestor, exact while the helpers follow their parent, R-20261214-1); `pw.py check FILE.glb --rig` reports pivot at the feet, clips by role (idle, walk, run, jump, attack) and root travel per clip, and `pw.py normalize --height M --origin bottom` fixes size and pivot. A Rigify rig exports far more bones than its deform set (278 of
+'Twist'` folds helper joints into their nearest kept ancestor, exact while the helpers follow their parent, R-20261214-1); `pw.py check FILE.glb --rig` reports pivot at the feet, clips by role (idle, walk, run, jump, attack), root travel per clip and the speed at which each walk or run has to be moved so the feet hold (R-20261231-2), and `pw.py normalize --height M --origin bottom` fixes size and pivot. A Rigify rig exports far more bones than its deform set (278 of
 706 with deform-only on): for games build a deform-only skeleton or use the routes above.
 
 Animation clips: start and end each clip on one of a few shared core poses so clips chain without a blend; a loop's

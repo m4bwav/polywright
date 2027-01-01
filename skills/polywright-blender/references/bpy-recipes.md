@@ -99,7 +99,7 @@ import bpy, math
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.mesh.primitive_torus_add(); obj = bpy.context.active_object
 bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.02)
+bpy.ops.uv.smart_project(angle_limit=math.radians(66), margin_method="FRACTION", island_margin=2/1024)  # 2 texels at your map size
 obj.data.uv_layers.new(name="Lightmap"); obj.data.uv_layers.active_index = 1
 bpy.ops.uv.lightmap_pack(PREF_MARGIN_DIV=0.2)
 bpy.ops.object.mode_set(mode="OBJECT")
@@ -119,7 +119,7 @@ bpy.ops.mesh.primitive_monkey_add(); high = bpy.context.active_object
 s = high.modifiers.new("sub", "SUBSURF"); s.levels = 2
 bpy.ops.mesh.primitive_monkey_add(); low = bpy.context.active_object      # adapt: your low-poly with UVs
 bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-bpy.ops.uv.smart_project(island_margin=0.02); bpy.ops.object.mode_set(mode="OBJECT")
+bpy.ops.uv.smart_project(margin_method="FRACTION", island_margin=2/512); bpy.ops.object.mode_set(mode="OBJECT")
 img = bpy.data.images.new("low_normal", 512, 512, float_buffer=False)
 img.colorspace_settings.name = "Non-Color"
 mat = bpy.data.materials.new("low"); low.data.materials.append(mat)

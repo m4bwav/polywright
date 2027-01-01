@@ -50,7 +50,7 @@ rotation (0,0,0) and a 1 m bounding box.
 - Budgets are the project's choice: the target warns above 50k triangles; mobile props are usually 1k to 10k,
   stylized low-poly props 300 to 5k. Keep materials per mesh to one to three (draw calls).
 - UV0: the texture set, at one texel density across the kit (for example 512 px per metre for first-person).
-- UV1: lightmap UVs for static props that will be baked: inside 0-1, no overlaps, margins between charts,
+- UV1: lightmap UVs for static props that will be baked: inside 0-1, no overlaps (`uv2_overlap` of `inspect --topology`), margins between charts,
   proportional to the surface [verified]. Author them (polywright-blender lightmap recipe) or leave UV1 empty and
   let the developer tick Generate Lightmap UVs.
 - LODs: `pw.py lods` writes `<name>_LOD0..n` as separate files; for an automatic LOD Group join them as siblings

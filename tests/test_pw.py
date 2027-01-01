@@ -719,6 +719,7 @@ class WithBlender(unittest.TestCase):
         for k in ("basecolor", "normal", "orm"):
             self.assertTrue(os.path.isfile(res["maps"][k]), k)
         self.assertTrue(os.path.isfile(res["glb"]))
+        self.assertGreater(run("inspect", res["glb"], "--topology")[1]["topology"]["uv_use"], 0.5)
 
     def test_snap_lands_a_marker_on_the_top(self):
         pts = os.path.join(self.tmp, "pts.json")
@@ -894,6 +895,93 @@ class WithBlender(unittest.TestCase):
         self.assertEqual(out["parts_in"], 2)
         code, info = run("inspect", dst)
         self.assertEqual(info["parts"], 1)
+
+    def test_topology_counts_shared_uv_area(self):
+        quads = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (3, 0, 0), (4, 0, 0), (4, 1, 0), (3, 1, 0)]
+        faces = [(0, 1, 2, 3), (4, 5, 6, 7)]
+        half = [(0, 0), (0.5, 0), (0.5, 0.5), (0, 0.5)]
+        shift = lambda du: [(u + du, v) for u, v in half]
+        for name, second, want in (("apart", shift(0.5), 0.0), ("stacked", half, 1.0), ("partly", shift(0.25), 0.333)):
+            code, out = run("inspect", self.write_obj(name + ".obj", quads, faces, half + second), "--topology")
+            t = out["topology"]
+            self.assertAlmostEqual(t["uv_overlap"], want, places=2, msg=name)
+            self.assertAlmostEqual(t["uv_use"], {"apart": 0.5, "stacked": 0.25, "partly": 0.375}[name], places=2, msg=name)
+            self.assertNotIn("uv2_overlap", t)
+        code, out = run("inspect", self.write_obj("tiled.obj", quads, faces, half + shift(3)), "--topology")
+        self.assertEqual(out["topology"]["uv_outside"], 0.5)
+        self.assertNotIn("uv_overlap", out["topology"])  # repeats are meant to lie on each other
+        code, out = run("inspect", self.write_obj("none.obj", quads, faces), "--topology")
+        self.assertFalse([k for k in out["topology"] if k.startswith("uv")])
+
+    def test_topology_judges_the_second_uv_set_by_itself(self):
+        src, make = os.path.join(self.tmp, "two_uv.glb"), os.path.join(self.tmp, "two_uv.py")
+        with open(make, "w") as f:
+            f.write("import bpy, sys\n"
+                    "bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.mesh.primitive_cube_add(); me = bpy.context.object.data\n"
+                    "new = me.uv_layers.new(name='light')\n"
+                    "for i, loop in enumerate(new.data): loop.uv = ((0, 0), (1, 0), (1, 1), (0, 1))[i % 4]\n"
+                    "me.uv_layers.active_index = 0\n"
+                    "bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format='GLB')\n")
+        code, out = run("bpy", make, "--", src)
+        self.assertEqual(code, 0, out)
+        code, out = run("inspect", src, "--topology")
+        self.assertEqual((out["topology"]["uv_overlap"], out["topology"]["uv2_overlap"]), (0.0, 1.0))
+
+    def test_topology_total_takes_the_worst_overlap_and_the_largest_objects_use(self):
+        src, make = os.path.join(self.tmp, "pair.blend"), os.path.join(self.tmp, "pair.py")
+        with open(make, "w") as f:
+            f.write("import bpy, sys\n"
+                    "bpy.ops.wm.read_factory_settings(use_empty=True)\n"
+                    "def plane(x, size, span, twice):\n"
+                    "    me = bpy.data.meshes.new('p'); n = 2 if twice else 1\n"
+                    "    me.from_pydata([(x + a * size, b * size, k * 0.1) for k in range(n) for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))], [],\n"
+                    "                   [[4 * k + i for i in range(4)] for k in range(n)])\n"
+                    "    for i, loop in enumerate(me.uv_layers.new().data): loop.uv = [c * span for c in ((0, 0), (1, 0), (1, 1), (0, 1))[i % 4]]\n"
+                    "    bpy.context.scene.collection.objects.link(bpy.data.objects.new('p', me))\n"
+                    "plane(0, 1, 1.0, False); plane(3, 0.5, 0.5, True); plane(6, 0.01, 0.9, True)\n"
+                    "bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])\n")
+        code, out = run("bpy", make, "--", src)
+        self.assertEqual(code, 0, out)
+        t = run("inspect", src, "--topology")[1]["topology"]
+        self.assertEqual(t["uv_overlap"], 1.0)
+        self.assertGreater(t["uv_use"], 0.99)
+
+    def soup(self, name, n):
+        """n triangles that touch nowhere: every one an island of its own."""
+        verts, faces = [], []
+        for i in range(n):
+            x, y, z = (i * 0.618034) % 1 * 9, (i * 0.414214) % 1 * 9, (i * 0.732051) % 1 * 9
+            verts += [(x, y, z), (x + 0.06, y + 0.01, z), (x, y + 0.05, z + 0.03)]
+            faces.append((3 * i, 3 * i + 1, 3 * i + 2))
+        return self.write_obj(name, verts, faces)
+
+    def test_convert_uv_uses_the_map_however_many_islands(self):
+        for n, least, word in ((1000, 0.25, "4.0 texels"), (60000, 0.1, "very many small islands")):
+            dst = os.path.join(self.tmp, "soup%d.glb" % n)
+            code, out = run("convert", self.soup("soup%d.obj" % n, n), dst, "--uv")
+            self.assertEqual(code, 0, out)
+            self.assertIn(word, json.dumps(out))
+            t = run("inspect", dst, "--topology")[1]["topology"]
+            self.assertGreater(t["uv_use"], least, n)
+            self.assertNotIn("uv_outside", t)
+            self.assertLess(t["uv_overlap"], 0.01)
+
+    def test_convert_uv_on_coordinates_in_the_millions_strips_and_lines(self):
+        box = lambda s: ([(x * s, y * s, z * s) for x in (0, 1) for y in (0, 1) for z in (0, 1)],
+                         [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)])
+        strip = ([(0, 0, 0), (9, 0, 0), (9, 0.02, 0), (0, 0.02, 0)], [(0, 1, 2, 3)])
+        line = ([(0, 0, 0), (1, 0, 0), (2, 0, 0)], [(0, 1, 2)])
+        for name, (verts, faces), least, word in (("far", box(1e6), 0.4, "another gap"), ("strip", strip, 0.001, "4.0 texels"),
+                                                  ("line", line, None, "no surface")):
+            dst = os.path.join(self.tmp, name + "_uv.glb")
+            code, out = run("convert", self.write_obj(name + "_uv.obj", verts, faces), dst, "--uv")
+            self.assertEqual(code, 0, out)
+            self.assertIn(word, json.dumps(out), name)
+            self.assertNotIn("very many", json.dumps(out), name)
+            t = run("inspect", dst, "--topology")[1]["topology"]
+            self.assertNotIn("uv_outside", t, name)
+            if least:
+                self.assertGreater(t["uv_use"], least, name)
 
     def test_convert_scale_uv_and_check(self):
         dst = os.path.join(self.tmp, "c.glb")
@@ -2647,6 +2735,42 @@ def _rig_glb(path, y0=0.0, clips=(("Walk", 0.0),), root_scale=None):
     pw._glb_write(path, js, binc)
 
 
+def _walk_glb(path, speed, root=0.0, names=("LeftFoot", "RightFoot"), clip="Walk", mode="LINEAR", lift=0.4, even=True):
+    """A box 2 high on a hip with two feet: each stands 0.6 of a 1 s step cycle, running back at `speed` along z, then swings
+    forward in an arc. `root` moves the hip along +z at that speed."""
+    def foot(t):
+        t %= 1.0
+        if not even:  # never at one speed for long
+            return 0.0, speed * (t - 0.5) ** 2
+        if t < 0.6:
+            return 0.0, speed * (0.3 - t)
+        k = (t - 0.6) / 0.4
+        return lift * math.sin(math.pi * k), speed * (-0.3 + 0.6 * k * k * (3 - 2 * k))
+    keys = [i / 40.0 for i in range(41)]
+    rows = [[(s, y - 1, z) for t in keys for y, z in [foot(t + o)]] for s, o in ((-0.1, 0.0), (0.1, 0.5))]
+    rows.append([(0, 1, root * t) for t in keys])
+    if mode == "CUBICSPLINE":  # in-tangent, value, out-tangent; the tangents are nonsense on purpose
+        rows = [[v for k in row for v in ((9, 9, 9), k, (9, 9, 9))] for row in rows]
+    box = [(x, y, z) for x in (-.25, .25) for y in (0, 2) for z in (-.25, .25)]
+    blobs = [b"".join(struct.pack("<3f", *v) for v in box), struct.pack("<41f", *keys)] + [b"".join(struct.pack("<3f", *v) for v in r) for r in rows]
+    accs = [{"componentType": 5126, "count": 8, "type": "VEC3", "min": [-.25, 0, -.25], "max": [.25, 2, .25]},
+            {"componentType": 5126, "count": 41, "type": "SCALAR", "min": [0], "max": [1]}] + [
+            {"componentType": 5126, "count": len(r), "type": "VEC3"} for r in rows]
+    views, off = [], 0
+    for i, b in enumerate(blobs):
+        accs[i]["bufferView"] = i
+        views.append({"buffer": 0, "byteOffset": off, "byteLength": len(b)})
+        off += len(b)
+    js = {"asset": {"version": "2.0"}, "buffers": [{"byteLength": off}], "bufferViews": views, "accessors": accs,
+          "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}], "scenes": [{"nodes": [0, 1]}],
+          "nodes": [{"name": "Body", "mesh": 0, "skin": 0}, {"name": "Hips", "children": [2, 3, 4]}] + [{"name": n} for n in names] + [
+              {"name": "Head", "translation": [0, 0.8, 0]}],
+          "skins": [{"joints": [1, 2, 3, 4]}],
+          "animations": [{"name": clip, "samplers": [{"input": 1, "output": 2 + i, "interpolation": mode} for i in range(3)],
+                          "channels": [{"sampler": i, "target": {"node": n, "path": "translation"}} for i, n in enumerate((2, 3, 1))]}]}
+    pw._glb_write(path, js, b"".join(blobs))
+
+
 class RigCheckTest(unittest.TestCase):
     """check --rig and normalize (harvest tripo-game-asset, tripo-blender-bridge)."""
 
@@ -2670,6 +2794,64 @@ class RigCheckTest(unittest.TestCase):
         s, r = self.rules(os.path.join(FIX, "rig-grounded.glb"))
         self.assertEqual(set(s.values()), {"pass"}, r["results"])
         self.assertEqual(r["rig"]["roles"], {"idle": ["Breathing Idle"], "walk": ["walk_cycle"], "run": ["Sprint"]})
+
+    def test_ground_speed_is_the_speed_of_the_planted_foot(self):
+        f = os.path.join(self.d, "w.glb")
+        for kw, speed, heading in (({"speed": 1.5}, 1.5, 0), ({"speed": -1.2}, 1.2, 180), ({"speed": 1.5, "mode": "CUBICSPLINE"}, 1.5, 0),
+                                   ({"speed": 1.5, "names": ("bone_7", "bone_9")}, 1.5, 0), ({"speed": 1.5, "root": 1.5}, 0.0, None),
+                                   ({"speed": 1.5, "root": 1.0}, 0.5, 0), ({"speed": 1.5, "lift": 0.01}, 1.5, 0)):
+            _walk_glb(f, **kw)
+            s, r = self.rules(f)
+            got = r["rig"]["ground_speed"]["Walk"]
+            self.assertAlmostEqual(got["speed"], speed, delta=0.03, msg=kw)
+            if heading is not None:
+                self.assertEqual(got["heading"], heading, kw)
+            self.assertGreater(got["steady"], 0.5 if "lift" in kw else 0.7, kw)  # a low swing counts with the low moments
+            self.assertEqual(s["clip_ground_speed"], "pass")
+
+    def test_ground_speed_only_for_walks_and_runs_with_feet(self):
+        f = os.path.join(self.d, "w.glb")
+        _walk_glb(f, 1.5, clip="Wave")
+        s, r = self.rules(f)
+        self.assertNotIn("clip_ground_speed", s)
+        self.assertEqual(r["rig"]["ground_speed"], {})
+        _walk_glb(f, 1.5)
+        js, b = pw._glb_read(f)
+        js["skins"][0]["joints"] = [1, 4]  # a hip and a head: nothing to stand on
+        pw._glb_write(f, js, b)
+        self.assertEqual(self.rules(f)[1]["rig"]["ground_speed"], {})
+
+    def test_ground_speed_names_unsteady_feet_and_survives_damage(self):
+        f = os.path.join(self.d, "w.glb")
+        _walk_glb(f, 3.0, even=False)
+        s, r = self.rules(f)
+        self.assertLess(r["rig"]["ground_speed"]["Walk"]["steady"], 0.25)
+        self.assertIn("not steady, look at it: Walk", next(x["detail"] for x in r["results"] if x["rule"] == "clip_ground_speed"))
+        _walk_glb(f, 1.5)
+        js, b = pw._glb_read(f)
+        for n in js["nodes"][2:4]:  # a matrix beside the keys: the keys win
+            n["matrix"] = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 5, 5, 1]
+        pw._glb_write(f, js, b)
+        self.assertAlmostEqual(self.rules(f)[1]["rig"]["ground_speed"]["Walk"]["speed"], 1.5, delta=0.03)
+        js["accessors"][2]["count"] = 10 ** 6  # keys that are not in the file
+        pw._glb_write(f, js, b)
+        code, r = run("check", f, "--rig")
+        self.assertEqual((code, r["rig"]["ground_speed"]), (0, {}))
+
+    def test_helper_joints_are_no_feet(self):
+        named = lambda n: bool(pw.FOOT.search(n) and not pw.NOT_FOOT.search(n))
+        for n in ("LeftFoot", "toes.l", "b_LeftFoot01_017", "Troll_L_Foot", "ball_r", "Mikey_Foot", "LeftToeBase"):
+            self.assertTrue(named(n), n)
+        for n in ("foot_ik.L", "IK_Foot_L", "FootRoll.L", "foot_ctrl", "LeftToe_End", "foot_roll", "Balloon", "KneePoleTarget"):
+            self.assertFalse(named(n), n)
+
+    def test_keys_of_a_turn_go_the_short_way(self):
+        a, b = (0.0, 0.0, 0.0, 1.0), (0.0, -math.sin(0.1), 0.0, -math.cos(0.1))
+        q = pw._key_at([0, 1], [a, b], 0.5, "LINEAR", True)
+        self.assertAlmostEqual(abs(q[3]), math.cos(0.05), places=4)
+        self.assertEqual(pw._key_at([0, 1], [a, b], 0.9, "STEP", True), a)
+        self.assertEqual(pw._key_at([0.5, 1], [a, b], 0.0, "LINEAR", True), a)
+        self.assertEqual(pw._key_at([0.5, 1], [a, b], 7.0, "LINEAR", True), b)
 
     def test_role_synonyms(self):
         roles, other = pw.clip_roles(["Armature|Slash01", "Swim", "Taunt"])

@@ -256,8 +256,57 @@ def topology_report(me):
             pick = lambda q: float(ratio[order][min(int(np.searchsorted(cw, q)), len(ratio) - 1)])
             p5, p95 = pick(0.05), pick(0.95)
             rep.update(uv_texel_p5=round(p5, 3), uv_texel_p95=round(p95, 3), uv_spread=round(p95 / p5, 2) if p5 > 0 else None)
+        rep.update(uv_share(U))
+        if len(me.uv_layers) > 1:  # what engines read as the lightmap set
+            second = me.uv_layers[1 if me.uv_layers.active_index == 0 else 0]
+            second.data.foreach_get("uv", uv)
+            got = uv_share(uv.reshape(-1, 2)[tl.reshape(-1, 3)])
+            rep["uv2_overlap"] = got.get("uv_overlap")
     rep["area"] = float(farea.sum())
     return rep
+
+
+def uv_share(U, grid=1024, most=30_000_000):
+    """UV triangles (n, 3, 2) laid on a grid: uv_use, the share of the 0 to 1 map that any face covers, and uv_overlap,
+    the share of those cells that two or more faces cover. A bake into such a cell keeps one face's value for all of
+    them. Faces outside 0 to 1 tile on purpose: then only uv_outside, their share of the faces."""
+    fin = np.isfinite(U).all(axis=(1, 2))
+    U = U[fin]
+    if not len(U):
+        return {}
+    out = ((U < -0.001) | (U > 1.001)).any(axis=(1, 2)).mean()
+    if out > 0:
+        return {"uv_outside": round(float(out), 3)}
+    while True:
+        P = U * grid
+        lo = np.maximum(np.ceil(P.min(1) - 0.5), 0).astype(np.int64)
+        n = np.minimum(np.floor(P.max(1) - 0.5), grid - 1).astype(np.int64) - lo + 1
+        cells = np.maximum(n[:, 0], 0) * np.maximum(n[:, 1], 0)
+        if cells.sum() <= most or grid <= 64:
+            break
+        grid //= 2
+    d = P[:, 1:] - P[:, :1]
+    det = d[:, 0, 0] * d[:, 1, 1] - d[:, 0, 1] * d[:, 1, 0]
+    cells[np.abs(det) < 1e-9] = 0
+    hits = np.zeros(grid * grid, dtype=np.int64)
+    ids = np.nonzero(cells)[0]
+    ends = np.cumsum(cells[ids])
+    s = 0
+    while s < len(ids):  # blocks of some million cells, so a dense mesh does not fill the memory
+        e = max(s + 1, int(np.searchsorted(ends, (ends[s - 1] if s else 0) + 4_000_000)))
+        t = ids[s:e]
+        c = cells[t]
+        r = np.repeat(t, c)
+        k = np.arange(len(r)) - np.repeat(np.cumsum(c) - c, c)
+        x, y = lo[r, 0] + k % n[r, 0], lo[r, 1] + k // n[r, 0]
+        px, py = x + 0.5 - P[r, 0, 0], y + 0.5 - P[r, 0, 1]
+        b = (px * d[r, 1, 1] - py * d[r, 1, 0]) / det[r]
+        a = (py * d[r, 0, 0] - px * d[r, 0, 1]) / det[r]
+        m = (a > 1e-6) & (b > 1e-6) & (a + b < 1 - 1e-6)  # strictly inside: neighbours share an edge, not a cell
+        hits += np.bincount(y[m] * grid + x[m], minlength=grid * grid)
+        s = e
+    used = int((hits > 0).sum())
+    return {"uv_use": round(used / float(grid * grid), 3), "uv_overlap": round(int((hits > 1).sum()) / float(used), 3)} if used else {}
 
 
 def fix_winding(obj):
@@ -331,6 +380,46 @@ def fix_winding(obj):
     return len(out)
 
 
+def smart_uv(obj, margin=2 / 1024.0):
+    """Smart UV Project of a whole object; returns the margin used, None for the operator's own. The margin is the free
+    edge around each island as a share of the map (2 texels at 1024 px, so 4 between islands). The operator's own SCALED
+    margin grows with the number of islands: 0.02 left 3 to 7% of the map in use on characters of 1,000 islands, where
+    this leaves 32 to 39%. With too many islands the packer leaves the map or shrinks them to nothing, so the margin is
+    cut until they fit. From some 100,000 units of size on none does (Blender 5.2): then SCALED after all, a narrow one."""
+    select_only([obj], obj)
+    me = obj.data
+
+    def unwrap(gap, method):
+        """Share of the map that the faces fill, 0 when they leave it."""
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=gap, margin_method=method)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        me.calc_loop_triangles()
+        tl = np.empty(len(me.loop_triangles) * 3, dtype=np.int64)
+        me.loop_triangles.foreach_get("loops", tl)
+        uv = np.empty(len(me.loops) * 2, dtype=np.float64)
+        me.uv_layers.active.data.foreach_get("uv", uv)
+        U = uv.reshape(-1, 2)[tl.reshape(-1, 3)]
+        d, e = U[:, 1] - U[:, 0], U[:, 2] - U[:, 0]
+        return 0.5 * np.abs(d[:, 0] * e[:, 1] - d[:, 1] * e[:, 0]).sum() if U.min() > -0.001 and U.max() < 1.001 else 0.0
+
+    if not me.polygons:
+        return margin
+    tries = [(margin / 4 ** k, "FRACTION") for k in range(4)] + [(0.003, "SCALED")]
+    got = []
+    for t in tries:
+        got.append(unwrap(*t))
+        if got[-1] > 0.05:
+            return t[0] if t[1] == "FRACTION" else None
+    if max(got) < 1e-5:
+        return None
+    best = next(k for k, a in enumerate(got) if a >= 0.8 * max(got))  # one long thin strip fills little whatever the gap
+    if best < len(tries) - 1:
+        unwrap(*tries[best])
+    return tries[best][0] if tries[best][1] == "FRACTION" else None
+
+
 def topology_total(reps):
     """One report for the file: counts summed, poles merged, UV spread of the worst object that holds at least
     2% of the surface (each object has its own UV space)."""
@@ -352,6 +441,13 @@ def topology_total(reps):
     if uv:
         worst = max(uv, key=lambda r: r["uv_spread"])
         tot.update(uv_spread=worst["uv_spread"], uv_texel_p5=worst["uv_texel_p5"], uv_texel_p95=worst["uv_texel_p95"])
+    big = [r for r in reps if r["area"] >= 0.02 * area]
+    for k in ("uv_overlap", "uv2_overlap", "uv_outside"):  # the worst object
+        got = [r[k] for r in big if r.get(k) is not None]
+        if got:
+            tot[k] = max(got)
+    if big and max(big, key=lambda r: r["area"]).get("uv_use") is not None:  # the largest object
+        tot["uv_use"] = max(big, key=lambda r: r["area"])["uv_use"]
     return tot
 
 
@@ -1284,14 +1380,15 @@ def act_convert(p):
         n = sum(fix_winding(o) for o in objs)
         notes.append("%d face(s) flipped to agree with their neighbours" % n)
         p["_flipped"] = n
-    if p.get("uv"):
-        for o in objs:
-            select_only([o], o)
-            bpy.ops.object.mode_set(mode="EDIT")
-            bpy.ops.mesh.select_all(action="SELECT")
-            bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.02)
-            bpy.ops.object.mode_set(mode="OBJECT")
+    if p.get("uv") and objs:
+        gaps = [smart_uv(o) for o in objs]
+        known = [g for g in gaps if g is not None]
         notes.append("Smart UV Project on %d object(s)" % len(objs))
+        if known:
+            notes[-1] += ", islands %.1f texels apart at 1024 px%s" % (
+                2048 * min(known), "" if min(known) * 1024 >= 1.99 else ": very many small islands; decimate first or use a larger map")
+        if len(known) < len(gaps):
+            notes[-1] += "; %d with another gap (no surface, far too small, or coordinates of 100,000 and more): look at the layout" % (len(gaps) - len(known))
     lo, hi = bounds(objs)
     tris = 0
     for o in objs:
@@ -3895,17 +3992,13 @@ def act_light(p):
     bpy.data.objects.remove(tgt, do_unlink=True)
     for poly in low.data.polygons:
         poly.use_smooth = True
-    select_only([low], low)
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(island_margin=float(p.get("island_margin", 0.003)))
-    bpy.ops.object.mode_set(mode="OBJECT")
+    size = int(p.get("size", 4096))
+    smart_uv(low, 2 * max(1.0, size / 2048.0) / size)
     low.data.materials.clear()
     mat = bpy.data.materials.new("light")
     low.data.materials.append(mat)
     nt = mat.node_tree
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
-    size = int(p.get("size", 4096))
     out = p["out"]
     os.makedirs(out, exist_ok=True)
     imgs = {}

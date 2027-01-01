@@ -101,7 +101,7 @@ for o in list(bpy.data.objects):
     bpy.data.objects.remove(o)
 bpy.ops.mesh.primitive_cube_add(); ob = bpy.context.active_object  # adapt: your prop
 m = ob.modifiers.new("b", "BEVEL"); m.width, m.segments = 0.15, 3; bpy.ops.object.modifier_apply(modifier="b")
-bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.uv.smart_project(island_margin=0.02); bpy.ops.object.mode_set(mode="OBJECT")
+bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.uv.smart_project(margin_method="FRACTION", island_margin=2/128); bpy.ops.object.mode_set(mode="OBJECT")
 sc = bpy.context.scene; sc.render.engine = "CYCLES"; sc.cycles.samples = 4; sc.cycles.device = "CPU"
 scr, area = next((s, a) for s in bpy.data.screens for a in s.areas if a.type == "VIEW_3D")
 ctx = dict(screen=scr, area=area, region=next(r for r in area.regions if r.type == "WINDOW"), object=ob, active_object=ob)
