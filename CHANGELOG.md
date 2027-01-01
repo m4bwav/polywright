@@ -5,7 +5,8 @@ Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG
 ## 1.10.0 (2026-12-31)
 
 - Scans from a video (polywright-capture): `scanprep.py frames` keeps the sharpest frame of every window, `turn` finds the length of one
-  turn of a turntable, and `turntable` places its cameras with COLMAP's bundle adjustment, held to one steady turn. @SHORT@
+  turn of a turntable, and `turntable` places its cameras with COLMAP's bundle adjustment, held to one steady turn. On 30 rendered videos of an independent check it was right 22
+  times and wrong once without saying so (since fixed); COLMAP's mapper was right 14 times.
   Not yet tried on a real turntable.
 
 ## 1.9.0 (2026-12-30)

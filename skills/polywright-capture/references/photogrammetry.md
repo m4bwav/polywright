@@ -71,10 +71,13 @@ On Windows start COLMAP through its `COLMAP.bat`: `bin\colmap.exe` alone can wai
 - `turn` finds the frames in one turn from a video of a little more than one. A few per cent wrong does no harm: `turntable` finds the
   right number from the matches (`turn_measured`). Dropped frames and a table that slows down are noticed too (`steady: false`): then every
   camera is fitted by itself.
-- @CIRCLE@
+- An independent check rendered 30 new turntable videos, hard ones among them (level cameras, long lenses, little texture, symmetric
+  objects, dropped frames). `turntable` accepted 23, and 22 of those were within 3 degrees; most were within 0.3. COLMAP's mapper placed every picture
+  rightly in 14 of the 30, and in three more it placed every picture wrongly. After the fixes that followed, the same 30 gave 25 accepted
+  and all of them right. A `--turn` up to 8 % off was put right in all seven tries.
 - `ok: false` means that the matches do not settle where the cameras stood. The model may still be right: look at it. An object that looks the
-  same from several sides is the usual reason; put marks on the table. COLMAP's mapper gives no such warning: it placed every picture
-  of two such objects, more than 80 degrees off.
+  same from several sides is the usual reason: put marks on the table, and try the other lengths that `turn` lists in `also`. COLMAP's mapper gives no such
+  warning. Pictures that lie on their side are not found either: turn them upright first.
 - Tested on rendered objects with simulated shake, focus drift, noise and H.264, not on a real turntable. The article the method
   comes from ([barradeau.com](https://barradeau.com/blog/?p=1405)) used it on a toy microscope; it also found that strong denoising
   removes the detail the matching needs, and that marbles and shiny things on a plain ground failed.

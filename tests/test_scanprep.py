@@ -158,7 +158,7 @@ else:
     poses = {r[9]: (sp.rotation([float(v) for v in r[1:5]]), [float(v) for v in r[5:8]]) for r in rows}
     poses = {n: (R, tuple(-sum(R[k][i] * t[k] for k in range(3)) for i in range(3))) for n, (R, t) in poses.items()}
     c = open(os.path.join(src, "cameras.txt")).read().split()
-    cams = {1: (2, int(c[2]), int(c[3]), tuple(map(float, c[4:])))}
+    cams = {1: (sp.MODELS.index(c[1]), int(c[2]), int(c[3]), tuple(map(float, c[4:])))}
 true = {}
 for n in poses:
     true[n] = sp.round_axis(*sp.first_circle(["0"], 1, 1, EL)["0"], ["%d" % (sp.frame_number(n) + (JUMP if sp.frame_number(n) > 150 else 0))], TURN, WAY).popitem()[1]
@@ -221,6 +221,22 @@ class TestTurntable(Tmp):
         self.assertNotIn("note", r)
         self.assertEqual(sorted(os.listdir(self.p("m"))), ["cameras.bin", "images.bin", "points3D.bin"])   # and no leftovers
 
+    def test_two_focal_lengths_are_held_together(self):
+        database(self.p("a.db"), self.names, model=1)
+        text = FAKE.replace("((900.0,) + cams[1][3][1:],)", "((900.0, 400.0) + cams[1][3][2:],)")
+        self.assertEqual(self.go("a.db", text=text)[1]["focal_px"], 600)
+
+    def test_matches_still_in_the_wal_file_count(self):
+        database(self.p("a.db"), self.names, matches=False)
+        c = sqlite3.connect(self.p("a.db"))
+        self.addCleanup(c.close)
+        c.execute("PRAGMA journal_mode=WAL")
+        c.execute("PRAGMA wal_autocheckpoint=0")
+        c.execute("INSERT INTO two_view_geometries VALUES (1, 50)")
+        c.commit()
+        text = FAKE.replace("    pts = [(min", "    import sqlite3\n    assert sqlite3.connect(a['--database_path']).execute('SELECT COUNT(*) FROM two_view_geometries').fetchone()[0] == 1\n    pts = [(min")
+        self.assertEqual(self.go("a.db", text=text)[0], 0)
+
     def test_a_wrong_turn_is_put_right_and_said(self):
         database(self.p("a.db"), self.names)
         code, r = self.go("a.db", turn=340)
@@ -253,12 +269,14 @@ class TestTurntable(Tmp):
         bad, three = "import sys; print('bad thing'); sys.exit(3)", self.names[:3]
         says = lambda db: self.go(db, text=bad)[1]["error"]
         self.assertIn("no database", says("none.db"))
+        self.assertFalse(os.path.exists(self.p("m")))
         for db, names, want in (("b", three, "bad thing"), ("c", ["left.png"] + three, "no frame number"), ("d", three + ["g0030.png"], "same frame number"),
                                 ("e", three + ["f9999.png"], "1 of 4 pictures"), ("f", three[:2], "three pictures")):
             database(self.p(db + ".db"), names)
             self.assertIn(want, says(db + ".db"))
         database(self.p("a.db"), three, matches=False)
         self.assertIn("exhaustive_matcher", says("a.db"))
+        self.assertFalse(os.path.exists(self.p("m")))       # no empty folder after a failure
         with open(self.p("t.db"), "w") as f:
             f.write("text, not a database, but long enough to look at" * 9)
         self.assertIn("not a COLMAP database", says("t.db"))

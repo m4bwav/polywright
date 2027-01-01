@@ -386,6 +386,7 @@ def cmd_turntable(a):
     plugins = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(shutil.which(exe) or exe))), "plugins")
     if os.name == "nt" and os.path.isdir(plugins):
         env.setdefault("QT_PLUGIN_PATH", plugins)   # as COLMAP.bat does; without it colmap.exe can wait behind a dialog
+    two = any(MODELS[m] in TWO_FOCAL for m, _, _, _ in cams.values())
     out = os.path.abspath(a.out)
     os.makedirs(out, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="scanprep", dir=out)
@@ -414,10 +415,13 @@ def cmd_turntable(a):
         """Adjust the cameras to the points, put them back onto one steady turn, and make the points anew. True while it gains."""
         adj = os.path.join(start["dir"], "b%d" % len(start["log"]))
         os.makedirs(adj)
-        code, _ = colmap("bundle_adjuster", "--input_path", start["model"], "--output_path", adj, "--BundleAdjustment.refine_extra_params", "0")   # a wrong start bends the lens
+        code, _ = colmap("bundle_adjuster", "--input_path", start["model"], "--output_path", adj, "--BundleAdjustment.refine_extra_params", "0",
+                         "--BundleAdjustment.refine_focal_length", "1" if steady or not two else "0")   # a wrong start bends the lens
         got, model = (0, 0, 0.0), None
         if not code and steady:
             new, poses = read_model(adj)
+            # height and focal length along the picture's y trade against each other on a circle: one focal length for both
+            new = {i: (m, w, h, (math.sqrt(p[0] * p[1]),) * 2 + p[2:]) if MODELS[m] in TWO_FOCAL and p[0] * p[1] > 0 else (m, w, h, p) for i, (m, w, h, p) in new.items()}
             real = measure({n: p[0] for n, p in poses.items()})[2]
             for per in [start["turn"]] + ([real] if 0.005 < abs(real / start["turn"] - 1) < 9 else []):
                 src = os.path.join(start["dir"], "c")
@@ -457,11 +461,23 @@ def cmd_turntable(a):
             s["going"], rounds = one_round(s, **kw), rounds - 1
         return s
 
+    def freed(s):
+        """A copy of this start with every camera fitted by itself."""
+        c = dict(s, dir=tempfile.mkdtemp(prefix="f", dir=tmp), log=s["log"][-1:], going=True)
+        c["model"] = shutil.copytree(s["model"], os.path.join(c["dir"], "m"))
+        return go_on(c, 12, steady=False)
+
     worth = lambda s: s["log"][-1][2]
     names = sorted((n for _, n, _ in ims), key=frame_number)
     try:
         for i in range(workers):
-            copies.put(shutil.copy(a.database, os.path.join(tmp, "db%d.db" % i)))
+            db = os.path.join(tmp, "db%d.db" % i)
+            old_db, new_db = sqlite3.connect(a.database), sqlite3.connect(db)
+            with new_db:
+                old_db.backup(new_db)   # a plain copy would miss what still sits in the -wal file
+            old_db.close()
+            new_db.close()
+            copies.put(db)
         ways = {"both": (1, -1), "ccw": (1,), "cw": (-1,)}[a.direction]
         starts = [(w, e) for w in ways for e in ([a.elevation] if a.elevation is not None else [-10, 5, 20, 35, 50, 70])]
         with ThreadPoolExecutor(workers) as pool:
@@ -474,21 +490,46 @@ def cmd_turntable(a):
         if not keep or not max(map(worth, keep)):
             raise Fail("nothing fits these matches")
         best = max(keep, key=worth)
-        look = measure({n: p[0] for n, p in read_model(best["model"])[1].items()})
+        # two directions that are close: a table that did not turn steadily fits neither well, so compare them with free cameras
+        other, close = max((s for s in keep if s["way"] != best["way"]), key=worth, default=None), None
+        if other and worth(other) > 0.8 * worth(best):
+            close = worth(freed(other)) / worth(freed(best))
+            if close > 1.05:
+                best, other, close = other, best, 1 / close
+        steady = os.path.join(tmp, "steady")
+        for _ in range(4):
+            look = measure({n: p[0] for n, p in read_model(best["model"])[1].items()})
+            circle = worth(best)
+            shutil.rmtree(steady, ignore_errors=True)
+            shutil.copytree(best["model"], steady)
+            best["going"] = True
+            go_on(best, 12, steady=False)
+            gain = worth(best) / circle
+            # free cameras tell the turn better; does a steady one of that length fit better than the one before?
+            poses = read_model(best["model"])[1]
+            real = measure({n: p[0] for n, p in poses.items()})[2]
+            if gain < 1.005 or not 0.005 < abs(real / best["turn"] - 1) < 9:
+                break
+            s = {"way": best["way"], "turn": real, "dir": os.path.join(tmp, "r%d" % len(keep)), "log": [], "model": None, "going": True}
+            write_model(os.path.join(s["dir"], "in"), read_model(best["model"])[0], ims, nearest_circle(poses, real, best["way"]))
+            s["model"], got = triangulate(s, os.path.join(s["dir"], "in"))
+            s["log"].append(got)
+            go_on(s, 25)
+            if worth(s) < 1.02 * circle:
+                break
+            keep[keep.index(best)] = s
+            best = s
+        n, obs, value = count_points(steady)
+        # free cameras always fit a little better, the more so the fewer points there are: six numbers for each picture. More
+        # than that means that the table did not turn steadily
+        loose = gain - 1 > max(0.02, 3.0 * len(ims) / max(1, obs))
+        model = best["model"] if loose else steady
         # another end that is not this one: it turns the other way, looks down from another height, or turns at another speed
         rival = 0.0
         for s in keep:
             t, d, z, _ = measure({n: p[0] for n, p in read_model(s["model"])[1].items()})
             if s is not best and (t[-1] * look[0][-1] < 0 or abs(d - look[1]) > 3 or abs(z / look[2] - 1) > 0.05):
-                rival = max(rival, worth(s) / worth(best))
-        circle = worth(best)
-        steady = os.path.join(tmp, "steady")
-        shutil.copytree(best["model"], steady)
-        # free cameras fit a little better in any case; far better means that the table did not turn steadily
-        best["going"] = True
-        go_on(best, 12, steady=False)
-        gain = worth(best) / circle
-        model = best["model"] if gain > 1.1 else steady
+                rival = max(rival, close if s is other and close else worth(s) / (worth(best) if loose else circle))
         n, obs, value = count_points(model)
         for f in os.listdir(model):
             os.replace(os.path.join(model, f), os.path.join(out, f))
@@ -498,21 +539,23 @@ def cmd_turntable(a):
         focal = cams[ims[0][2]][3][0]
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+        if not os.listdir(out):
+            os.rmdir(out)
     ideal = [360 / real * (frame_number(k) - frame_number(names[0])) * (1 if turned[-1] > 0 else -1) for k in names]
     gap = sorted(t - i for t, i in zip(turned, ideal))
     off, per, err = (gap[-1] - gap[0]) / 2, obs / n, 4 * (1 - value / obs)
     res = {"ok": True, "out": a.out, "pictures": len(ims), "points": n, "observations": obs, "pictures_per_point": round(per, 2),
            "error_px": round(err, 2), "looks_down_deg": round(down, 1), "direction": "ccw" if turned[-1] > 0 else "cw", "focal_px": round(focal),
-           "turn_measured": round(real, 1), "steady": gain <= 1.1, "runner_up": round(rival, 2)}
-    if gain > 1.1:
+           "turn_measured": round(real, 1), "steady": not loose, "runner_up": round(rival, 2)}
+    if loose:
         res["uneven_deg"] = round(off, 1)
-    if per < 3 or err > 1.2 or rival > 0.95:
+    if per < 3 or err > 1.2 or rival > 0.93 or n < 50 or obs < 10 * len(ims):
         res["ok"] = False
         res["error"] = "the matches do not settle where the cameras stood: the model may be wrong. Usual reasons: an object that looks the same from several sides (put marks on the table), too little texture, or no --TwoViewGeometry.filter_stationary_matches 1"
-    elif gain > 1.1 and off > 20:
+    elif loose and off > 20:
         res["ok"] = False
         res["error"] = "the cameras do not go round evenly at --turn %g: if the table was steady, try --turn %d" % (a.turn, round(real))
-    elif gain > 1.1:
+    elif loose:
         res["note"] = "the table did not turn steadily, or frames are missing: every camera was fitted by itself, up to %.0f degrees from a steady turn" % off
     elif abs(real / a.turn - 1) > 0.005:
         res["note"] = "the matches say %.1f frames in a turn, not %g; the model uses that" % (real, a.turn)
