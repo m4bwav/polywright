@@ -2718,6 +2718,40 @@ def _rig_glb(path, y0=0.0, clips=(("Walk", 0.0),), root_scale=None):
     pw._glb_write(path, js, binc)
 
 
+def _walk_glb(path, speed, root=0.0, names=("LeftFoot", "RightFoot"), clip="Walk", mode="LINEAR"):
+    """A box 2 high on a hip with two feet: each stands 0.6 of a 1 s step cycle, running back at `speed` along z, then swings
+    forward in an arc. `root` moves the hip along +z at that speed."""
+    def foot(t):
+        t %= 1.0
+        if t < 0.6:
+            return 0.0, speed * (0.3 - t)
+        k = (t - 0.6) / 0.4
+        return 0.4 * math.sin(math.pi * k), speed * (-0.3 + 0.6 * k * k * (3 - 2 * k))
+    keys = [i / 40.0 for i in range(41)]
+    rows = [[(s, y - 1, z) for t in keys for y, z in [foot(t + o)]] for s, o in ((-0.1, 0.0), (0.1, 0.5))]
+    rows.append([(0, 1, root * t) for t in keys])
+    if mode == "CUBICSPLINE":  # in-tangent, value, out-tangent; the tangents are nonsense on purpose
+        rows = [[v for k in row for v in ((9, 9, 9), k, (9, 9, 9))] for row in rows]
+    box = [(x, y, z) for x in (-.25, .25) for y in (0, 2) for z in (-.25, .25)]
+    blobs = [b"".join(struct.pack("<3f", *v) for v in box), struct.pack("<41f", *keys)] + [b"".join(struct.pack("<3f", *v) for v in r) for r in rows]
+    accs = [{"componentType": 5126, "count": 8, "type": "VEC3", "min": [-.25, 0, -.25], "max": [.25, 2, .25]},
+            {"componentType": 5126, "count": 41, "type": "SCALAR", "min": [0], "max": [1]}] + [
+            {"componentType": 5126, "count": len(r), "type": "VEC3"} for r in rows]
+    views, off = [], 0
+    for i, b in enumerate(blobs):
+        accs[i]["bufferView"] = i
+        views.append({"buffer": 0, "byteOffset": off, "byteLength": len(b)})
+        off += len(b)
+    js = {"asset": {"version": "2.0"}, "buffers": [{"byteLength": off}], "bufferViews": views, "accessors": accs,
+          "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}], "scenes": [{"nodes": [0, 1]}],
+          "nodes": [{"name": "Body", "mesh": 0, "skin": 0}, {"name": "Hips", "children": [2, 3, 4]}] + [{"name": n} for n in names] + [
+              {"name": "Head", "translation": [0, 0.8, 0]}],
+          "skins": [{"joints": [1, 2, 3, 4]}],
+          "animations": [{"name": clip, "samplers": [{"input": 1, "output": 2 + i, "interpolation": mode} for i in range(3)],
+                          "channels": [{"sampler": i, "target": {"node": n, "path": "translation"}} for i, n in enumerate((2, 3, 1))]}]}
+    pw._glb_write(path, js, b"".join(blobs))
+
+
 class RigCheckTest(unittest.TestCase):
     """check --rig and normalize (harvest tripo-game-asset, tripo-blender-bridge)."""
 
@@ -2741,6 +2775,47 @@ class RigCheckTest(unittest.TestCase):
         s, r = self.rules(os.path.join(FIX, "rig-grounded.glb"))
         self.assertEqual(set(s.values()), {"pass"}, r["results"])
         self.assertEqual(r["rig"]["roles"], {"idle": ["Breathing Idle"], "walk": ["walk_cycle"], "run": ["Sprint"]})
+
+    def test_ground_speed_is_the_speed_of_the_planted_foot(self):
+        f = os.path.join(self.d, "w.glb")
+        for kw, speed, heading in (({"speed": 1.5}, 1.5, 0), ({"speed": -1.2}, 1.2, 180), ({"speed": 1.5, "mode": "CUBICSPLINE"}, 1.5, 0),
+                                   ({"speed": 1.5, "names": ("bone_7", "bone_9")}, 1.5, 0), ({"speed": 1.5, "root": 1.5}, 0.0, None),
+                                   ({"speed": 1.5, "root": 1.0}, 0.5, 0)):
+            _walk_glb(f, **kw)
+            s, r = self.rules(f)
+            got = r["rig"]["ground_speed"]["Walk"]
+            self.assertAlmostEqual(got["speed"], speed, delta=0.03, msg=kw)
+            if heading is not None:
+                self.assertEqual(got["heading"], heading, kw)
+            self.assertGreater(got["steady"], 0.6, kw)
+            self.assertEqual(s["clip_ground_speed"], "pass")
+
+    def test_ground_speed_only_for_walks_and_runs_with_feet(self):
+        f = os.path.join(self.d, "w.glb")
+        _walk_glb(f, 1.5, clip="Wave")
+        s, r = self.rules(f)
+        self.assertNotIn("clip_ground_speed", s)
+        self.assertEqual(r["rig"]["ground_speed"], {})
+        _walk_glb(f, 1.5)
+        js, b = pw._glb_read(f)
+        js["skins"][0]["joints"] = [1, 4]  # a hip and a head: nothing to stand on
+        pw._glb_write(f, js, b)
+        self.assertEqual(self.rules(f)[1]["rig"]["ground_speed"], {})
+
+    def test_helper_joints_are_no_feet(self):
+        named = lambda n: bool(pw.FOOT.search(n) and not pw.NOT_FOOT.search(n))
+        for n in ("LeftFoot", "toes.l", "b_LeftFoot01_017", "Troll_L_Foot", "ball_r", "Mikey_Foot", "LeftToeBase"):
+            self.assertTrue(named(n), n)
+        for n in ("foot_ik.L", "IK_Foot_L", "FootRoll.L", "foot_ctrl", "LeftToe_End", "foot_roll", "Balloon", "KneePoleTarget"):
+            self.assertFalse(named(n), n)
+
+    def test_keys_of_a_turn_go_the_short_way(self):
+        a, b = (0.0, 0.0, 0.0, 1.0), (0.0, -math.sin(0.1), 0.0, -math.cos(0.1))
+        q = pw._key_at([0, 1], [a, b], 0.5, "LINEAR", True)
+        self.assertAlmostEqual(abs(q[3]), math.cos(0.05), places=4)
+        self.assertEqual(pw._key_at([0, 1], [a, b], 0.9, "STEP", True), a)
+        self.assertEqual(pw._key_at([0.5, 1], [a, b], 0.0, "LINEAR", True), a)
+        self.assertEqual(pw._key_at([0.5, 1], [a, b], 7.0, "LINEAR", True), b)
 
     def test_role_synonyms(self):
         roles, other = pw.clip_roles(["Armature|Slash01", "Swim", "Taunt"])

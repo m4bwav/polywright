@@ -70,7 +70,7 @@ off (feet slide) and AccuRIG importing once at 0.01 scale: check scale and pivot
 output: it counts verts over the influence limit, unweighted verts and weight sums off 1 (no Blender), and its `look` names a bone that drags
 a far part along (one leg the other, a hand the hip) and faces that join them; look at that pose, `skin-fix --drop-far Leg` cuts it loose, a robe or cape may be meant (R-20261231-1).
 `pw.py skin-fix FILE.glb --out OUT.glb` fixes the first and last (keeps the strongest 4, renormalizes; `--drop
-'Twist'` folds helper joints into their nearest kept ancestor, exact while the helpers follow their parent, R-20261214-1); `pw.py check FILE.glb --rig` reports pivot at the feet, clips by role (idle, walk, run, jump, attack) and root travel per clip, and `pw.py normalize --height M --origin bottom` fixes size and pivot. A Rigify rig exports far more bones than its deform set (278 of
+'Twist'` folds helper joints into their nearest kept ancestor, exact while the helpers follow their parent, R-20261214-1); `pw.py check FILE.glb --rig` reports pivot at the feet, clips by role (idle, walk, run, jump, attack), root travel per clip and the speed at which each walk or run has to be moved so the feet hold (R-20261231-2), and `pw.py normalize --height M --origin bottom` fixes size and pivot. A Rigify rig exports far more bones than its deform set (278 of
 706 with deform-only on): for games build a deform-only skeleton or use the routes above.
 
 Animation clips: start and end each clip on one of a few shared core poses so clips chain without a blend; a loop's

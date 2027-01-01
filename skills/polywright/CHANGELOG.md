@@ -4,9 +4,9 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `C-YYYYMMDD-n · date · summary`, then `because:`, `files:` and what changed.
 
-### C-20261231-2 · 2026-12-31 · convert --uv and light use the map; inspect --topology counts shared UVs (1.15.0)
-- because: R-20261231-5 in [polywright-blender](../polywright-blender/RESEARCH.md)
-- files: `scripts/pw_bpy.py` (`smart_uv`, `uv_share`, `topology_total`)
+### C-20261231-2 · 2026-12-31 · convert --uv and light use the map; inspect --topology counts shared UVs; check --rig gives ground speed (1.15.0)
+- because: R-20261231-5 in [polywright-blender](../polywright-blender/RESEARCH.md), R-20261231-2 in [polywright-finish](../polywright-finish/RESEARCH.md)
+- files: `scripts/pw_bpy.py` (`smart_uv`, `uv_share`, `topology_total`), `scripts/pw.py` (`ground_speed`, `joint_paths`), `references/cli.md`
 - What: the gap between UV islands is a fixed share of the map and is cut when it does not fit; new fields `uv_use`, `uv_overlap`, `uv2_overlap`, `uv_outside`.
 
 ### C-20261231-1 · 2026-12-31 · Crowd figures walk on their feet (1.13.0)

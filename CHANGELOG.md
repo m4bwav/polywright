@@ -6,6 +6,7 @@ Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG
 
 - `pw.py convert --uv` and `pw.py light` put far more of the texture on the model. The gap between UV islands is now a fixed share of the map; before, it grew with the number of islands, and a character of 1,000 islands was left with 3 to 7% of its map (now 32 to 39%). With very many loose pieces the gap is cut until they fit, and `convert` says so. UV layouts differ from those of older versions, so textures painted on an old layout do not fit a new unwrap.
 - `pw.py inspect --topology` reports `uv_overlap` and `uv2_overlap` (share of the map that two or more faces cover: fine for mirrored or palette textures, wrong before a bake), `uv_use`, and `uv_outside` for UVs that tile.
+- `pw.py check FILE.glb --rig` says how fast a character has to be moved in each walk and run clip so that its feet do not slide (`ground_speed`, with a heading and how steady the feet are). Within 4% in the middle and 9% at worst on motion capture of known speed.
 
 ## 1.14.0 (2026-12-31)
 

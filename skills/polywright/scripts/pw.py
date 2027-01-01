@@ -29,6 +29,7 @@ POLYWRIGHT_COMFYUI (comma-separated ComfyUI URLs, default http://127.0.0.1:8188)
 # harvestwright: 1ydut24 https://old.reddit.com/r/TopologyAI/comments/1ydut24/the_barrier_to_making_games_is_insanely_low_now_i/ tier - 2026-12-08 (check --spin, written fresh)
 # harvestwright: geomeshy https://github.com/LucasLuchetta/GeoMeshy tier - 2026-12-22 (partdiff, written fresh)
 import argparse
+import bisect
 import collections
 import contextlib
 import fnmatch
@@ -1751,6 +1752,100 @@ def clip_roles(names):
     return roles, unmatched
 
 
+FOOT = re.compile(r"foot|ankle|toe|ball(?![a-z])|hoof|paw", re.I)
+NOT_FOOT = re.compile(r"IK|(?<![A-Za-z])ik(?![a-z])|[Cc]trl|[Cc]ontrol|[Pp]ole|[Tt]arget|Roll|(?<![A-Za-z])roll|[Ee]nd$|_end|Tip|(?<![A-Za-z])tip")
+
+
+def _key_at(times, vals, t, mode, turn):
+    """Value of one glTF animation track at time t; quaternions the short way round."""
+    i = bisect.bisect_right(times, t) - 1
+    if i < 0 or i >= len(times) - 1 or mode == "STEP":
+        return vals[max(0, min(i, len(vals) - 1))]
+    f = (t - times[i]) / ((times[i + 1] - times[i]) or 1.0)
+    a, b = vals[i], vals[i + 1]
+    if turn and sum(p * q for p, q in zip(a, b)) < 0:
+        b = [-v for v in b]
+    c = [p + (q - p) * f for p, q in zip(a, b)]
+    if turn:
+        n = math.sqrt(sum(v * v for v in c)) or 1.0
+        c = [v / n for v in c]
+    return c
+
+
+def joint_paths(js, bin_, an, ids, times):
+    """World positions of the nodes `ids` at `times` while one clip plays."""
+    nodes = js["nodes"]
+    parent = {c: i for i, n in enumerate(nodes) for c in n.get("children", [])}
+    tracks = {}
+    for ch in an.get("channels", []):
+        tg, s = ch.get("target", {}), an["samplers"][ch["sampler"]]
+        if "node" in tg and tg.get("path") in ("translation", "rotation", "scale"):
+            keys = [k[0] for k in _glb_accessor(js, bin_, s["input"])]
+            vals = _glb_accessor(js, bin_, s["output"])
+            mode = s.get("interpolation", "LINEAR")
+            if keys and vals:
+                tracks.setdefault(tg["node"], []).append((tg["path"], keys, vals[1::3] if mode == "CUBICSPLINE" else vals, mode))
+    chains = []
+    for i in ids:
+        up = [i]
+        while up[-1] in parent and len(up) <= len(nodes):
+            up.append(parent[up[-1]])
+        chains.append(up[::-1])
+    out = {i: [] for i in ids}
+    for t in times:
+        world = {}
+        for chain in chains:
+            m = None
+            for i in chain:
+                if i not in world:
+                    n = dict(nodes[i])
+                    for path, keys, vals, mode in tracks.get(i, []):
+                        n.pop("matrix", None)
+                        n[path] = _key_at(keys, vals, t, mode, path == "rotation")
+                    own = _node_matrix(n)
+                    world[i] = _m_mul(m, own) if m else own
+                m = world[i]
+            out[chain[-1]].append((m[0][3], m[1][3], m[2][3]))
+    return out
+
+
+def ground_speed(js, bin_, an, height, longest=20.0):
+    """Speed at which a walk or run clip has to be moved over the ground so that the planted foot holds still. A foot on
+    the ground moves at one speed against the body, so among the speeds of all low foot joints that one turns up most.
+    `heading` is where to move, in degrees from +Z (where a glTF model looks) towards +X; `steady` is the share of the
+    low moments that agree. With root motion in the clip the speed is what the feet still slide. None: no feet found."""
+    nodes = js.get("nodes", [])
+    joints = sorted({j for s in js.get("skins") or [] for j in s.get("joints") or []})
+    bare = lambda j: re.sub(r"mixamorig|rig", "", nodes[j].get("name", ""), flags=re.I)
+    ends = [js["accessors"][s["input"]].get("max", [0])[0] for s in an.get("samplers", [])]
+    length = min(max(ends or [0]), longest)
+    if not joints or length <= 0 or height <= 0:
+        return None
+    n = max(24, int(round(length * 30)))
+    times, dt = [length * k / n for k in range(n + 1)], length / n
+    feet = [j for j in joints if FOOT.search(bare(j)) and not NOT_FOOT.search(bare(j))]
+    paths = joint_paths(js, bin_, an, feet or joints, times)
+    low = {j: min(p[1] for p in q) for j, q in paths.items()}
+    if not feet:  # names say nothing: the joints that come down to the ground
+        floor = min(low.values())
+        paths = {j: q for j, q in paths.items() if low[j] <= floor + 0.05 * height}
+        if len(paths) < 2:
+            return None
+    v = [((b[0] - a[0]) / dt, (b[2] - a[2]) / dt) for j, q in paths.items() for a, b in zip(q, q[1:])
+         if max(a[1], b[1]) <= low[j] + 0.02 * height]
+    if len(v) < 4:
+        return None
+    best = []
+    for x, z in v[::max(1, len(v) // 400)]:
+        r = max(0.1 * math.hypot(x, z), 0.03 * height)
+        near = [p for p in v if math.hypot(p[0] - x, p[1] - z) <= r]
+        if len(near) > len(best):
+            best = near
+    x, z = (-sum(p[i] for p in best) / len(best) for i in (0, 1))
+    return {"speed": round(math.hypot(x, z), 3), "heading": round(math.degrees(math.atan2(x, z))) % 360,
+            "steady": round(len(best) / float(len(v)), 2)}
+
+
 def rig_report(path, travel_ratio=0.1, ground_tol=0.01, centre_tol=0.05):
     """check --rig rules for a game character glTF: pivot at the feet, clip roles, root travel per clip."""
     js, bin_ = _glb_read(path)
@@ -1801,7 +1896,22 @@ def rig_report(path, travel_ratio=0.1, ground_tol=0.01, centre_tol=0.05):
         out.append(("clip_root_travel", not moving, "root/hips horizontal travel per clip %s (limit %g x height = %.4g)%s"
                     % (json.dumps(travel), travel_ratio, travel_ratio * h, "; root motion in %s: strip the root "
                        "translation or let game code own movement" % moving if moving else ""), "warn"))
-    return out, {"height": round(h, 5), "bounds": _box_info(b) if b else None, "clips": names, "roles": roles,
+    pace = {}
+    for name, an in zip(names, anims):
+        if name in roles.get("walk", []) + roles.get("run", []):
+            try:
+                got = ground_speed(js, bin_, an, h)
+            except (KeyError, IndexError, TypeError, ValueError, struct.error):
+                got = None
+            if got:
+                pace[name] = got
+    if pace:
+        unsure = sorted(k for k, g in pace.items() if g["steady"] < 0.25)
+        out.append(("clip_ground_speed", "pass", "move the character this fast, in units a second, or scale the clip's speed by "
+                    "yours over it, and the feet hold: %s (with root motion: what the feet still slide)%s" % (
+                        ", ".join("%s %.3g" % (k, g["speed"]) for k, g in pace.items()),
+                        "; feet not steady, look at it: %s" % ", ".join(unsure) if unsure else ""), "info"))
+    return out, {"height": round(h, 5), "bounds": _box_info(b) if b else None, "clips": names, "roles": roles, "ground_speed": pace,
                  "missing_roles": missing, "unmatched_clips": unmatched, "root_travel": travel}
 
 
