@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `C-YYYYMMDD-n · date · summary`, then `because:`, `files:` and what changed.
 
+### C-20270102-1 · 2027-01-02 · convert writes FBX files that arrive in Unity as they left; check names four import faults (1.16.0)
+- because: R-20270102-1 in [polywright-finish](../polywright-finish/RESEARCH.md)
+- files: `scripts/pw_bpy.py` (`mended_fbx_bake`, `one_movement`, `export_fbx`, `fbx_facts`), `scripts/pw.py` (`check`), `references/cli.md`, `references/targets.json` (`fbx_import`)
+- What: `--fbx-bake-axes` keeps a child of a child in place; several moving parts come out as one clip; no leaf bones; `inspect` of an FBX has a field `fbx`.
+
 ### C-20261231-2 · 2026-12-31 · convert --uv and light use the map; inspect --topology counts shared UVs; check --rig gives ground speed (1.15.0)
 - because: R-20261231-5 in [polywright-blender](../polywright-blender/RESEARCH.md), R-20261231-2 in [polywright-finish](../polywright-finish/RESEARCH.md)
 - files: `scripts/pw_bpy.py` (`smart_uv`, `uv_share`, `topology_total`), `scripts/pw.py` (`ground_speed`, `joint_paths`), `references/cli.md`

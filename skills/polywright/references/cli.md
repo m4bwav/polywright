@@ -49,7 +49,7 @@ Options and defaults: `pw.py <command> --help`.
 | `match` | Blender (Pillow for `--still`) | the model rendered from a picture's camera with anchor and aim on given pixels; `--still` adds paste and mask. Forward +X, up +Z |
 | `crowd` | Blender (Pillow, ffmpeg) | two armies of low-poly walkers as control videos, camera and joints JSON, `sheet.png` ([crowd-blockouts.md](crowd-blockouts.md)) |
 | `duel` | Blender (Pillow, ffmpeg) | two posed fighters from a JSON shot: clay, Canny, depth, COCO-18 joints, `sheet.png` ([crowd-blockouts.md](crowd-blockouts.md)) |
-| `convert` | Blender | format in and out; scale, decimate, Smart UV, compress; `--level`, `--tilt-deg`, `--fix-winding` |
+| `convert` | Blender | format in and out; scale, decimate, Smart UV, compress; `--level`, `--tilt-deg`, `--fix-winding`. FBX: `--fbx-bake-axes` for an upright root in Unity; parts that move by one action each become one clip |
 | `lods` | Blender | `<name>_LOD0..n` files by decimation |
 | `printable` | Blender | any mesh to one watertight solid: drop parts, scale, thicken shells, voxel remesh, largest part, fill hollows, flat base, decimate |
 | `union` | Blender 4.5+ | boolean-union the closed shells of a file; falls back to EXACT when Manifold silently drops operands |

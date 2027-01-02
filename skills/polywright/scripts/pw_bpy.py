@@ -14,6 +14,7 @@ JSON object to result.json. Units: Blender scene units are treated as metres, ex
 Checked against Blender 5.2.1 LTS (2026-10-11).
 """
 # harvestwright: hsl-cover https://github.com/humansensinglab/CoVeR tier - 2026-12-01 (render --views auto:N)
+import contextlib
 import json
 import math
 import os
@@ -23,7 +24,7 @@ import time
 
 import bpy
 import bmesh
-from mathutils import Vector, Matrix, Quaternion
+from mathutils import Euler, Matrix, Quaternion, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pw import hidden_face_points  # noqa: E402  plain maths, shared with pw.py and tested there
@@ -790,6 +791,10 @@ def act_inspect(p):
             res["volume"] = round(sum(r.get("volume", 0) for r in rows), 6)
             res["inside_out"] = [r["name"] for r in rows if r.get("inside_out")]
     res["object_rows"] = rows[: p.get("max_rows", 25)]
+    if p["file"].lower().endswith(".fbx"):
+        facts = fbx_facts(p["file"])
+        if facts:
+            res["fbx"] = facts
     if p.get("topology"):
         res["topology"] = topology_total(topo)
     if p.get("interior"):
@@ -1233,6 +1238,109 @@ def stitch(paths, out, cols):
 EXPORT_NOTES = {}
 
 
+# harvestwright: mind-melding-unity-and-blender-for Grey, Mind-Melding Unity and Blender, ch. 6, 7, 13 tier A 2027-01-02
+@contextlib.contextmanager
+def mended_fbx_bake():
+    """Blender's FBX "Apply Transform" puts the child of a child in the wrong place: to find a child's place it asks
+    for the parent's own matrix, and gets it with the grandparent's correction already in it (or, below a bone, with the
+    bone's length). While this is open that question is answered with the plain matrix. Seen in Blender 3.6 and 5.2."""
+    from io_scene_fbx import fbx_utils
+    wrap = fbx_utils.ObjectWrapper
+    old = wrap.fbx_object_matrix
+
+    def matrix(self, scene_data, rest=False, local_space=False, global_space=False):
+        if local_space and self.use_bake_space_transform(scene_data):
+            return self.matrix_local @ scene_data.settings.global_matrix_inv
+        return old(self, scene_data, rest=rest, local_space=local_space, global_space=global_space)
+    wrap.fbx_object_matrix = matrix
+    try:
+        yield
+    finally:
+        wrap.fbx_object_matrix = old
+
+
+def one_movement():
+    """Objects that move by actions of their own (a door with two leaves) and no rig: (names, first frame, last frame).
+    Exported action by action, every clip moves one part only. None when a part has more actions than the one it
+    shows now: one clip would drop the others."""
+    obs = [o for o in bpy.context.scene.objects if o.animation_data]
+    if any(o.type == "ARMATURE" and (o.animation_data.action or o.animation_data.nla_tracks) for o in obs):
+        return None
+    moving = [o for o in obs if o.animation_data.action]
+    used = {o.animation_data.action for o in moving}
+    if len(moving) < 2 or any(a not in used for a in bpy.data.actions):
+        return None
+    ends = [o.animation_data.action.frame_range for o in moving]
+    return [o.name for o in moving], int(math.floor(min(e[0] for e in ends))), int(math.ceil(max(e[1] for e in ends)))
+
+
+def fbx_facts(path):
+    """What an engine will read in an FBX and Blender's importer hides: turn and scale of the top objects, clips, and
+    which objects move in them. None for a text FBX or one that cannot be read."""
+    try:
+        from io_scene_fbx import parse_fbx
+        top = {e.id: e for e in parse_fbx.parse(path)[0].elems}
+        models, nodes, stacks, layers, vals, still = {}, {}, {}, {}, {}, set()
+        z_up = any(q.props[0] == b"UpAxis" and q.props[4] == 2 for b in top[b"GlobalSettings"].elems for q in b.elems
+                   if q.props) if b"GlobalSettings" in top else False
+        for e in top[b"Objects"].elems:
+            uid, name = e.props[0], e.props[1].split(b"\0")[0].decode("utf-8", "replace")
+            if e.id == b"Model":
+                models[uid] = (name, e.props[2])
+                vals[uid] = {q.props[0]: list(q.props[4:7]) for b in e.elems if b.id == b"Properties70" for q in b.elems}
+            elif e.id in (b"AnimationStack", b"AnimationLayer", b"AnimationCurveNode"):
+                {b"AnimationStack": stacks, b"AnimationLayer": layers, b"AnimationCurveNode": nodes}[e.id][uid] = name
+            elif e.id == b"AnimationCurve" and all(len(k.props[0]) < 2 for k in e.elems if k.id == b"KeyValueFloat"):
+                still.add(uid)  # one key: engines make no track of it. A level line of many keys does become one
+        links = [c.props for c in top[b"Connections"].elems] if b"Connections" in top else []
+        under = {c[1]: c[2] for c in links if c[1] in models and (c[2] in models or c[2] == 0)}
+        stack_of = {c[1]: c[2] for c in links if c[1] in layers and c[2] in stacks}
+        curves = {c[2] for c in links if c[1] not in still}
+        moves = {c[1]: c[2] for c in links if c[1] in nodes and c[2] in models and c[1] in curves}
+        clips = {s: set() for s in stacks}
+        for c in links:
+            if c[1] in moves and c[2] in stack_of:
+                clips[stack_of[c[2]]].add(moves[c[1]])
+    except Exception as e:
+        log("FBX facts not read: %s" % e)
+        return None
+    clips = {s: v for s, v in clips.items() if v}  # an empty take is no clip
+    bones = [m for m, (_, kind) in models.items() if kind in (b"LimbNode", b"Limb")]
+    heads = [m for m in models if under.get(m, 0) == 0]
+    seen = [m for m in heads if models[m][1] in (b"Mesh", b"Null")]
+
+    def lying(m):  # the object's own Z points up in the file: a Z-up mesh stood up by a turn of its object
+        pre, own, post = (Euler([math.radians(v) for v in vals[m].get(k, [0, 0, 0])]).to_matrix()
+                          for k in (b"PreRotation", b"Lcl Rotation", b"PostRotation"))  # 3ds Max keeps the turn in the first
+        up = pre @ own @ post.inverted() @ Vector((0, 0, 1))
+        return up[2 if z_up else 1] > 0.7  # in a file that is Z-up as a whole the engine turns what stands straight
+    return {"turned": [models[m][0] for m in seen if lying(m)],
+            "top": [{"name": models[m][0], "rotation": [round(v, 2) for v in vals[m].get(b"Lcl Rotation", [0, 0, 0])],
+                     "scale": [round(v, 4) for v in vals[m].get(b"Lcl Scaling", [1, 1, 1])]} for m in seen[:10]],
+            "bones": len(bones), "clips": len(clips), "moving": len(set().union(*clips.values())) if clips else 0,
+            "moves_one_each": len(clips) > 1 and all(len(v) == 1 for v in clips.values()),
+            "top_moves": len(heads) == 1 and heads == seen and any(heads[0] in v for v in clips.values())}
+
+
+def export_fbx(path, p):
+    bake = bool(p.get("fbx_bake_axes", False))
+    kw, notes = {}, []
+    parts = one_movement()
+    if parts:
+        sc = bpy.context.scene
+        sc.frame_start, sc.frame_end = parts[1], max(parts[2], parts[1] + 1)
+        kw = dict(bake_anim_use_nla_strips=False, bake_anim_use_all_actions=False)
+        notes.append("%d moving parts in one clip, frames %d to %d" % (len(parts[0]), sc.frame_start, sc.frame_end))
+    below = [o.name for o in bpy.context.scene.objects if o.parent and o.parent.type in ("LIGHT", "CAMERA") and o.type not in ("LIGHT", "CAMERA")]
+    if below:  # FBX looks along another axis there, and neither Blender nor Unity turns the children back
+        notes.append("parts below a lamp or camera arrive turned, parent them to an empty beside it: " + ", ".join(below[:10]))
+    with mended_fbx_bake() if bake else contextlib.nullcontext():
+        bpy.ops.export_scene.fbx(filepath=path, use_mesh_modifiers=True, apply_scale_options="FBX_SCALE_UNITS",
+                                 axis_forward="-Z", axis_up="Y", bake_space_transform=bake, add_leaf_bones=False,
+                                 path_mode="COPY", embed_textures=True, **kw)
+    return notes
+
+
 def export(path, p):
     ext = os.path.splitext(path)[1].lower()
     os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
@@ -1248,9 +1356,7 @@ def export(path, p):
     elif ext == ".ply":
         bpy.ops.wm.ply_export(filepath=path, apply_modifiers=True, global_scale=p.get("export_scale", 1.0))
     elif ext == ".fbx":
-        bpy.ops.export_scene.fbx(filepath=path, use_mesh_modifiers=True, apply_scale_options="FBX_SCALE_UNITS",
-                                 axis_forward="-Z", axis_up="Y", bake_space_transform=bool(p.get("fbx_bake_axes", False)),
-                                 path_mode="COPY", embed_textures=True)
+        p["_fbx"] = export_fbx(path, p)
     elif ext in (".usd", ".usda", ".usdc", ".usdz"):
         bpy.ops.wm.usd_export(filepath=path)
     elif ext == ".abc":
@@ -1395,6 +1501,7 @@ def act_convert(p):
         o.data.calc_loop_triangles()
         tris += len(o.data.loop_triangles)
     res = export(p["out"], p)
+    notes += p.get("_fbx", [])
     res.update({"tris": tris, "dims": [round(hi[i] - lo[i], 6) for i in range(3)], "notes": notes})
     if "_level" in p:
         res["level"] = p["_level"]
