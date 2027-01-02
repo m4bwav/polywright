@@ -40,6 +40,7 @@ for a prop that must use the project's Lit materials or a lightmap UV, send FBX.
 | Apply Modifiers | on |
 | Armature: Add Leaf Bones | off (Unity does not need them) |
 | Bake Animation | on for clips. A rig: one take per action, or `model@clip.fbx` files for animation-only exports. A thing with several moving parts (a door with two leaves): NLA Strips and All Actions off, or every clip moves one part alone; `convert` does this when each part has one action. Cut that clip into open and close by frames on the Animation tab |
+| Parts below a camera or lamp (a weapon in first person) | parent both to an empty: below the camera itself they arrive turned, with and without Apply Transform; `convert` names them |
 | Path Mode / Embed Textures | Copy and embed for a hand-over, but deliver textures as separate files in `out/` too |
 
 Prove the axes once per pipeline: export a 1 m cube with a facing arrow and check Unity shows scale (1,1,1),

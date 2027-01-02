@@ -1331,6 +1331,9 @@ def export_fbx(path, p):
         sc.frame_start, sc.frame_end = parts[1], max(parts[2], parts[1] + 1)
         kw = dict(bake_anim_use_nla_strips=False, bake_anim_use_all_actions=False)
         notes.append("%d moving parts in one clip, frames %d to %d" % (len(parts[0]), sc.frame_start, sc.frame_end))
+    below = [o.name for o in bpy.context.scene.objects if o.parent and o.parent.type in ("LIGHT", "CAMERA") and o.type not in ("LIGHT", "CAMERA")]
+    if below:  # FBX looks along another axis there, and neither Blender nor Unity turns the children back
+        notes.append("parts below a lamp or camera arrive turned, parent them to an empty beside it: " + ", ".join(below[:10]))
     with mended_fbx_bake() if bake else contextlib.nullcontext():
         bpy.ops.export_scene.fbx(filepath=path, use_mesh_modifiers=True, apply_scale_options="FBX_SCALE_UNITS",
                                  axis_forward="-Z", axis_up="Y", bake_space_transform=bake, add_leaf_bones=False,

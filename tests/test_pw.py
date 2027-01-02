@@ -962,7 +962,9 @@ if kind in ("boned", "rig"):
     o = bpy.data.objects["Arm"]; o.parent, o.parent_type, o.parent_bone = rig, "BONE", "Hand"
     if kind == "rig":
         for f, x in ((5, 0), (25, 1)): rig.pose.bones["Hand"].location.x = x; rig.pose.bones["Hand"].keyframe_insert("location", frame=f)
-if kind not in ("still", "boned"):
+if kind == "camera":
+    cam = bpy.data.objects.new("Eye", bpy.data.cameras.new("Eye")); bpy.context.collection.objects.link(cam); bpy.data.objects["Arm"].parent = cam
+if kind not in ("still", "boned", "camera"):
     for name in ("Arm", "End") if kind not in ("one", "twice") else ("Arm",):
         o = bpy.data.objects[name]
         for f, z in ((5, 0), (25 if name == "Arm" else 30, 1)): o.location.z = z; o.keyframe_insert("location", frame=f)
@@ -1005,6 +1007,10 @@ print("[pw] " + json.dumps({"far": far, "clips": sum(e.id == b"AnimationStack" f
             got, _ = self.fbx_trip(kind, "--fbx-bake-axes")
             self.assertLess(got["far"], 0.001, kind)
         self.assertTrue(all(abs(abs(a) - 90) > 1 for r in got["root"] for a in r), got["root"])
+
+    def test_fbx_names_parts_below_a_camera(self):
+        _, notes = self.fbx_trip("camera", "--fbx-bake-axes")
+        self.assertTrue(notes.endswith("beside it: Arm"), notes)
 
     def test_fbx_of_several_moving_parts_is_one_clip(self):
         for kind, clips, said in (("moving", 1, True), ("one", 1, False), ("spare", None, False), ("rig", None, False)):
