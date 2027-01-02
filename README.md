@@ -169,7 +169,7 @@ CI (`.github/workflows/tests.yml`):
 - Real Blender apps on macOS (Homebrew cask) and Linux (official tarball): install-folder discovery and
   `tests/test_pw.py`.
 - `scripts/budget.py`: what an agent reads (descriptions, skills, references) is checked against green, yellow and red
-  limits. At 1.15.0 it is yellow. File sizes are shown for information.
+  limits. At 1.16.0 it is yellow. File sizes are shown for information.
 
 ## Privacy
 

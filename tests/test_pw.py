@@ -946,6 +946,96 @@ class WithBlender(unittest.TestCase):
         self.assertEqual(t["uv_overlap"], 1.0)
         self.assertGreater(t["uv_use"], 0.99)
 
+    FBX_SCENE = """import bpy, sys, json
+from mathutils import Vector
+out, kind = sys.argv[-2:]
+bpy.ops.wm.read_factory_settings(use_empty=True)
+up = None
+for i, name in enumerate(("Body", "Arm", "Tip", "End")):
+    me = bpy.data.meshes.new(name); me.from_pydata([(0, 0, 0), (1, 0, 0), (0, .3, 0), (0, 0, 2)], [], [(0, 2, 1), (0, 1, 3), (1, 2, 3), (0, 3, 2)])
+    o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o)
+    o.parent, o.location, o.rotation_euler = up, (.5, .2 * i, .8), (.2 * i, 0, .5); up = o
+if kind != "still":
+    for name in ("Arm", "End") if kind != "one" else ("Arm",):
+        o = bpy.data.objects[name]
+        for f, z in ((5, 0), (25, 1)): o.location.z = z; o.keyframe_insert("location", frame=f)
+    if kind == "spare":
+        bpy.data.actions.new("Close").use_fake_user = True
+bpy.context.view_layer.update()
+bpy.context.scene.frame_set(25); bpy.context.view_layer.update()
+bpy.ops.wm.save_as_mainfile(filepath=out)
+"""
+    FBX_READ = """import bpy, sys, json, os
+from io_scene_fbx import parse_fbx
+fbx, blend = sys.argv[-2:]
+def corners(): return {o.name: [list(o.matrix_world @ v.co) for v in o.data.vertices] for o in bpy.data.objects if o.type == "MESH"}
+bpy.ops.wm.open_mainfile(filepath=blend); bpy.context.scene.frame_set(5); want = corners()
+bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.fbx(filepath=fbx, anim_offset=0); bpy.context.scene.frame_set(1); got = corners()
+far = max(sum((a - b) ** 2 for a, b in zip(v, w)) ** .5 for n in want for v, w in zip(want[n], got[n]))
+root = parse_fbx.parse(fbx)[0]
+objs = [e for e in root.elems if e.id == b"Objects"][0].elems
+turned = [p.props[4:7] for m in objs if m.id == b"Model" and m.props[1].startswith(b"Body") for q in m.elems if q.id == b"Properties70" for p in q.elems if p.props[0] == b"Lcl Rotation"]
+print("[pw] " + json.dumps({"far": far, "clips": sum(e.id == b"AnimationStack" for e in objs), "root": turned, "bones": sum(m.id == b"Model" and m.props[2] == b"LimbNode" for m in objs)}))
+"""
+
+    def fbx_trip(self, kind, *flags):
+        here = [os.path.join(self.tmp, "fbx_%s%s" % (kind, e)) for e in ("_make.py", "_read.py", ".blend", ".fbx")]
+        for path, text in zip(here, (self.FBX_SCENE, self.FBX_READ)):
+            with open(path, "w") as f:
+                f.write(text)
+        self.assertEqual(run("bpy", here[0], "--", here[2], kind)[0], 0)
+        code, out = run("convert", here[2], here[3], *flags)
+        self.assertEqual(code, 0, out)
+        code, seen = run("bpy", here[1], "--", here[3], here[2])
+        self.assertEqual(code, 0, seen)
+        line = [x for x in json.dumps(seen).split("[pw] ") if x.startswith('{\\"far')][0]
+        return json.loads(line[:line.index("}") + 1].replace('\\"', '"')), " ".join(out["notes"])
+
+    def test_fbx_with_baked_axes_keeps_a_child_of_a_child_in_place(self):
+        for kind in ("still", "moving"):
+            got, _ = self.fbx_trip(kind, "--fbx-bake-axes")
+            self.assertLess(got["far"], 0.001, kind)
+        self.assertTrue(all(abs(abs(a) - 90) > 1 for r in got["root"] for a in r), got["root"])
+
+    def test_fbx_of_several_moving_parts_is_one_clip(self):
+        for kind, clips, said in (("moving", 1, True), ("one", 1, False), ("spare", None, False)):
+            got, notes = self.fbx_trip(kind)
+            self.assertEqual("in one clip, frames 5 to 25" in notes, said, kind)
+            if clips:
+                self.assertEqual(got["clips"], clips, kind)
+            else:
+                self.assertGreater(got["clips"], 1)
+
+    def test_check_names_what_unity_will_do_to_an_fbx(self):
+        make, src = os.path.join(self.tmp, "raw_fbx.py"), os.path.join(self.tmp, "raw.fbx")
+        with open(make, "w") as f:  # as Blender's dialog leaves it: no Apply Transform, All Local, every action a clip
+            f.write(self.FBX_SCENE.replace('("Arm", "End") if kind != "one"', '("Body", "End") if kind != "one"').replace(
+                "bpy.ops.wm.save_as_mainfile(filepath=out)", "bpy.ops.export_scene.fbx(filepath=out)"))
+        self.assertEqual(run("bpy", make, "--", src, "moving")[0], 0)
+        rules = {r["rule"]: r["status"] for r in run("check", src, "--target", "game-unity")[1]["results"] if r["rule"].startswith("fbx")}
+        self.assertEqual(rules, dict.fromkeys(("fbx_root_rotation", "fbx_clips", "fbx_root_scale", "fbx_moving_top"), "warn"))
+        _, notes = self.fbx_trip("moving", "--fbx-bake-axes")
+        code, out = run("check", os.path.join(self.tmp, "fbx_moving.fbx"), "--target", "game-unity")
+        self.assertEqual({r["status"] for r in out["results"] if r["rule"].startswith("fbx")}, {"pass"}, out)
+        self.assertEqual((out.get("fbx") or run("inspect", src)[1]["fbx"])["bones"], 0)
+
+    def test_fbx_facts_of_a_z_up_file_and_of_a_single_key(self):
+        make = os.path.join(self.tmp, "zup_fbx.py")
+        with open(make, "w") as f:
+            f.write("""import bpy, sys
+d = sys.argv[-1]
+for name, keys, kw in (("zup", (), dict(axis_up="Z", axis_forward="Y")), ("lying", (), dict(axis_up="Z", axis_forward="Y")), ("one", (1,), dict(bake_space_transform=True)), ("level", (1, 20), dict(bake_space_transform=True))):
+    bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.mesh.primitive_cube_add(); o = bpy.context.object
+    if name == "lying": o.rotation_euler.x = 1.5708
+    for k in keys: o.keyframe_insert("location", frame=k)
+    bpy.context.scene.frame_end = 20
+    bpy.ops.export_scene.fbx(filepath=d + "/" + name + ".fbx", bake_anim_simplify_factor=0, **kw)
+""")
+        self.assertEqual(run("bpy", make, "--", self.tmp)[0], 0)
+        seen = {n: run("inspect", os.path.join(self.tmp, n + ".fbx"))[1]["fbx"] for n in ("zup", "lying", "one", "level")}
+        self.assertEqual({n: bool(s["turned"]) for n, s in seen.items()}, {"zup": True, "lying": False, "one": False, "level": False})
+        self.assertEqual({n: s["top_moves"] for n, s in seen.items()}, {"zup": False, "lying": False, "one": False, "level": True})
+
     def soup(self, name, n):
         """n triangles that touch nowhere: every one an island of its own."""
         verts, faces = [], []

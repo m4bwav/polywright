@@ -223,7 +223,7 @@ bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "web.glb"), export_format="
                           export_meshopt_compression_enable=True)                  # web: meshopt (or Draco)
 bpy.ops.export_scene.fbx(filepath=os.path.join(OUT, "unity.fbx"), apply_scale_options="FBX_SCALE_UNITS",
                          axis_forward="-Z", axis_up="Y", bake_space_transform=True,
-                         use_mesh_modifiers=True, path_mode="COPY", embed_textures=True)  # Unity, no -90 X root
+                         use_mesh_modifiers=True, path_mode="COPY", embed_textures=True)  # Unity, no -90 X root; a child of a child lands wrong: use `pw.py convert --fbx-bake-axes`
 bpy.ops.wm.usd_export(filepath=os.path.join(OUT, "ar.usdz"))                       # Apple AR Quick Look
 bpy.ops.wm.stl_export(filepath=os.path.join(OUT, "print.stl"), global_scale=1000.0) # metres to millimetres
 sizes = {f: os.path.getsize(os.path.join(OUT, f)) for f in ("web.glb", "unity.fbx", "ar.usdz", "print.stl")}

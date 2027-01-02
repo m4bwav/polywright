@@ -4,6 +4,10 @@ Changes to [SKILL.md](SKILL.md) and companions, newest first, citing [RESEARCH.m
 
 Entry: `### C-YYYYMMDD-n · date · summary`, `because:`, `files:`, one sentence.
 
+### C-20270102-1 · 2027-01-02 · FBX for Unity: what was measured, and four faults a check finds first
+- because: R-20270102-1
+- files: references/unity.md (Apply Transform, Bake Animation, a model whose only top object moves). Triggers unchanged, evals not re-run.
+
 ### C-20261231-2 · 2026-12-31 · Shared UV area in inspect --topology, ground speed of walks in check --rig (1.2.1)
 - because: R-20261231-5 in [polywright-blender](../polywright-blender/RESEARCH.md), R-20261231-2
 - files: SKILL.md Step 4 (half a sentence) and Step 5 (half a sentence), references/topology.md (three rows), references/unity.md (the check for UV1). Triggers unchanged, evals not re-run.

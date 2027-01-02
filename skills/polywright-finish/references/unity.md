@@ -36,14 +36,20 @@ for a prop that must use the project's Lit materials or a lightmap UV, send FBX.
 |---|---|
 | Apply Scalings | FBX Units Scale, what `pw.py convert` writes (FBX All also works by hand); the 1 m cube test below decides: Scale Factor 1, Convert Units on, root scale 1 |
 | Forward / Up | -Z Forward, Y Up |
-| Apply Transform (bake space transform) | on for static meshes (`--fbx-bake-axes`), so the root is not rotated -90 on X; test on rigs before trusting it |
+| Apply Transform (bake space transform) | on (`convert --fbx-bake-axes`), so the root is not rotated -90 on X; measured right for moving parts and a skinned rig too. By hand only for files without a child of a child: Blender puts those in the wrong place (`convert` mends that) |
 | Apply Modifiers | on |
 | Armature: Add Leaf Bones | off (Unity does not need them) |
-| Bake Animation | on for clips; one take per action, or `model@clip.fbx` files for animation-only exports |
+| Bake Animation | on for clips. A rig: one take per action, or `model@clip.fbx` files for animation-only exports. A thing with several moving parts (a door with two leaves): NLA Strips and All Actions off, or every clip moves one part alone; `convert` does this when each part has one action. Cut that clip into open and close by frames on the Animation tab |
 | Path Mode / Embed Textures | Copy and embed for a hand-over, but deliver textures as separate files in `out/` too |
 
 Prove the axes once per pipeline: export a 1 m cube with a facing arrow and check Unity shows scale (1,1,1),
-rotation (0,0,0) and a 1 m bounding box.
+rotation (0,0,0) and a 1 m bounding box. Leave Unity's own Bake Axis Conversion off: on such a file it keeps the turn of the root
+(+90 for -90) and makes the model face -Z. It clears the root only of a file exported Z up (Forward Y, Up Z; 3ds Max writes such files), and the model faces -Z then too.
+
+**A model whose only top object moves** (one door leaf): Unity makes that object the prefab root and the clip writes its position, turn and scale, also when
+it only swings, so a placed door jumps back to where it stood in Blender. Parent it to an empty, or have the developer tick Preserve Hierarchy. With Blender's default
+scale (All Local) root motion is also multiplied by 100. `pw.py check FILE.fbx --target game-unity` names all four
+faults (root turned, root scaled, moving root, split clips) before Unity sees the file. Measured with Blender 5.2 and Unity 6.6: RESEARCH R-20270102-1.
 
 ## Geometry and UVs
 

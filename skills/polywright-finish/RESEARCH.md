@@ -41,6 +41,15 @@ Best sources: project repositories' releases and READMEs, official docs, dated p
 
 ## Findings log
 
+### R-20270102-1 · 2027-01-02 · FBX from Blender to Unity, measured (Grey)
+- Book: Spencer Grey, *Mind-Melding Unity and Blender for 3D Game Development* (2021), ch. 6, 7 and 13: animated doors came in turned, sideways or away from where they were placed, and his two recipes for it differ. So the trip was measured: 15 small scenes with known world positions (nested, mirrored, unevenly scaled and moving parts, a skinned rig), up to 7 export settings, three ways to import, corners compared at three moments of the clip. Blender 5.2.1, Unity 6000.6.8.
+- Blender's Apply Transform misplaces every child of a child, still or moving, by metres in a 2 m model; the exporter corrects the parent's matrix twice. Of 46 public GLB files converted that way 5 came out with every mesh in the wrong place (31 meshes), and none after the repair. Files without such a child were exact, moving parts and rigs included, against the exporter's own warning. Blender 3.6 has the same fault.
+- Unity's Bake Axis Conversion does not clear the turned root of a Blender file, it turns the model half round (all 14 scenes tried). Exported with Forward Y and Up Z the same switch does clear it (6 of 6), facing -Z.
+- NLA Strips and All Actions on, the default: a door with two parts gives four clips, each moving one part. Off: one exact clip.
+- One top object that moves becomes the prefab root, and its clip sets place, turn and scale of every copy, whichever of them changes, even when none does over many keys; a channel with one key is dropped. Preserve Hierarchy, an empty above it or Apply Root Motion mend it. With a root scale of 100 root motion went 100 m for 1 m.
+- `fbx_facts` against what Unity 6.6 made of 28 FBX files by strangers and 24 of ours: turned roots, root scales, clips of one part and moving roots agree, but for one export with an empty take and one rig (rigs are not judged by their turn). Of the 19 files without bones 17 had a turned root, 5 a root scale, 4 a moving root. Nine scenes in Unity 6.3.10: same results.
+- magnitude: moderate (wrong output of `convert --fbx-bake-axes`)
+
 ### R-20261231-2 · 2026-12-31 · Rig: how fast a walk or run clip has to be moved (Villar)
 - Book: Oliver Villar, *Learning Blender*, 3rd ed. (ch. 12): on a path, match speed and step length until the feet stop sliding. Engines need the number (playback rate = ground speed over the clip's own speed), and a glTF does not carry it. `pw.py check FILE.glb --rig` now reads it from the clip.
 - How: a planted foot moves at one steady speed against the body. Of the speeds of all foot joints while they are within 2% of the height of their lowest point, the one that most agree on is the answer; `steady` is the share that agree. Feet are found by name, else as the joints that come down to the ground.

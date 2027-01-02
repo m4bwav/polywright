@@ -53,7 +53,7 @@ import urllib.request
 import uuid
 import zlib
 
-VERSION = "1.15.0"
+VERSION = "1.16.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BPY_SCRIPT = os.path.join(HERE, "pw_bpy.py")
 SCENE_SCRIPT = os.path.join(HERE, "pw_scene.py")
@@ -2068,6 +2068,21 @@ def cmd_check(a):
         rule("single_part", info.get("parts", 1) <= 1, "%s separate parts (loose pieces print as separate islands or fall off)" % info.get("parts"), "warn")
     if rules.get("forbid_unapplied_scale") and info.get("unapplied_scale"):
         rule("forbid_unapplied_scale", False, "unapplied scale on: %s" % ", ".join(info["unapplied_scale"]), "warn")
+    fbx = info.get("fbx") if rules.get("fbx_import") else None
+    if fbx and not fbx["bones"]:
+        turned = fbx["turned"]
+        rule("fbx_root_rotation", not turned, "top objects that arrive turned by -90 on X: %s%s" % (
+            ", ".join(turned[:10]) or "none", "; export with Apply Transform (convert --fbx-bake-axes)" if turned else ""), "warn")
+        split = fbx["moves_one_each"] and fbx["moving"] > 1
+        rule("fbx_clips", not split, "%d clip(s), %d moving object(s)%s" % (fbx["clips"], fbx["moving"],
+             ": every clip moves one part alone; untick NLA Strips and All Actions for one clip with all of them" if split else ""), "warn")
+    if fbx:
+        big = [o["name"] for o in fbx["top"] if any(abs(v - 1) > 0.001 for v in o["scale"])]
+        rule("fbx_root_scale", not big, "top objects with a scale of their own: %s%s" % (
+            ", ".join("%s" % n for n in big) or "none", "; root motion is multiplied by it: Apply Scalings, FBX Units Scale" if big else ""), "warn")
+        rule("fbx_moving_top", not fbx["top_moves"], "the only top object moves: the engine makes it the root, and its clip takes place, turn "
+             "and scale of every placed copy; tick Preserve Hierarchy in Unity or parent it to an empty" if fbx["top_moves"] else
+             "no clip moves the root", "warn")
     if "max_dims" in rules:
         md = sorted(rules["max_dims"], reverse=True)
         ok = all(x <= y + 1e-9 for x, y in zip(sorted(dims, reverse=True), md))
