@@ -1042,7 +1042,7 @@ print("[pw] " + json.dumps({"far": far, "clips": sum(e.id == b"AnimationStack" f
         with open(make, "w") as f:
             f.write("""import bpy, sys
 d = sys.argv[-1]
-for name, keys, kw in (("zup", (), dict(axis_up="Z", axis_forward="Y")), ("lying", (), dict(axis_up="Z", axis_forward="Y")), ("one", (1,), dict(bake_space_transform=True)), ("level", (1, 20), dict(bake_space_transform=True)), ("pair", (1, 20), dict(bake_space_transform=True))):
+for name, keys, kw in (("zup", (), dict(axis_up="Z", axis_forward="Y")), ("lying", (), dict(axis_up="Z", axis_forward="Y")), ("one", (1,), dict(bake_space_transform=True)), ("plain", (), {}), ("level", (1, 20), dict(bake_space_transform=True)), ("pair", (1, 20), dict(bake_space_transform=True))):
     bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.mesh.primitive_cube_add(); o = bpy.context.object
     if name == "lying": o.rotation_euler.x = 1.5708
     for k in keys: o.keyframe_insert("location", frame=k)
@@ -1051,6 +1051,13 @@ for name, keys, kw in (("zup", (), dict(axis_up="Z", axis_forward="Y")), ("lying
     bpy.ops.export_scene.fbx(filepath=d + "/" + name + ".fbx", bake_anim_simplify_factor=0, **kw)
 """)
         self.assertEqual(run("bpy", make, "--", self.tmp)[0], 0)
+        with open(os.path.join(self.tmp, "plain.fbx"), "rb") as f:  # as 3ds Max writes it: the turn is a pre-rotation
+            raw, own = f.read(), b"S\x0c\0\0\0Lcl Rotation"
+        self.assertEqual(raw.count(own + own), 2)  # the template's and the cube's
+        with open(os.path.join(self.tmp, "pre.fbx"), "wb") as f:
+            f.write(raw.replace(own + own, b"S\x0b\0\0\0PreRotationS\x0d\0\0\0XLcl Rotation"))
+        pre = run("inspect", os.path.join(self.tmp, "pre.fbx"))[1]["fbx"]
+        self.assertEqual((pre["turned"], pre["top"][0]["rotation"]), (["Cube"], [0, 0, 0]))
         seen = {n: run("inspect", os.path.join(self.tmp, n + ".fbx"))[1]["fbx"] for n in ("zup", "lying", "one", "level", "pair")}
         self.assertEqual({n: bool(s["turned"]) for n, s in seen.items()}, {"zup": True, "lying": False, "one": False, "level": False, "pair": False})
         self.assertEqual({n: s["top_moves"] for n, s in seen.items()}, {"zup": False, "lying": False, "one": False, "level": True, "pair": False})
