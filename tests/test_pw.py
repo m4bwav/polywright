@@ -955,10 +955,19 @@ for i, name in enumerate(("Body", "Arm", "Tip", "End")):
     me = bpy.data.meshes.new(name); me.from_pydata([(0, 0, 0), (1, 0, 0), (0, .3, 0), (0, 0, 2)], [], [(0, 2, 1), (0, 1, 3), (1, 2, 3), (0, 3, 2)])
     o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o)
     o.parent, o.location, o.rotation_euler = up, (.5, .2 * i, .8), (.2 * i, 0, .5); up = o
-if kind != "still":
-    for name in ("Arm", "End") if kind != "one" else ("Arm",):
+if kind in ("boned", "rig"):
+    rig = bpy.data.objects.new("Rig", bpy.data.armatures.new("Rig")); bpy.context.collection.objects.link(rig); rig.location = (1, 2, .3)
+    bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode="EDIT")
+    b = rig.data.edit_bones.new("Hand"); b.head, b.tail = (0, .2, .5), (.3, .2, 1.5); bpy.ops.object.mode_set(mode="OBJECT")
+    o = bpy.data.objects["Arm"]; o.parent, o.parent_type, o.parent_bone = rig, "BONE", "Hand"
+    if kind == "rig":
+        for f, x in ((5, 0), (25, 1)): rig.pose.bones["Hand"].location.x = x; rig.pose.bones["Hand"].keyframe_insert("location", frame=f)
+if kind not in ("still", "boned"):
+    for name in ("Arm", "End") if kind not in ("one", "twice") else ("Arm",):
         o = bpy.data.objects[name]
-        for f, z in ((5, 0), (25, 1)): o.location.z = z; o.keyframe_insert("location", frame=f)
+        for f, z in ((5, 0), (25 if name == "Arm" else 30, 1)): o.location.z = z; o.keyframe_insert("location", frame=f)
+    if kind == "twice":
+        o.animation_data.action.copy().use_fake_user = True
     if kind == "spare":
         bpy.data.actions.new("Close").use_fake_user = True
 bpy.context.view_layer.update()
@@ -992,24 +1001,33 @@ print("[pw] " + json.dumps({"far": far, "clips": sum(e.id == b"AnimationStack" f
         return json.loads(line[:line.index("}") + 1].replace('\\"', '"')), " ".join(out["notes"])
 
     def test_fbx_with_baked_axes_keeps_a_child_of_a_child_in_place(self):
-        for kind in ("still", "moving"):
+        for kind in ("still", "boned", "moving"):
             got, _ = self.fbx_trip(kind, "--fbx-bake-axes")
             self.assertLess(got["far"], 0.001, kind)
         self.assertTrue(all(abs(abs(a) - 90) > 1 for r in got["root"] for a in r), got["root"])
 
     def test_fbx_of_several_moving_parts_is_one_clip(self):
-        for kind, clips, said in (("moving", 1, True), ("one", 1, False), ("spare", None, False)):
+        for kind, clips, said in (("moving", 1, True), ("one", 1, False), ("spare", None, False), ("rig", None, False)):
             got, notes = self.fbx_trip(kind)
-            self.assertEqual("in one clip, frames 5 to 25" in notes, said, kind)
+            self.assertEqual("in one clip, frames 5 to 30" in notes, said, kind)
             if clips:
                 self.assertEqual(got["clips"], clips, kind)
             else:
                 self.assertGreater(got["clips"], 1)
+        self.assertEqual(got["bones"], 1)  # no leaf bone
+
+    def test_check_leaves_rigs_and_single_parts_alone(self):
+        for kind, skipped in (("rig", "fbx_root_rotation"), ("twice", None)):
+            self.fbx_trip(kind)
+            got = {r["rule"]: r["status"] for r in run("check", os.path.join(self.tmp, "fbx_%s.fbx" % kind), "--target", "game-unity")[1]["results"]}
+            self.assertNotIn(skipped, got)
+            if kind == "twice":
+                self.assertEqual((got["fbx_clips"], got["fbx_root_rotation"]), ("pass", "warn"))
 
     def test_check_names_what_unity_will_do_to_an_fbx(self):
         make, src = os.path.join(self.tmp, "raw_fbx.py"), os.path.join(self.tmp, "raw.fbx")
         with open(make, "w") as f:  # as Blender's dialog leaves it: no Apply Transform, All Local, every action a clip
-            f.write(self.FBX_SCENE.replace('("Arm", "End") if kind != "one"', '("Body", "End") if kind != "one"').replace(
+            f.write(self.FBX_SCENE.replace('("Arm", "End") if', '("Body", "End") if').replace(
                 "bpy.ops.wm.save_as_mainfile(filepath=out)", "bpy.ops.export_scene.fbx(filepath=out)"))
         self.assertEqual(run("bpy", make, "--", src, "moving")[0], 0)
         rules = {r["rule"]: r["status"] for r in run("check", src, "--target", "game-unity")[1]["results"] if r["rule"].startswith("fbx")}
@@ -1024,17 +1042,18 @@ print("[pw] " + json.dumps({"far": far, "clips": sum(e.id == b"AnimationStack" f
         with open(make, "w") as f:
             f.write("""import bpy, sys
 d = sys.argv[-1]
-for name, keys, kw in (("zup", (), dict(axis_up="Z", axis_forward="Y")), ("lying", (), dict(axis_up="Z", axis_forward="Y")), ("one", (1,), dict(bake_space_transform=True)), ("level", (1, 20), dict(bake_space_transform=True))):
+for name, keys, kw in (("zup", (), dict(axis_up="Z", axis_forward="Y")), ("lying", (), dict(axis_up="Z", axis_forward="Y")), ("one", (1,), dict(bake_space_transform=True)), ("level", (1, 20), dict(bake_space_transform=True)), ("pair", (1, 20), dict(bake_space_transform=True))):
     bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.mesh.primitive_cube_add(); o = bpy.context.object
     if name == "lying": o.rotation_euler.x = 1.5708
     for k in keys: o.keyframe_insert("location", frame=k)
+    if name == "pair": bpy.ops.mesh.primitive_cube_add(location=(3, 0, 0))
     bpy.context.scene.frame_end = 20
     bpy.ops.export_scene.fbx(filepath=d + "/" + name + ".fbx", bake_anim_simplify_factor=0, **kw)
 """)
         self.assertEqual(run("bpy", make, "--", self.tmp)[0], 0)
-        seen = {n: run("inspect", os.path.join(self.tmp, n + ".fbx"))[1]["fbx"] for n in ("zup", "lying", "one", "level")}
-        self.assertEqual({n: bool(s["turned"]) for n, s in seen.items()}, {"zup": True, "lying": False, "one": False, "level": False})
-        self.assertEqual({n: s["top_moves"] for n, s in seen.items()}, {"zup": False, "lying": False, "one": False, "level": True})
+        seen = {n: run("inspect", os.path.join(self.tmp, n + ".fbx"))[1]["fbx"] for n in ("zup", "lying", "one", "level", "pair")}
+        self.assertEqual({n: bool(s["turned"]) for n, s in seen.items()}, {"zup": True, "lying": False, "one": False, "level": False, "pair": False})
+        self.assertEqual({n: s["top_moves"] for n, s in seen.items()}, {"zup": False, "lying": False, "one": False, "level": True, "pair": False})
 
     def soup(self, name, n):
         """n triangles that touch nowhere: every one an island of its own."""

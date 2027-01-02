@@ -4,8 +4,8 @@ Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG
 
 ## 1.16.0 (2027-01-02)
 
-- Fixed: `pw.py convert in out.fbx --fbx-bake-axes` put every child of a child in the wrong place, by metres in a model of two metres. The fault is in Blender's FBX exporter (3.6 and 5.2), which warns that the option is experimental; `convert` now works round it. Of 46 public models 5 had been affected, with all their meshes. **Convert such files again.** Models without nested parts were right and stay as they were.
-- FBX files with several moving parts and no rig (a door with two leaves) come out with one clip that moves them all, when each part has one action. Before, every clip moved one part alone. Rigs, NLA tracks and parts with more actions are exported as before. FBX files no longer get leaf bones.
+- Fixed: `pw.py convert in out.fbx --fbx-bake-axes` put every child of a child in the wrong place, by metres in a model of two metres. The fault is in Blender's FBX exporter (3.6 and 5.2), which warns that the option is experimental; `convert` now works round it. Of 88 public models 21 had been affected, most with all their meshes. **Convert such files again.** Models without nested parts were right and stay as they were.
+- FBX files with several moving parts and no rig (a door with two leaves) come out with one clip that moves them all, when each part has one action. Before, every clip moved one part alone. Rigs and parts with more actions are exported as before. FBX files no longer get leaf bones.
 - `pw.py check FILE.fbx --target game-unity` warns before the import about a root turned by 90 degrees, a root scale (Blender's default gives 100, and root motion is multiplied by it), a single top object that moves (its clip takes the place, turn and scale of every placed copy), and clips that each move one part. `inspect` shows the same facts under `fbx`.
 - polywright-finish: how an FBX gets from Blender to Unity unharmed, measured in Unity 6.6, and why Unity's Bake Axis Conversion stays off.
 

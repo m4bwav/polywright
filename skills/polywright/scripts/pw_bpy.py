@@ -24,7 +24,7 @@ import time
 
 import bpy
 import bmesh
-from mathutils import Vector, Matrix, Quaternion
+from mathutils import Euler, Matrix, Quaternion, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pw import hidden_face_points  # noqa: E402  plain maths, shared with pw.py and tested there
@@ -1239,23 +1239,18 @@ EXPORT_NOTES = {}
 
 
 # harvestwright: mind-melding-unity-and-blender-for Grey, Mind-Melding Unity and Blender, ch. 6, 7, 13 tier A 2027-01-02
-def depth(o):
-    return 1 + depth(o.parent) if o.parent else 0
-
-
 @contextlib.contextmanager
 def mended_fbx_bake():
     """Blender's FBX "Apply Transform" puts the child of a child in the wrong place: to find a child's place it asks
-    for the parent's own matrix, and gets it with the grandparent's correction already in it. While this is open that
-    question is answered with the plain matrix. Seen in Blender 3.6 and 5.2."""
+    for the parent's own matrix, and gets it with the grandparent's correction already in it (or, below a bone, with the
+    bone's length). While this is open that question is answered with the plain matrix. Seen in Blender 3.6 and 5.2."""
     from io_scene_fbx import fbx_utils
     wrap = fbx_utils.ObjectWrapper
     old = wrap.fbx_object_matrix
 
     def matrix(self, scene_data, rest=False, local_space=False, global_space=False):
-        up = self.parent
-        if local_space and up and up.use_bake_space_transform(scene_data) and self.use_bake_space_transform(scene_data):
-            return (self.matrix_rest_local if rest else self.matrix_local) @ scene_data.settings.global_matrix_inv
+        if local_space and self.use_bake_space_transform(scene_data):
+            return self.matrix_local @ scene_data.settings.global_matrix_inv
         return old(self, scene_data, rest=rest, local_space=local_space, global_space=global_space)
     wrap.fbx_object_matrix = matrix
     try:
@@ -1271,9 +1266,6 @@ def one_movement():
     obs = [o for o in bpy.context.scene.objects if o.animation_data]
     if any(o.type == "ARMATURE" and (o.animation_data.action or o.animation_data.nla_tracks) for o in obs):
         return None
-    for o in obs:  # the glTF importer leaves a muted track beside the action; any other track is the user's own cut
-        if any(not t.mute or any(s.action != o.animation_data.action for s in t.strips) for t in o.animation_data.nla_tracks):
-            return None
     moving = [o for o in obs if o.animation_data.action]
     used = {o.animation_data.action for o in moving}
     if len(moving) < 2 or any(a not in used for a in bpy.data.actions):
@@ -1312,21 +1304,22 @@ def fbx_facts(path):
     except Exception as e:
         log("FBX facts not read: %s" % e)
         return None
+    clips = {s: v for s, v in clips.items() if v}  # an empty take is no clip
     bones = [m for m, (_, kind) in models.items() if kind in (b"LimbNode", b"Limb")]
     heads = [m for m in models if under.get(m, 0) == 0]
     seen = [m for m in heads if models[m][1] in (b"Mesh", b"Null")]
 
     def lying(m):  # the object's own Z points up in the file: a Z-up mesh stood up by a turn of its object
-        rx, ry, rz = (math.radians(v) for v in vals[m].get(b"Lcl Rotation", [0, 0, 0]))
-        if z_up:  # the whole file is Z-up: the engine turns what stands straight in it
-            return math.cos(rx) * math.cos(ry) > 0.7
-        return math.sin(rz) * math.sin(ry) * math.cos(rx) - math.cos(rz) * math.sin(rx) > 0.7
+        pre, own, post = (Euler([math.radians(v) for v in vals[m].get(k, [0, 0, 0])]).to_matrix()
+                          for k in (b"PreRotation", b"Lcl Rotation", b"PostRotation"))  # 3ds Max keeps the turn in the first
+        up = pre @ own @ post.inverted() @ Vector((0, 0, 1))
+        return up[2 if z_up else 1] > 0.7  # in a file that is Z-up as a whole the engine turns what stands straight
     return {"turned": [models[m][0] for m in seen if lying(m)],
             "top": [{"name": models[m][0], "rotation": [round(v, 2) for v in vals[m].get(b"Lcl Rotation", [0, 0, 0])],
                      "scale": [round(v, 4) for v in vals[m].get(b"Lcl Scaling", [1, 1, 1])]} for m in seen[:10]],
             "bones": len(bones), "clips": len(clips), "moving": len(set().union(*clips.values())) if clips else 0,
             "moves_one_each": len(clips) > 1 and all(len(v) == 1 for v in clips.values()),
-            "top_moves": len(heads) == 1 and any(heads[0] in v for v in clips.values())}
+            "top_moves": len(heads) == 1 and heads == seen and any(heads[0] in v for v in clips.values())}
 
 
 def export_fbx(path, p):
@@ -1338,8 +1331,7 @@ def export_fbx(path, p):
         sc.frame_start, sc.frame_end = parts[1], max(parts[2], parts[1] + 1)
         kw = dict(bake_anim_use_nla_strips=False, bake_anim_use_all_actions=False)
         notes.append("%d moving parts in one clip, frames %d to %d" % (len(parts[0]), sc.frame_start, sc.frame_end))
-    deep = bake and max([depth(o) for o in bpy.context.scene.objects] or [0]) > 1
-    with mended_fbx_bake() if deep else contextlib.nullcontext():
+    with mended_fbx_bake() if bake else contextlib.nullcontext():
         bpy.ops.export_scene.fbx(filepath=path, use_mesh_modifiers=True, apply_scale_options="FBX_SCALE_UNITS",
                                  axis_forward="-Z", axis_up="Y", bake_space_transform=bake, add_leaf_bones=False,
                                  path_mode="COPY", embed_textures=True, **kw)
